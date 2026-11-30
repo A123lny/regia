@@ -37,11 +37,17 @@ export async function extractVisualTitlesAction(input: {
     return { ok: false, error: "Testo bozza troppo corto." };
   }
 
-  // Budget gate (stima pessimistica $0.0005).
+  // Budget gate (stima pessimistica $0.0005). Fail-CLOSED: qualunque errore
+  // (budget superato, kill switch, DB down) blocca la chiamata Gemini.
+  // Altrimenti un errore di infra permetterebbe di aggirare il cap.
   try {
     await assertBudgetOk(session.organizationId, "gemini", 0.0005);
   } catch (err) {
     if (err instanceof AiBudgetExceededError) return { ok: false, error: err.message };
+    return {
+      ok: false,
+      error: `Verifica budget fallita: ${err instanceof Error ? err.message : "errore"}`,
+    };
   }
 
   let result;
