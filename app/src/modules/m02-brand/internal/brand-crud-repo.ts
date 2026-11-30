@@ -146,7 +146,7 @@ export async function insertBrand(input: InsertBrandInput): Promise<Brand> {
   if (error) {
     // 23505 = unique_violation → slug duplicato per org
     if (error.code === "23505") {
-      throw new Error(`Slug "${input.slug}" gia usato per un altro marchio`);
+      throw new Error(`Lo slug "${input.slug}" è già usato da un altro marchio.`);
     }
     // 23514 = check_violation → formato slug/color non valido
     if (error.code === "23514") {

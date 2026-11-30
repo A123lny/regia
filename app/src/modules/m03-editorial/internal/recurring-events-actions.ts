@@ -18,6 +18,21 @@ import {
 
 const VALID_KINDS: RecurringEventKind[] = ["holiday", "seasonal", "business"];
 
+const MONTH_NAMES_IT = [
+  "gennaio",
+  "febbraio",
+  "marzo",
+  "aprile",
+  "maggio",
+  "giugno",
+  "luglio",
+  "agosto",
+  "settembre",
+  "ottobre",
+  "novembre",
+  "dicembre",
+];
+
 function validate(input: {
   name: string;
   kind: string;
@@ -30,7 +45,7 @@ function validate(input: {
     throw new Error("Nome ricorrenza obbligatorio (max 100 caratteri)");
   }
   if (!(VALID_KINDS as string[]).includes(input.kind)) {
-    throw new Error("Tipo non valido (holiday/seasonal/business)");
+    throw new Error("Tipo non valido (festività/stagionale/aziendale)");
   }
   if (input.monthOfYear < 1 || input.monthOfYear > 12) {
     throw new Error("Mese fuori range (1-12)");
@@ -43,9 +58,8 @@ function validate(input: {
   // l'input era invalido.
   const checkDate = new Date(2024, input.monthOfYear - 1, input.dayOfMonth);
   if (checkDate.getMonth() !== input.monthOfYear - 1 || checkDate.getDate() !== input.dayOfMonth) {
-    throw new Error(
-      `Data non valida: il mese ${input.monthOfYear} non ha il giorno ${input.dayOfMonth}.`,
-    );
+    const monthName = MONTH_NAMES_IT[input.monthOfYear - 1] ?? `mese ${input.monthOfYear}`;
+    throw new Error(`Il ${input.dayOfMonth} ${monthName} non esiste.`);
   }
   if (input.leadTimeDays < 0 || input.leadTimeDays > 90) {
     throw new Error("Preavviso fuori range (0-90 giorni)");

@@ -12,6 +12,9 @@ import {
   ArchiveRestore,
   ShieldCheck,
   User as UserIcon,
+  UserPlus,
+  Mail as MailIcon,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -26,6 +29,7 @@ import {
   updateMemberRole,
   archiveMember,
   restoreMember,
+  inviteTeamMemberAction,
   type TeamMember,
 } from "@/modules/m11-admin/public";
 
@@ -56,7 +60,30 @@ export function TeamAdminClient({ members, canManage, showArchived, currentUserI
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<Role>("editor");
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  function handleInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInviteSuccess(null);
+    startTransition(async () => {
+      const r = await inviteTeamMemberAction({ email: inviteEmail, role: inviteRole });
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setInviteSuccess(
+        `Invito inviato a ${inviteEmail}. L'utente riceverà un'email con il link per impostare la password.`,
+      );
+      setInviteEmail("");
+      setInviteRole("editor");
+      router.refresh();
+    });
+  }
 
   function handleArchive(m: TeamMember) {
     setBusyId(m.userId);
@@ -102,24 +129,126 @@ export function TeamAdminClient({ members, canManage, showArchived, currentUserI
         </div>
       )}
 
-      <div className="mb-4 flex items-center gap-2 text-xs">
-        <Link
-          href="/team"
-          className={`rounded-md px-2.5 py-1 font-medium ${
-            !showArchived ? "bg-primary/10 text-primary" : "text-text-muted hover:bg-surface-muted"
-          }`}
-        >
-          Attivi
-        </Link>
-        <Link
-          href="/team?showArchived=1"
-          className={`rounded-md px-2.5 py-1 font-medium ${
-            showArchived ? "bg-primary/10 text-primary" : "text-text-muted hover:bg-surface-muted"
-          }`}
-        >
-          Archiviati
-        </Link>
+      {inviteSuccess && (
+        <div className="mb-3 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+          {inviteSuccess}
+        </div>
+      )}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs">
+          <Link
+            href="/team"
+            className={`rounded-md px-2.5 py-1 font-medium ${
+              !showArchived
+                ? "bg-primary/10 text-primary"
+                : "text-text-muted hover:bg-surface-muted"
+            }`}
+          >
+            Attivi
+          </Link>
+          <Link
+            href="/team?showArchived=1"
+            className={`rounded-md px-2.5 py-1 font-medium ${
+              showArchived ? "bg-primary/10 text-primary" : "text-text-muted hover:bg-surface-muted"
+            }`}
+          >
+            Archiviati
+          </Link>
+        </div>
+        {canManage && !showArchived && (
+          <button
+            type="button"
+            onClick={() => {
+              setInviteOpen(true);
+              setError(null);
+              setInviteSuccess(null);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Invita membro
+          </button>
+        )}
       </div>
+
+      {inviteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setInviteOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border bg-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2
+                className="text-xl font-bold text-text"
+                style={{ fontFamily: "var(--font-bricolage)" }}
+              >
+                Invita membro
+              </h2>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                className="rounded p-1 text-text-muted hover:bg-surface-muted"
+                aria-label="Chiudi"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleInvite} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text">Email</label>
+                <div className="relative">
+                  <MailIcon className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+                  <input
+                    type="email"
+                    required
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder="nome@esempio.it"
+                    className="w-full rounded-md border border-border bg-bg px-8 py-1.5 text-sm text-text focus:border-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text">Ruolo</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as Role)}
+                  className="w-full rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-none"
+                >
+                  <option value="editor">
+                    {ROLE_LABELS.editor} — genera e programma contenuti
+                  </option>
+                  <option value="owner">{ROLE_LABELS.owner} — tutti i permessi</option>
+                </select>
+              </div>
+              <p className="text-[11px] text-text-muted">
+                L&apos;utente riceverà un&apos;email con un link per impostare la password e
+                accedere. Potrà cambiare ruolo o essere archiviato come qualsiasi membro.
+              </p>
+              <div className="flex justify-end gap-2 border-t border-border pt-3">
+                <button
+                  type="button"
+                  onClick={() => setInviteOpen(false)}
+                  className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-muted"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+                >
+                  <UserPlus className="h-3 w-3" /> Invia invito
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-lg border border-border bg-surface">
         <table className="w-full text-sm">

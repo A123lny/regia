@@ -76,20 +76,37 @@ export function SignupPublicForm({
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
         setError(null);
+
+        const firstName = String(fd.get("firstName") ?? "").trim();
+        const lastName = String(fd.get("lastName") ?? "").trim();
+        const email = String(fd.get("email") ?? "").trim();
+        const phone = String(fd.get("phone") ?? "").trim();
+        const whatsapp = String(fd.get("whatsapp") ?? "").trim();
+
+        // Validazione client esplicita: senza almeno un recapito non
+        // c'è modo di contattare l'iscritto. Il server validerebbe
+        // comunque, ma qui diciamo subito cosa manca invece che
+        // tornare un errore tecnico dopo il round-trip.
+        const missing: string[] = [];
+        if (!firstName && !lastName) missing.push("nome o cognome");
+        if (!email && !phone && !whatsapp) missing.push("un recapito (email, telefono o WhatsApp)");
+        if (channels.size === 0) {
+          missing.push("almeno un canale di consenso (email, SMS, WhatsApp)");
+        }
+        if (missing.length > 0) {
+          setError(`Compila ${missing.join(" + ")}.`);
+          return;
+        }
+
         startTransition(async () => {
           const payload: Parameters<typeof submitSignupClient>[0] = {
             landingSlug,
             channelsGranted: Array.from(channels),
           };
-          const firstName = String(fd.get("firstName") ?? "").trim();
           if (firstName) payload.firstName = firstName;
-          const lastName = String(fd.get("lastName") ?? "").trim();
           if (lastName) payload.lastName = lastName;
-          const email = String(fd.get("email") ?? "").trim();
           if (email) payload.email = email;
-          const phone = String(fd.get("phone") ?? "").trim();
           if (phone) payload.phone = phone;
-          const whatsapp = String(fd.get("whatsapp") ?? "").trim();
           if (whatsapp) payload.whatsapp = whatsapp;
           const audience = String(fd.get("audience") ?? "").trim();
           if (audience) payload.audienceKind = audience as AudienceKind;

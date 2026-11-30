@@ -7,7 +7,12 @@ export type { AuditEventRow } from "./internal/audit-query";
 export { listTeamMembers } from "./internal/team-query";
 export type { TeamMember, TeamListFilter } from "./internal/team-query";
 
-export { updateMemberRole, archiveMember, restoreMember } from "./internal/team-actions";
+export {
+  updateMemberRole,
+  archiveMember,
+  restoreMember,
+  inviteTeamMemberAction,
+} from "./internal/team-actions";
 
 // RF-11.4 AI kill switch + guardia
 export { assertAiEnabled, getAiSafetyStatus, AiKillSwitchError } from "./internal/ai-safety";

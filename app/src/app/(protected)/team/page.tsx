@@ -104,12 +104,6 @@ export default async function TeamPage({
           I ruoli <code>delegate</code> e <code>agent</code> sono predisposti nel DB ma non
           assegnabili via UI.
         </p>
-        {canManage && (
-          <p className="mt-3 text-xs text-text-muted">
-            L&apos;invito di nuovi membri tramite UI (magic-link via email) arriverà a breve.
-            Al momento la creazione account passa da chi gestisce il deploy.
-          </p>
-        )}
         <p className="mt-2 text-xs text-text-muted">
           <Link href="/impostazioni" className="underline hover:text-primary">
             Vai alle impostazioni

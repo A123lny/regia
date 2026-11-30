@@ -75,7 +75,7 @@ export async function AppShell({
         )}
         <div className="flex flex-1">
           <DesktopSidebar role={role} brands={brands} currentBrand={currentBrand} />
-          <main className="flex-1 px-4 py-6 pb-20 md:px-6 md:pb-6 lg:mx-auto lg:max-w-6xl lg:px-8">
+          <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 pb-24 md:px-6 md:pb-24 lg:mx-auto lg:max-w-6xl lg:px-8">
             <AreaTabBar />
             {children}
           </main>
