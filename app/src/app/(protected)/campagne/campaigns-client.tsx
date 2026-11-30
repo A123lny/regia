@@ -32,10 +32,18 @@ import type {
 
 type BrandOpt = { id: string; slug: string; displayName: string; color: string };
 
+type ApprovedDraft = {
+  id: string;
+  brandId: string;
+  brandSlug: string;
+  themeInput: string;
+};
+
 type Props = {
   campaigns: CampaignRow[];
   segments: SegmentRow[];
   brands: BrandOpt[];
+  approvedDrafts: ApprovedDraft[];
   canCrud: boolean;
   canMarkSent: boolean;
 };
@@ -58,7 +66,14 @@ function formatDate(iso: string | null): string {
   });
 }
 
-export function CampaignsClient({ campaigns, segments, brands, canCrud, canMarkSent }: Props) {
+export function CampaignsClient({
+  campaigns,
+  segments,
+  brands,
+  approvedDrafts,
+  canCrud,
+  canMarkSent,
+}: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CampaignRow | null>(null);
   const [markingSent, setMarkingSent] = useState<CampaignRow | null>(null);
@@ -113,6 +128,7 @@ export function CampaignsClient({ campaigns, segments, brands, canCrud, canMarkS
                 <CampaignForm
                   brands={brands}
                   segments={segments}
+                  approvedDrafts={approvedDrafts}
                   initial={editing}
                   onDone={() => {
                     setDialogOpen(false);
@@ -207,22 +223,22 @@ export function CampaignsClient({ campaigns, segments, brands, canCrud, canMarkS
                           <button
                             type="button"
                             onClick={() => setLaunching(c)}
-                            className="rounded-md p-1 text-text-muted hover:bg-primary/10 hover:text-primary"
-                            aria-label="Lancia campagna via M05"
-                            title="Lancia campagna via M05 (preview + test + partenza scaglionata)"
+                            className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
+                            aria-label="Lancia"
+                            title="Preview + test + partenza scaglionata"
                           >
-                            <Rocket className="h-3.5 w-3.5" />
+                            <Rocket className="h-3.5 w-3.5" /> Lancia
                           </button>
                         )}
                       {canMarkSent && (c.status === "draft" || c.status === "scheduled") && (
                         <button
                           type="button"
                           onClick={() => setMarkingSent(c)}
-                          className="rounded-md p-1 text-text-muted hover:bg-success/10 hover:text-success"
-                          aria-label="Marca inviata manualmente"
-                          title="Marca come inviata (manuale, senza M05)"
+                          className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-xs font-medium text-success hover:bg-success/20"
+                          aria-label="Segna come inviata"
+                          title="Marca manualmente come inviata"
                         >
-                          <Send className="h-3.5 w-3.5" />
+                          <Send className="h-3.5 w-3.5" /> Segna come inviata
                         </button>
                       )}
                       {canCrud && (c.status === "draft" || c.status === "scheduled") && (
@@ -274,7 +290,7 @@ export function CampaignsClient({ campaigns, segments, brands, canCrud, canMarkS
       <Sheet open={launching !== null} onOpenChange={(o) => !o && setLaunching(null)}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle className="font-serif">Lancia campagna via M05</SheetTitle>
+            <SheetTitle className="font-serif">Lancia campagna</SheetTitle>
           </SheetHeader>
           {launching && (
             <div className="mt-4 px-4 pb-8">
@@ -468,11 +484,13 @@ function RN62LaunchForm({ campaign, onDone }: { campaign: CampaignRow; onDone: (
 function CampaignForm({
   brands,
   segments,
+  approvedDrafts,
   initial,
   onDone,
 }: {
   brands: BrandOpt[];
   segments: SegmentRow[];
+  approvedDrafts: ApprovedDraft[];
   initial: CampaignRow | null;
   onDone: () => void;
 }) {
@@ -480,6 +498,7 @@ function CampaignForm({
   const [error, setError] = useState<string | null>(null);
   const [brandId, setBrandId] = useState(initial?.brandId ?? brands[0]?.id ?? "");
   const brandSegments = segments.filter((s) => s.brandId === brandId);
+  const brandDrafts = approvedDrafts.filter((d) => d.brandId === brandId);
 
   return (
     <form
@@ -582,17 +601,23 @@ function CampaignForm({
       </div>
       <div>
         <Label htmlFor="contentDraftId">Bozza collegata (opzionale)</Label>
-        <Input
+        <select
           id="contentDraftId"
           name="contentDraftId"
-          type="text"
-          maxLength={40}
           defaultValue={initial?.contentDraftId ?? ""}
-          placeholder="ID bozza (es. 0f1e2d3c-...)"
-        />
+          className="mt-1 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
+        >
+          <option value="">— nessuna bozza —</option>
+          {brandDrafts.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.themeInput.length > 70 ? d.themeInput.slice(0, 67) + "..." : d.themeInput}
+            </option>
+          ))}
+        </select>
         <p className="mt-1 text-[11px] text-text-muted">
-          Se colleghi una bozza, il suo testo sarà usato come messaggio. In alternativa compila il
-          campo sotto.
+          {brandDrafts.length === 0
+            ? "Nessuna bozza approvata per questo marchio. Compila il testo sotto."
+            : "Se colleghi una bozza, il suo testo sarà usato come messaggio. In alternativa compila il campo sotto."}
         </p>
       </div>
       <div>

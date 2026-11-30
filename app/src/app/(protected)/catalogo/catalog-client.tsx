@@ -114,8 +114,16 @@ export function CatalogClient({ products, brands, canCrud, canManagePricing }: P
                         const belowMin = p.minMarginPct !== null && marginPct < p.minMarginPct;
                         return (
                           <span
-                            className={belowMin ? "text-danger font-medium" : "text-text-muted"}
+                            className={
+                              belowMin
+                                ? "inline-flex items-center gap-1 rounded-md bg-danger/10 px-1.5 py-0.5 font-semibold text-danger"
+                                : "text-text-muted"
+                            }
+                            title={
+                              belowMin ? `Margine sotto il minimo (${p.minMarginPct}%)` : undefined
+                            }
                           >
+                            {belowMin && <span aria-hidden>⚠</span>}
                             {marginPct}%
                             {p.minMarginPct !== null && (
                               <span className="ml-1 text-[10px] opacity-70">

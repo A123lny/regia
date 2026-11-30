@@ -1,4 +1,4 @@
-// M07 Campagne — predisposizione. L'invio effettivo arriverà con M5.
+// Campagne: predisposizione invii cross-canale.
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -9,6 +9,7 @@ import { getSessionOrRedirect } from "@/lib/auth/session";
 import { hasCapability } from "@/lib/auth/permissions";
 import { listCampaigns, listSegments } from "@/modules/m07-outreach/public";
 import { listBrands } from "@/modules/m02-brand/public";
+import { listContentDraftsByStatus } from "@/modules/m03-editorial/public";
 import { HelpButton } from "@/components/help/help-button";
 import { getBrandFilterId } from "@/lib/ui/brand-filter";
 import { CampaignsClient } from "./campaigns-client";
@@ -24,10 +25,11 @@ export default async function CampagnePage({
   const params = await searchParams;
   const brandId = (await getBrandFilterId(session.organizationId, params)) ?? undefined;
 
-  const [campaigns, segments, brands] = await Promise.all([
+  const [campaigns, segments, brands, approvedDrafts] = await Promise.all([
     listCampaigns(session.organizationId, brandId),
     listSegments(session.organizationId, false, brandId),
     listBrands(session.organizationId, "active"),
+    listContentDraftsByStatus(session.organizationId, "approved", 100, brandId),
   ]);
 
   const canCrud = hasCapability(session.role, "campaign.crud");
@@ -51,8 +53,8 @@ export default async function CampagnePage({
         <p className="mt-1 text-sm text-text-muted">
           Predisposizione invii cross-canale. La campagna resta
           &quot;bozza&quot;/&quot;programmata&quot; finché l&apos;invio automatico non è attivo;
-          l&apos;Owner marca l&apos;invio effettivo qui riportando gli esiti. Vincolo: mai
-          autonomo su primi contatti a pubblici nuovi.
+          l&apos;Owner marca l&apos;invio effettivo qui riportando gli esiti. Vincolo: mai autonomo
+          su primi contatti a pubblici nuovi.
         </p>
       </header>
 
@@ -64,6 +66,12 @@ export default async function CampagnePage({
           slug: b.slug,
           displayName: b.displayName,
           color: b.color,
+        }))}
+        approvedDrafts={approvedDrafts.map((d) => ({
+          id: d.id,
+          brandId: d.brandId,
+          brandSlug: d.brandSlug,
+          themeInput: d.themeInput,
         }))}
         canCrud={canCrud}
         canMarkSent={canMarkSent}
