@@ -58,6 +58,7 @@ export {
 } from "./internal/brand-kit-actions";
 export {
   createBrand,
+  createBrandSafe,
   updateBrand,
   archiveBrand,
   restoreBrand,

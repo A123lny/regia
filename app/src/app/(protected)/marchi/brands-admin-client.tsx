@@ -26,7 +26,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  createBrand,
+  createBrandSafe,
   updateBrand,
   archiveBrand,
   restoreBrand,
@@ -316,8 +316,14 @@ function BrandFormDialog({
     setSubmitting(true);
     try {
       if (mode === "create") {
-        const created = await createBrand({ displayName, slug, color });
-        // fontFamily settato subito dopo (createBrand non lo accetta ancora — resta default)
+        const res = await createBrandSafe({ displayName, slug, color });
+        if (!res.ok) {
+          // Mostra messaggio italiano senza triggerare error boundary.
+          onError(res.error);
+          setSubmitting(false);
+          return;
+        }
+        const created = res.brand;
         if (fontFamily !== "Bricolage") {
           try {
             await updateBrand(created.id, { fontFamily });

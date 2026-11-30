@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
 import type { RecurringEvent } from "@/modules/m03-editorial/public";
 import {
-  createRecurrence,
+  createRecurrenceSafe,
   updateRecurrence,
+  updateRecurrenceSafe,
   deleteRecurrence,
 } from "@/modules/m03-editorial/public";
 import type { Brand } from "@/modules/m02-brand/public";
@@ -274,26 +275,32 @@ function RecurrenceFormDialog({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    // Uso le varianti *Safe che ritornano {ok, error} invece di throw:
+    // altrimenti il throw dal server action triggera l'error boundary
+    // di Next e il messaggio "Il 31 febbraio non esiste" diventa
+    // "Minified React error #441".
     try {
-      if (existing) {
-        await updateRecurrence(existing.id, {
-          name,
-          kind,
-          monthOfYear: month,
-          dayOfMonth: day,
-          leadTimeDays: leadTime,
-          suggestedTheme,
-        });
-      } else {
-        await createRecurrence({
-          brandId,
-          name,
-          kind,
-          monthOfYear: month,
-          dayOfMonth: day,
-          leadTimeDays: leadTime,
-          suggestedTheme,
-        });
+      const res = existing
+        ? await updateRecurrenceSafe(existing.id, {
+            name,
+            kind,
+            monthOfYear: month,
+            dayOfMonth: day,
+            leadTimeDays: leadTime,
+            suggestedTheme,
+          })
+        : await createRecurrenceSafe({
+            brandId,
+            name,
+            kind,
+            monthOfYear: month,
+            dayOfMonth: day,
+            leadTimeDays: leadTime,
+            suggestedTheme,
+          });
+      if (!res.ok) {
+        onError(res.error);
+        return;
       }
       onSuccess();
     } catch (err) {

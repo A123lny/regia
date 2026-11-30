@@ -164,7 +164,7 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Tono di voce</CardTitle>
           <CardDescription>
-            Come parla il marchio.: contesto obbligatorio in ogni generazione AI.
+            Come parla il marchio. Contesto obbligatorio in ogni generazione AI.
           </CardDescription>
         </CardHeader>
         <CardContent>

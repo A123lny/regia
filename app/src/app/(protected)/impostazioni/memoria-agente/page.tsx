@@ -99,7 +99,7 @@ export default async function AgentMemoryPage() {
           <h2 className="font-serif text-lg font-semibold">Tasso di approvazione per categoria</h2>
         </div>
         <p className="mb-4 text-sm text-text-muted">
-          Ultimi 90 giorni.: quando una categoria arriva a 9/10 approvate senza modifica, il sistema
+          Ultimi 90 giorni: quando una categoria arriva a 9/10 approvate senza modifica, il sistema
           propone il passaggio di livello di autonomia. Globalmente:{" "}
           <strong>{pct(globalApprovalRate)}</strong> ({totalApproved}/{totalDrafts} bozze).
         </p>

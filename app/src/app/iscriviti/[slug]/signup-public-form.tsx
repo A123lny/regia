@@ -234,8 +234,8 @@ export function SignupPublicForm({
 
       <Button
         type="submit"
-        disabled={pending || channels.size === 0}
-        className="w-full bg-primary py-6 text-base font-semibold text-white hover:bg-primary-hover"
+        disabled={pending}
+        className="w-full bg-primary py-6 text-base font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
       >
         <Sparkles className="mr-2 h-4 w-4" />
         {pending ? "Iscrizione in corso..." : "Iscrivimi"}

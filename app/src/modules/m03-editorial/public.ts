@@ -32,7 +32,9 @@ export type {
 
 export {
   createRecurrence,
+  createRecurrenceSafe,
   updateRecurrence,
+  updateRecurrenceSafe,
   deleteRecurrence,
 } from "./internal/recurring-events-actions";
 

@@ -20,9 +20,15 @@ export function buildReplyPrompt(
   const toneBlock = toneLines.join("\n");
 
   const specificRules: string[] = [
-    "La risposta deve essere in italiano.",
+    "La risposta deve essere in italiano NATURALE, come parla una persona reale a un cliente. Niente costruzioni artefatte da AI.",
+    "Esempi di frasi da EVITARE perché non suonano naturali in bocca a un ristoratore o commerciante italiano:",
+    '  - "Ci tieni a mandarci X" → di\' invece "Ti va di mandarci X"',
+    '  - "Ti saremmo grati se" → di\' "Grazie mille se"',
+    '  - "È un piacere apprendere" → di\' "Che bello sentirtelo dire"',
+    '  - "Vorremmo ascoltare la tua opinione" → di\' "Dicci cosa non è andato"',
+    'Preferisci "ti va", "fammi sapere", "scrivi qui" a formule di cortesia barocche.',
     "Lunghezza massima: 500 caratteri (vincolo hard).",
-    "Mai promettere sconti, rimborsi o compensazioni specifiche (§8.2).",
+    "Mai promettere sconti, rimborsi o compensazioni specifiche.",
     "Mai citare prezzi, orari o dati concreti che non sono dati certi.",
   ];
   if (brand.slug === "lenny") {

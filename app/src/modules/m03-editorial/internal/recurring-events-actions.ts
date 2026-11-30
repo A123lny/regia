@@ -69,6 +69,51 @@ function validate(input: {
   }
 }
 
+/** Variante safe: ritorna {ok, error?} invece di throw cosi' l'UI puo'
+ * catturare gli errori senza triggerare Next error boundary (React #441). */
+export async function createRecurrenceSafe(input: {
+  brandId: string;
+  name: string;
+  kind: string;
+  monthOfYear: number;
+  dayOfMonth: number;
+  leadTimeDays: number;
+  suggestedTheme: string;
+}): Promise<{ ok: true; recurrence: RecurringEvent } | { ok: false; error: string }> {
+  try {
+    const recurrence = await createRecurrence(input);
+    return { ok: true, recurrence };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Errore creazione ricorrenza.",
+    };
+  }
+}
+
+/** Variante safe di updateRecurrence (stesso motivo). */
+export async function updateRecurrenceSafe(
+  id: string,
+  input: {
+    name: string;
+    kind: string;
+    monthOfYear: number;
+    dayOfMonth: number;
+    leadTimeDays: number;
+    suggestedTheme: string;
+  },
+): Promise<{ ok: true; recurrence: RecurringEvent } | { ok: false; error: string }> {
+  try {
+    const recurrence = await updateRecurrence(id, input);
+    return { ok: true, recurrence };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Errore modifica ricorrenza.",
+    };
+  }
+}
+
 export async function createRecurrence(input: {
   brandId: string;
   name: string;

@@ -74,6 +74,25 @@ function revalidateAll(slug?: string, oldSlug?: string) {
   }
 }
 
+/** Variante safe di createBrand: cattura le eccezioni interne (es. slug
+ * duplicato, formato non valido, Supabase down) e le ritorna come
+ * `{ok: false, error}` invece di throw. In Next.js i throw dalle server
+ * actions non vengono catturati dal try/catch client — scatenano la
+ * error boundary globale che mostra "Minified React error #441" invece
+ * del messaggio italiano. La UI deve chiamare questa variante. */
+export async function createBrandSafe(input: {
+  displayName: string;
+  slug: string;
+  color: string;
+}): Promise<{ ok: true; brand: Brand } | { ok: false; error: string }> {
+  try {
+    const brand = await createBrand(input);
+    return { ok: true, brand };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Errore creazione marchio." };
+  }
+}
+
 export async function createBrand(input: {
   displayName: string;
   slug: string;
