@@ -533,11 +533,26 @@ export async function startCreatomateDefaultRender(input: {
   const brand = await getBrandById(session.organizationId, input.brandId);
   if (!brand) return { ok: false, error: "Marchio non trovato." };
 
+  // Immagine gia' allegata alla bozza: la usiamo come sfondo del visual
+  // Creatomate (invece di sostituirla). URL deve essere su host allowlist.
+  let bgImageUrl: string | null = null;
   if (input.draftId) {
     const draft = await getContentDraft(input.draftId, session.organizationId);
     if (!draft) return { ok: false, error: "Bozza non trovata." };
     if (draft.brandId !== brand.id) {
       return { ok: false, error: "La bozza non appartiene a questo marchio." };
+    }
+    if (draft.mediaAssetId) {
+      try {
+        const { getMediaAssetById } = await import("@/modules/m04-media/public");
+        const asset = await getMediaAssetById(session.organizationId, draft.mediaAssetId);
+        // Solo immagini come sfondo (non video).
+        if (asset && asset.contentType.startsWith("image/")) {
+          bgImageUrl = asset.signedUrl;
+        }
+      } catch {
+        // Best-effort: se non riusciamo a leggere l'asset, fallback a solid color.
+      }
     }
   }
 
@@ -575,6 +590,7 @@ export async function startCreatomateDefaultRender(input: {
       shortTitle: (input.shortTitle || "").slice(0, 120),
       body: (input.body || "").slice(0, 400),
       ...(input.ctaText ? { ctaText: input.ctaText.slice(0, 40) } : {}),
+      ...(bgImageUrl ? { backgroundImageUrl: bgImageUrl } : {}),
     },
   );
 

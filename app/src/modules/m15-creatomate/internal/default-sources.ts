@@ -25,13 +25,22 @@ export type DefaultDraftContext = {
   shortTitle: string; // es. prima frase bozza
   body: string; // testo completo bozza
   ctaText?: string; // es. "Prenota ora"
+  /** URL dell'immagine gia' allegata alla bozza. Se presente, viene usata
+   * come sfondo (con overlay per leggibilita' del testo) invece del colore
+   * solido del brand. L'utente puo' aspettarsi che il visual integri la
+   * sua foto invece di cancellarla. */
+  backgroundImageUrl?: string;
 };
 
-// IMPORTANTE: in Creatomate `track` deve essere un intero >=1 (<=1000).
-// Elementi sullo stesso track si sostituiscono a vicenda nel tempo:
-// per una composizione statica dove sfondo + pannello + testi vanno visti
-// insieme servono track DIVERSI, stacking dal basso verso l'alto.
-// Convention interna: 1=sfondo, 2=pannelli/immagini, 3+=testo/logo.
+// IMPORTANTE: in Creatomate
+//  - `track` deve essere un intero >=1 (<=1000). Elementi sullo stesso
+//    track si sostituiscono a vicenda nel tempo: servono track DIVERSI
+//    per una composizione statica (1=sfondo, 2=pannelli/immagini, 3+=testo/logo).
+//  - l'anchor di default e' "50%" (centro). Se metti x=0 con anchor 50%,
+//    il CENTRO dell'elemento sta a 0 del canvas -> l'elemento esce per 3/4.
+//    Gestisco tutti gli elementi con anchor "0%" (top-left) + le
+//    coordinate x/y/w/h sono percentuali del canvas rispetto allo spigolo
+//    in alto a sinistra. Convenzione: il modello mentale e' uguale al CSS.
 
 function textEl(opts: {
   name: string;
@@ -50,19 +59,27 @@ function textEl(opts: {
     name: opts.name,
     type: "text",
     track: opts.track ?? 3,
+    // Anchor top-left: x/y sono lo spigolo in alto a sinistra del box testo.
+    x_anchor: "0%",
+    y_anchor: "0%",
     x: `${opts.x}%`,
     y: `${opts.y}%`,
     width: `${opts.width}%`,
     height: `${opts.height}%`,
-    x_alignment: "0%",
-    y_alignment: "0%",
     fill_color: opts.color ?? "#ffffff",
     font_family: "Inter",
     font_weight: String(opts.fontWeight ?? 700),
+    // Font size adattivo: Creatomate fitta il testo dentro width/height
+    // partendo da font_size come massimo. Serve dare un'altezza sufficiente
+    // + text_wrap true, e la lib riduce automaticamente se l'overflow sarebbe.
     font_size: `${opts.fontSize}px`,
+    font_size_minimum: "14px",
+    font_size_maximum: `${opts.fontSize}px`,
     line_height: "120%",
     text_wrap: true,
+    text_clip: true,
     horizontal_alignment: opts.horizontalAlign ?? "left",
+    vertical_alignment: "50%",
     text: opts.text,
   };
 }
@@ -80,11 +97,14 @@ function rectEl(opts: {
     name: opts.name,
     type: "shape",
     track: opts.track ?? 2,
+    x_anchor: "0%",
+    y_anchor: "0%",
     x: `${opts.x}%`,
     y: `${opts.y}%`,
     width: `${opts.w}%`,
     height: `${opts.h}%`,
     fill_color: opts.color,
+    // Path quadrato 100×100 (viewport del path = width/height dell'elemento).
     path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
   };
 }
@@ -103,6 +123,8 @@ function imageEl(opts: {
     name: opts.name,
     type: "image",
     track: opts.track ?? 2,
+    x_anchor: "0%",
+    y_anchor: "0%",
     x: `${opts.x}%`,
     y: `${opts.y}%`,
     width: `${opts.w}%`,
@@ -121,56 +143,87 @@ export function squarePostSource(
   brand: DefaultBrandContext,
   draft: DefaultDraftContext,
 ): Record<string, unknown> {
-  const elements: Array<Record<string, unknown>> = [
-    rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }),
-    rectEl({ name: "panel", color: "#ffffff", x: 7, y: 20, w: 86, h: 60, track: 2 }),
+  const hasBg = !!draft.backgroundImageUrl;
+  const elements: Array<Record<string, unknown>> = [];
+  // Sfondo: immagine della bozza (cover full-canvas) O colore del brand.
+  if (hasBg) {
+    elements.push(
+      imageEl({
+        name: "bg_image",
+        url: draft.backgroundImageUrl ?? "",
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        fit: "cover",
+        track: 1,
+      }),
+    );
+    // Overlay scuro per leggibilita' del titolo sopra foto.
+    elements.push({
+      ...rectEl({ name: "overlay", color: "#000000", x: 0, y: 0, w: 100, h: 100, track: 2 }),
+      fill_color: "rgba(0,0,0,0.35)",
+    });
+  } else {
+    elements.push(rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }));
+  }
+  // Pannello bianco centrale (solo se non c'e' foto di sfondo).
+  if (!hasBg) {
+    elements.push(rectEl({ name: "panel", color: "#ffffff", x: 7, y: 20, w: 86, h: 60, track: 2 }));
+  }
+  elements.push(
     textEl({
       name: "title",
       text: draft.shortTitle || brand.displayName,
-      x: 10,
-      y: 25,
-      width: 80,
-      height: 35,
-      fontSize: 72,
+      x: 8,
+      y: hasBg ? 60 : 25,
+      width: 84,
+      height: 25,
+      fontSize: hasBg ? 92 : 72,
       fontWeight: 800,
-      color: brand.color,
-      horizontalAlign: "left",
+      color: hasBg ? "#ffffff" : brand.color,
+      horizontalAlign: hasBg ? "center" : "left",
       track: 3,
     }),
     textEl({
       name: "body",
       text: draft.body || "",
-      x: 10,
-      y: 55,
-      width: 80,
-      height: 20,
-      fontSize: 32,
+      x: 8,
+      y: hasBg ? 83 : 55,
+      width: 84,
+      height: 10,
+      fontSize: hasBg ? 32 : 32,
       fontWeight: 400,
-      color: "#333333",
+      color: hasBg ? "#ffffff" : "#333333",
+      horizontalAlign: hasBg ? "center" : "left",
       track: 4,
     }),
-    textEl({
-      name: "brandname",
-      text: brand.displayName,
-      x: 7,
-      y: 88,
-      width: 86,
-      height: 6,
-      fontSize: 28,
-      fontWeight: 700,
-      color: "#ffffff",
-      horizontalAlign: "left",
-      track: 5,
-    }),
-  ];
+  );
+  if (!hasBg) {
+    elements.push(
+      textEl({
+        name: "brandname",
+        text: brand.displayName,
+        x: 7,
+        y: 88,
+        width: 86,
+        height: 6,
+        fontSize: 28,
+        fontWeight: 700,
+        color: "#ffffff",
+        horizontalAlign: "left",
+        track: 5,
+      }),
+    );
+  }
   if (brand.logoUrl) {
     elements.push(
       imageEl({
         name: "logo",
         url: brand.logoUrl,
         x: 76,
-        y: 5,
-        w: 17,
+        y: 4,
+        w: 20,
         h: 10,
         fit: "contain",
         track: 6,
@@ -194,52 +247,75 @@ export function storyReelSource(
   brand: DefaultBrandContext,
   draft: DefaultDraftContext,
 ): Record<string, unknown> {
-  const elements: Array<Record<string, unknown>> = [
-    rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }),
-    {
-      ...textEl({
-        name: "title",
-        text: draft.shortTitle || brand.displayName,
-        x: 8,
-        y: 30,
-        width: 84,
-        height: 30,
-        fontSize: 96,
-        fontWeight: 800,
-        color: "#ffffff",
-        horizontalAlign: "center",
-        track: 3,
+  const hasBg = !!draft.backgroundImageUrl;
+  const elements: Array<Record<string, unknown>> = [];
+  if (hasBg) {
+    elements.push(
+      imageEl({
+        name: "bg_image",
+        url: draft.backgroundImageUrl ?? "",
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        fit: "cover",
+        track: 1,
       }),
-      animations: [{ type: "scale", scope: "element", duration: 1.5, easing: "cubic-out" }],
-    },
+    );
+    elements.push({
+      ...rectEl({ name: "overlay", color: "#000000", x: 0, y: 0, w: 100, h: 100, track: 2 }),
+      fill_color: "rgba(0,0,0,0.4)",
+    });
+  } else {
+    elements.push(rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }));
+  }
+  elements.push({
+    ...textEl({
+      name: "title",
+      text: draft.shortTitle || brand.displayName,
+      x: 6,
+      y: 32,
+      width: 88,
+      height: 25,
+      fontSize: 96,
+      fontWeight: 800,
+      color: "#ffffff",
+      horizontalAlign: "center",
+      track: 3,
+    }),
+    animations: [{ type: "scale", scope: "element", duration: 1.5, easing: "cubic-out" }],
+  });
+  elements.push(
     textEl({
       name: "body",
       text: draft.body || "",
-      x: 10,
+      x: 8,
       y: 62,
-      width: 80,
-      height: 18,
+      width: 84,
+      height: 15,
       fontSize: 42,
       fontWeight: 400,
       color: "#ffffff",
       horizontalAlign: "center",
       track: 4,
     }),
-    rectEl({ name: "cta_bg", color: "#ffffff", x: 25, y: 83, w: 50, h: 7, track: 2 }),
+  );
+  elements.push(
+    rectEl({ name: "cta_bg", color: "#ffffff", x: 20, y: 83, w: 60, h: 7, track: 2 }),
     textEl({
       name: "cta",
       text: draft.ctaText || "Scopri di più",
-      x: 25,
+      x: 20,
       y: 83,
-      width: 50,
+      width: 60,
       height: 7,
-      fontSize: 42,
+      fontSize: 38,
       fontWeight: 700,
       color: brand.color,
       horizontalAlign: "center",
       track: 5,
     }),
-  ];
+  );
   if (brand.logoUrl) {
     elements.push(
       imageEl({
@@ -248,7 +324,7 @@ export function storyReelSource(
         x: 40,
         y: 5,
         w: 20,
-        h: 10,
+        h: 8,
         fit: "contain",
         track: 6,
       }),
@@ -273,29 +349,54 @@ export function posterA4Source(
   brand: DefaultBrandContext,
   draft: DefaultDraftContext,
 ): Record<string, unknown> {
-  const elements: Array<Record<string, unknown>> = [
-    rectEl({ name: "bg", color: "#f8f5f0", x: 0, y: 0, w: 100, h: 100, track: 1 }),
-    rectEl({ name: "top_band", color: brand.color, x: 0, y: 0, w: 100, h: 18, track: 2 }),
-    textEl({
-      name: "brandname",
-      text: brand.displayName,
-      x: 8,
-      y: 7,
-      width: 84,
-      height: 7,
-      fontSize: 140,
-      fontWeight: 800,
-      color: "#ffffff",
-      horizontalAlign: "center",
-      track: 3,
-    }),
+  const hasBg = !!draft.backgroundImageUrl;
+  const elements: Array<Record<string, unknown>> = [];
+  if (hasBg) {
+    // Foto come banda superiore (metà superiore della locandina).
+    elements.push(
+      imageEl({
+        name: "bg_image",
+        url: draft.backgroundImageUrl ?? "",
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 50,
+        fit: "cover",
+        track: 1,
+      }),
+    );
+    elements.push(
+      rectEl({ name: "bg_bot", color: "#f8f5f0", x: 0, y: 50, w: 100, h: 50, track: 1 }),
+    );
+  } else {
+    elements.push(rectEl({ name: "bg", color: "#f8f5f0", x: 0, y: 0, w: 100, h: 100, track: 1 }));
+    elements.push(
+      rectEl({ name: "top_band", color: brand.color, x: 0, y: 0, w: 100, h: 18, track: 2 }),
+    );
+    elements.push(
+      textEl({
+        name: "brandname",
+        text: brand.displayName,
+        x: 8,
+        y: 4,
+        width: 84,
+        height: 10,
+        fontSize: 140,
+        fontWeight: 800,
+        color: "#ffffff",
+        horizontalAlign: "center",
+        track: 3,
+      }),
+    );
+  }
+  elements.push(
     textEl({
       name: "title",
       text: draft.shortTitle || "Novità",
-      x: 10,
-      y: 30,
-      width: 80,
-      height: 20,
+      x: 8,
+      y: hasBg ? 55 : 28,
+      width: 84,
+      height: 15,
       fontSize: 180,
       fontWeight: 800,
       color: brand.color,
@@ -305,11 +406,11 @@ export function posterA4Source(
     textEl({
       name: "body",
       text: draft.body || "",
-      x: 10,
-      y: 52,
-      width: 80,
-      height: 35,
-      fontSize: 80,
+      x: 8,
+      y: hasBg ? 72 : 48,
+      width: 84,
+      height: 20,
+      fontSize: 70,
       fontWeight: 400,
       color: "#333333",
       horizontalAlign: "center",
@@ -318,17 +419,17 @@ export function posterA4Source(
     textEl({
       name: "cta",
       text: draft.ctaText || brand.displayName,
-      x: 10,
-      y: 90,
-      width: 80,
-      height: 7,
-      fontSize: 100,
+      x: 8,
+      y: 92,
+      width: 84,
+      height: 5,
+      fontSize: 90,
       fontWeight: 700,
       color: brand.color,
       horizontalAlign: "center",
       track: 6,
     }),
-  ];
+  );
   return {
     output_format: "jpg",
     width: 2480,

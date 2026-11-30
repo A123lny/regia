@@ -10,6 +10,9 @@ import type { TemplateDefinition, TemplateRenderInput } from "./template-types";
 type TemplateRenderer = (input: TemplateRenderInput) => ReactNode;
 
 // ── Helper: sfondo colorato con banda header ────────────────────────────────
+// overflow:hidden impedisce al testo lungo di uscire dal canvas e sovrapporsi
+// al footer. Satori non supporta line-clamp, usiamo maxHeight+overflow come
+// equivalente pratico per i blocchi testo.
 function bgWithHeader(color: string, children: ReactNode): ReactNode {
   return (
     <div
@@ -19,6 +22,7 @@ function bgWithHeader(color: string, children: ReactNode): ReactNode {
         width: "100%",
         height: "100%",
         backgroundColor: "#faf7f2",
+        overflow: "hidden",
       }}
     >
       <div
@@ -34,12 +38,31 @@ function bgWithHeader(color: string, children: ReactNode): ReactNode {
           flexDirection: "column",
           flex: 1,
           padding: "60px 80px",
+          overflow: "hidden",
+          gap: 24,
         }}
       >
         {children}
       </div>
     </div>
   );
+}
+
+/** Font-size adattivo: parte da baseFontSize, lo riduce se il testo e'
+ * piu' lungo del limite "comodo" (maxChars). Clamp a minFontSize per
+ * garantire leggibilita'. Satori NON supporta line-clamp nativo, quindi
+ * ridurre la font e' l'unico modo per far stare testi lunghi dentro un
+ * blocco a height fissa senza overlap col footer. */
+function fitFont(
+  text: string,
+  baseFontSize: number,
+  maxChars: number,
+  minFontSize: number = Math.floor(baseFontSize * 0.55),
+): number {
+  const len = (text ?? "").length;
+  if (len <= maxChars) return baseFontSize;
+  const factor = Math.max(minFontSize / baseFontSize, maxChars / len);
+  return Math.max(minFontSize, Math.round(baseFontSize * factor));
 }
 
 function brandFooter(input: TemplateRenderInput): ReactNode {
@@ -86,8 +109,10 @@ function brandFooter(input: TemplateRenderInput): ReactNode {
 }
 
 // ── LENNY: Ristorante della settimana ───────────────────────────────────────
-const lennyRestaurantOfWeek: TemplateRenderer = (input) =>
-  bgWithHeader(
+const lennyRestaurantOfWeek: TemplateRenderer = (input) => {
+  const title = input.fields["title"] || "Nome ristorante";
+  const desc = input.fields["description"] || "Descrizione del ristorante.";
+  return bgWithHeader(
     input.brandColor,
     <>
       <div
@@ -98,7 +123,6 @@ const lennyRestaurantOfWeek: TemplateRenderer = (input) =>
           fontWeight: 700,
           textTransform: "uppercase",
           letterSpacing: 4,
-          marginBottom: 30,
         }}
       >
         Ristorante della settimana
@@ -106,29 +130,33 @@ const lennyRestaurantOfWeek: TemplateRenderer = (input) =>
       <div
         style={{
           display: "flex",
-          fontSize: 90,
+          fontSize: fitFont(title, 90, 20),
           fontWeight: 800,
           fontFamily: "Bricolage",
           color: "#2c1810",
           lineHeight: 1.1,
-          marginBottom: 30,
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["title"] || "Nome ristorante"}
+        {title}
       </div>
       <div
         style={{
           display: "flex",
-          fontSize: 40,
+          fontSize: fitFont(desc, 40, 100, 24),
           color: "#2c1810",
           lineHeight: 1.4,
+          flex: 1,
+          overflow: "hidden",
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["description"] || "Descrizione del ristorante e dei suoi piatti di punta."}
+        {desc}
       </div>
       {brandFooter(input)}
     </>,
   );
+};
 
 // ── LENNY: Annuncio promozionale ────────────────────────────────────────────
 const lennyPromoAnnounce: TemplateRenderer = (input) =>
@@ -175,8 +203,10 @@ const lennyPromoAnnounce: TemplateRenderer = (input) =>
   );
 
 // ── LENNY/STAZIONE: Avviso di servizio ──────────────────────────────────────
-const serviceNotice: TemplateRenderer = (input) =>
-  bgWithHeader(
+const serviceNotice: TemplateRenderer = (input) => {
+  const title = input.fields["title"] || "Chiuso venerdì per formazione";
+  const details = input.fields["details"] || "Riapertura sabato mattina alle 8.";
+  return bgWithHeader(
     input.brandColor,
     <>
       <div
@@ -187,7 +217,6 @@ const serviceNotice: TemplateRenderer = (input) =>
           fontWeight: 700,
           textTransform: "uppercase",
           letterSpacing: 6,
-          marginBottom: 40,
         }}
       >
         Avviso
@@ -195,29 +224,33 @@ const serviceNotice: TemplateRenderer = (input) =>
       <div
         style={{
           display: "flex",
-          fontSize: 72,
+          fontSize: fitFont(title, 72, 40),
           fontWeight: 800,
           fontFamily: "Bricolage",
           color: "#2c1810",
           lineHeight: 1.15,
-          marginBottom: 30,
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["title"] || "Chiuso venerdì per formazione"}
+        {title}
       </div>
       <div
         style={{
           display: "flex",
-          fontSize: 44,
+          fontSize: fitFont(details, 44, 100, 24),
           color: "#7a6857",
           lineHeight: 1.4,
+          flex: 1,
+          overflow: "hidden",
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["details"] || "Riapertura sabato mattina alle 8."}
+        {details}
       </div>
       {brandFooter(input)}
     </>,
   );
+};
 
 // ── LENNY: Reclutamento rider ───────────────────────────────────────────────
 const lennyRiderRecruitment: TemplateRenderer = (input) =>
@@ -265,8 +298,11 @@ const lennyRiderRecruitment: TemplateRenderer = (input) =>
   );
 
 // ── STAZIONE: Servizio in evidenza ──────────────────────────────────────────
-const stazioneServiceHighlight: TemplateRenderer = (input) =>
-  bgWithHeader(
+const stazioneServiceHighlight: TemplateRenderer = (input) => {
+  const service = input.fields["service"] || "Servizio";
+  const details = input.fields["details"] || "Prezzo trasparente.";
+  const cta = input.fields["cta"] || `Scopri di più da ${input.brandDisplayName}`;
+  return bgWithHeader(
     input.brandColor,
     <>
       <div
@@ -277,7 +313,6 @@ const stazioneServiceHighlight: TemplateRenderer = (input) =>
           fontWeight: 700,
           textTransform: "uppercase",
           letterSpacing: 4,
-          marginBottom: 40,
         }}
       >
         Servizio in evidenza
@@ -285,40 +320,43 @@ const stazioneServiceHighlight: TemplateRenderer = (input) =>
       <div
         style={{
           display: "flex",
-          fontSize: 96,
+          fontSize: fitFont(service, 96, 20),
           fontWeight: 800,
           fontFamily: "Bricolage",
           color: "#2c1810",
           lineHeight: 1,
-          marginBottom: 30,
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["service"] || "Cambio olio"}
+        {service}
       </div>
       <div
         style={{
           display: "flex",
-          fontSize: 48,
+          fontSize: fitFont(details, 48, 80, 28),
           color: "#7a6857",
           lineHeight: 1.3,
-          marginBottom: 30,
+          flex: 1,
+          overflow: "hidden",
+          wordBreak: "break-word",
         }}
       >
-        {input.fields["details"] || "Su prenotazione. Prezzo trasparente, olio e filtro inclusi."}
+        {details}
       </div>
       <div
         style={{
           display: "flex",
-          fontSize: 36,
+          fontSize: fitFont(cta, 36, 40, 24),
           color: input.brandColor,
           fontWeight: 700,
         }}
       >
-        {input.fields["cta"] || "Prenota in officina o telefona"}
+        {cta}
       </div>
       {brandFooter(input)}
     </>,
   );
+};
 
 // ── STAZIONE: Consiglio pratico stagionale ──────────────────────────────────
 const stazioneSeasonalTip: TemplateRenderer = (input) =>

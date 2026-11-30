@@ -7,10 +7,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Film, Loader2, X, Check, AlertCircle } from "lucide-react";
-import {
-  startFalVideoAction,
-  getFalVideoJobStatusAction,
-} from "@/modules/m04-media/public";
+import { startFalVideoAction, getFalVideoJobStatusAction } from "@/modules/m04-media/public";
 
 type Props = {
   brandId: string;
@@ -96,8 +93,9 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
           </button>
         </div>
         <p className="text-text-muted">
-          Per generare un video serve prima un&apos;immagine allegata alla bozza. Usa
-          &quot;Genera con AI&quot;, &quot;Da libreria&quot; o &quot;Crea visual&quot; per averne una, poi torna qui.
+          Per generare un video serve prima un&apos;immagine allegata alla bozza. Usa &quot;Genera
+          con AI&quot;, &quot;Da libreria&quot; o &quot;Crea visual&quot; per averne una, poi torna
+          qui.
         </p>
       </div>
     );
@@ -107,7 +105,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
     <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <Film className="h-4 w-4" /> Genera video AI (fal.ai, 5s 9:16)
+          <Film className="h-4 w-4" /> Genera video AI (fal.ai, 5s — dall'immagine allegata)
         </h4>
         <button
           type="button"
@@ -120,9 +118,14 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
       </div>
 
       <div className="space-y-3">
+        <p className="rounded-md border border-border bg-bg px-2.5 py-1.5 text-[10px] text-text-muted">
+          Il video eredita le proporzioni dell&apos;immagine allegata (es. foto 9:16 → video
+          verticale, foto quadrata → video 1:1). Per un verticale usa un&apos;immagine 9:16 oppure
+          prima &laquo;Modifica con AI&raquo; dalla Libreria per croppare.
+        </p>
         <label className="block">
           <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-            Prompt animazione (lascia vuoto per usare il testo della bozza)
+            Prompt animazione (facoltativo, in inglese)
           </span>
           <textarea
             value={prompt}

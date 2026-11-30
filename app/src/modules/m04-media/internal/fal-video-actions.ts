@@ -23,32 +23,15 @@ import { getAdminClient } from "@/lib/db/admin";
 import { getMediaAssetById } from "./media-assets-repo";
 import { insertMediaAsset, setDraftMediaAsset } from "./media-assets-repo";
 import { getActiveProviderBySlug } from "./media-providers-repo";
-import {
-  insertFalVideoJob,
-  getFalVideoJobById,
-  updateFalVideoJobStatus,
-} from "./fal-video-repo";
-import {
-  submitVideoJob,
-  getVideoJobStatus,
-} from "@/lib/ai/fal-video";
-import {
-  FAL_VIDEO_MODEL,
-  FAL_VIDEO_COST_USD,
-  FAL_PROVIDER_SLUG,
-} from "@/lib/ai/fal-config";
-import {
-  FalConfigError,
-  FalApiError,
-  FalRateLimitError,
-  isFalKeyPresent,
-} from "@/lib/ai/fal";
+import { insertFalVideoJob, getFalVideoJobById, updateFalVideoJobStatus } from "./fal-video-repo";
+import { submitVideoJob, getVideoJobStatus } from "@/lib/ai/fal-video";
+import { FAL_VIDEO_MODEL, FAL_VIDEO_COST_USD, FAL_PROVIDER_SLUG } from "@/lib/ai/fal-config";
+import { FalConfigError, FalApiError, FalRateLimitError, isFalKeyPresent } from "@/lib/ai/fal";
 
 const BUCKET = "content-media";
 
 export type StartVideoResult =
-  | { ok: true; jobId: string; requestId: string }
-  | { ok: false; error: string };
+  { ok: true; jobId: string; requestId: string } | { ok: false; error: string };
 
 export type VideoStatusResult =
   | {
@@ -152,15 +135,16 @@ export async function startFalVideoAction(input: {
   const pre = await preflight(session.organizationId, costForDuration);
   if (!pre.ok) return pre;
 
-  const prompt =
-    (input.prompt && input.prompt.trim().length > 0
+  // Prompt animazione: DEVE essere senza nome del marchio (evita che il
+  // modello renderizzi insegne/loghi finti "for Lenny"). Descrive solo il
+  // movimento di camera e il mood visivo. Il testo della bozza non e'
+  // inserito grezzo: estraiamo solo le prime parole, ma il modello e'
+  // image-to-video quindi il contenuto visivo viene dall'immagine stessa.
+  const prompt = (
+    input.prompt && input.prompt.trim().length > 0
       ? input.prompt.trim()
-      : [
-          `Cinematic animation for ${brand.displayName}, social media Story.`,
-          draft.generatedText.slice(0, 300),
-          "Slow zoom, soft camera movement, natural lighting. No text overlay.",
-        ].join(" ")
-    ).slice(0, 2000);
+      : "Cinematic subtle animation. Slow zoom in, soft camera movement, natural lighting. No text overlay, no logos, no signs."
+  ).slice(0, 2000);
 
   let submit;
   try {

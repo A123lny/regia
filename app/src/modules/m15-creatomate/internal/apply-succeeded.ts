@@ -276,6 +276,11 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
     });
     return { ok: false, error: "Brand non trovato." };
   }
+  // Attach automatico alla bozza SOLO se:
+  //   - draft esiste, dello stesso brand, non già published/rejected, E
+  //   - la bozza non ha già un'immagine allegata (rispetta la scelta
+  //     dell'utente: se c'era gia' una foto, il visual Creatomate va
+  //     SOLO in Libreria, non la sovrascrive).
   let draftIsAttachable = false;
   if (row.draftId) {
     const draft = await getContentDraft(row.draftId, row.organizationId);
@@ -283,7 +288,8 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
       !!draft &&
       draft.brandId === row.brandId &&
       draft.status !== "published" &&
-      draft.status !== "rejected";
+      draft.status !== "rejected" &&
+      !draft.mediaAssetId;
   }
 
   let asset: MediaAsset;
