@@ -37,8 +37,9 @@ export default async function FornitoriPage() {
         </div>
         <p className="mt-1 text-sm text-text-muted">
           Partner spesa del gruppo (fornitori di Stazione, Officina, Eni Café). Lenny food non ne
-          ha: gli ingredienti li gestisce ogni ristoratore.: nessuno sconto sui loro prodotti senza
-          il loro consenso — vincolo enforced dal codice sull&apos;emissione voucher.
+          ha: gli ingredienti li gestisce ogni ristoratore. Regola: nessuno sconto sui loro
+          prodotti senza il loro consenso — vincolo applicato dal codice sull&apos;emissione dei
+          voucher.
         </p>
       </header>
 

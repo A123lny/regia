@@ -419,7 +419,7 @@ function BrandFormDialog({
           </label>
           <label className="block">
             <span className="flex items-center gap-1.5 text-xs font-medium text-text">
-              <Palette className="h-3.5 w-3.5" /> Colore identita
+              <Palette className="h-3.5 w-3.5" /> Colore identità
             </span>
             <div className="mt-1 flex items-center gap-2">
               <input

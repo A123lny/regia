@@ -144,7 +144,7 @@ export default async function RistorantiPage({
           >
             {stats.inRaffreddamento}
           </div>
-          <div className="text-xs text-text-muted">priorità.4</div>
+          <div className="text-xs text-text-muted">priorità alta</div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-text-muted">

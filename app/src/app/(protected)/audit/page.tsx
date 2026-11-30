@@ -24,6 +24,83 @@ const ACTOR_LABELS: Record<ActorKind, string> = {
   system: "sistema",
 };
 
+// Dizionario action → descrizione leggibile in italiano.
+// Pattern: {attore} {verbo} {oggetto}. L'oggetto spesso viene dal target
+// o da details. Fallback: mostra il codice originale.
+const ACTION_LABELS: Record<string, string> = {
+  // Brand
+  "brand.created": "ha creato il marchio",
+  "brand.updated": "ha aggiornato il marchio",
+  "brand.archived": "ha archiviato il marchio",
+  "brand.restored": "ha ripristinato il marchio",
+  "brand.logo_uploaded": "ha caricato il logo del marchio",
+  "brand.logo_removed": "ha rimosso il logo del marchio",
+  // Brand kit
+  "brand_kit.tone_updated": "ha aggiornato il tono di voce",
+  "brand_kit.context_updated": "ha aggiornato il contesto strategico",
+  "brand_kit.tone_examples_updated": "ha aggiornato gli esempi di tono",
+  "brand_kit.image_settings_updated": "ha aggiornato lo stile immagini",
+  "brand_kit.pillar_added": "ha aggiunto una rubrica",
+  "brand_kit.pillar_removed": "ha rimosso una rubrica",
+  "brand_kit.forbidden_word_added": "ha aggiunto una parola bandita",
+  "brand_kit.forbidden_word_removed": "ha rimosso una parola bandita",
+  // Content
+  "editorial.draft_created": "ha generato una bozza",
+  "editorial.draft_approved": "ha approvato una bozza",
+  "editorial.draft_rejected": "ha rifiutato una bozza",
+  "editorial.draft_scheduled": "ha programmato una bozza",
+  "editorial.draft_published": "ha segnato come pubblicata una bozza",
+  "editorial.recurrence_created": "ha creato una ricorrenza",
+  // Reviews
+  "reviews.draft_generated": "ha generato una risposta a recensione",
+  "reviews.draft_rejected": "ha rifiutato la risposta generata",
+  "reviews.draft_regenerated": "ha rigenerato la risposta",
+  "reviews.approved": "ha approvato la risposta a recensione",
+  // Loyalty / voucher
+  "loyalty.voucher_issued": "ha emesso un voucher",
+  "loyalty.voucher_redeemed": "ha riscattato un voucher",
+  // Team
+  "team.role_updated": "ha aggiornato il ruolo di un membro",
+  "team.member_archived": "ha archiviato un membro",
+  "team.member_restored": "ha ripristinato un membro",
+  "team.member_invited": "ha invitato un membro",
+  // Creatomate / Fal
+  "creatomate.render_started": "ha avviato un render Creatomate",
+  "creatomate.default_render_started": "ha avviato un visual Creatomate",
+  "creatomate.render_recovered": "ha recuperato un render Creatomate",
+  "creatomate.default_render_orphaned": "render Creatomate orfano (insert DB fallito)",
+  "media.ai_variant_saved": "ha salvato un'immagine AI",
+  "media.kontext_edit_saved": "ha modificato un'immagine con AI",
+  "lora.training_started": "ha avviato l'addestramento stile (LoRA)",
+  "lora.training_succeeded": "addestramento stile completato",
+  "lora.cleared": "ha rimosso il LoRA attivo",
+  // Governance / provider
+  "media_provider.upserted": "ha configurato un provider media",
+  "media_provider.archived": "ha archiviato un provider media",
+};
+
+function describeAction(
+  action: string,
+  details: Record<string, unknown> | null,
+  target: string | null,
+): string {
+  const label = ACTION_LABELS[action];
+  if (!label) return action;
+  // Prova a ricavare un nome significativo dai details o dal target.
+  const d = details ?? {};
+  const named =
+    (typeof d["brandSlug"] === "string" && d["brandSlug"]) ||
+    (typeof d["name"] === "string" && d["name"]) ||
+    (typeof d["email"] === "string" && d["email"]) ||
+    (typeof d["displayName"] === "string" && d["displayName"]) ||
+    (typeof d["slug"] === "string" && d["slug"]) ||
+    (target && target.includes(":")
+      ? target.split(":").slice(1).join(":").slice(0, 80)
+      : null) ||
+    "";
+  return named ? `${label} — ${named}` : label;
+}
+
 function formatTimestamp(iso: string): string {
   return new Date(iso).toLocaleString("it-IT", {
     day: "2-digit",
@@ -99,8 +176,8 @@ export default async function AuditPage({
             <TableRow>
               <TableHead>Timestamp</TableHead>
               <TableHead>Attore</TableHead>
-              <TableHead>Azione</TableHead>
-              <TableHead>Target</TableHead>
+              <TableHead>Cosa è successo</TableHead>
+              <TableHead>Codice tecnico</TableHead>
               <TableHead>Dettagli</TableHead>
             </TableRow>
           </TableHeader>
@@ -122,15 +199,23 @@ export default async function AuditPage({
                       {ACTOR_LABELS[e.actor_kind]}
                     </span>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{e.action}</TableCell>
-                  <TableCell className="text-text-muted">{e.target ?? "—"}</TableCell>
+                  <TableCell className="text-sm text-text">
+                    {describeAction(
+                      e.action,
+                      (e.details ?? null) as Record<string, unknown> | null,
+                      e.target,
+                    )}
+                  </TableCell>
+                  <TableCell className="text-[10px] text-text-muted/70">
+                    <code>{e.action}</code>
+                  </TableCell>
                   <TableCell>
                     {Object.keys(e.details).length === 0 ? (
                       <span className="text-text-muted">—</span>
                     ) : (
                       <details>
                         <summary className="cursor-pointer text-xs text-primary hover:underline">
-                          Espandi
+                          Dettagli
                         </summary>
                         <pre className="mt-2 max-w-xs overflow-x-auto rounded bg-surface-muted p-2 text-xs">
                           {JSON.stringify(e.details, null, 2)}

@@ -196,8 +196,8 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Esempi di tono</CardTitle>
           <CardDescription>
-            : il tono si imposta da esempi reali, non dal foglio bianco. Fino a 10 post passati che
-            l&apos;owner trova riusciti, con nota su cosa funzionava.
+            Il tono si imposta meglio da esempi reali che dalle sole regole. Fino a 10 post passati
+            che l&apos;owner trova riusciti, con nota su cosa funzionava.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -210,7 +210,7 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Contesto strategico</CardTitle>
           <CardDescription>
-            .3a: scopo del marchio, obiettivo dell&apos;anno, direzione futura.
+            Scopo del marchio, obiettivo dell&apos;anno, direzione futura.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -342,7 +342,7 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Rubriche e pilastri</CardTitle>
           <CardDescription>
-            : temi ricorrenti con peso di frequenza (1-10). Riordinabili con le frecce.
+            Temi ricorrenti con peso di frequenza (1-10). Riordinabili con le frecce.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -451,7 +451,7 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Parole bandite</CardTitle>
           <CardDescription>
-            : mai usare in generazione. Unique case-insensitive per marchio.
+            Mai da usare nelle generazioni AI. Univoche (case-insensitive) per marchio.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -513,7 +513,7 @@ export default async function BrandKitPage({
         <CardHeader>
           <CardTitle className="font-serif">Argomenti sensibili</CardTitle>
           <CardDescription>
-            : claim vietati (mai) o argomenti che richiedono revisione umana.
+            Claim vietati (mai) o argomenti che richiedono revisione umana.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

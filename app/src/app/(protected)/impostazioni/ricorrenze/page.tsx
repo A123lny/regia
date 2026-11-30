@@ -45,7 +45,7 @@ export default async function RicorrenzePage() {
           <HelpButton pageKey="ricorrenze" />
         </div>
         <p className="text-sm text-text-muted">
-          : eventi che tornano ogni anno (Natale, cambio gomme, chiusure ferie). Il sistema li
+          Eventi che tornano ogni anno (Natale, cambio gomme, chiusure ferie). Il sistema li
           propone in dashboard quando arriva il periodo (today + preavviso).
         </p>
       </header>

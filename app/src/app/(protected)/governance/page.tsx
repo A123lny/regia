@@ -49,8 +49,9 @@ export default async function GovernancePage() {
           <HelpButton pageKey="governance" />
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          Categorie mai autonome (§8.2) + vincoli commerciali. Il codice applica le guardie{" "}
-          <code>enforced_in_code</code>: le altre sono documentazione operativa.
+          Categorie dove l&apos;AI non decide mai da sola + vincoli commerciali fissi. Il codice
+          blocca le regole marcate come applicate dal sistema; le altre sono documentazione
+          operativa per l&apos;Owner.
         </p>
       </header>
 

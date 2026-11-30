@@ -133,7 +133,7 @@ export default async function ArchivioPage({
           <HelpButton pageKey="contenuti-archivio" />
         </div>
         <p className="text-sm text-text-muted">
-          : cerca fra tutti i contenuti generati. Filtri per marchio, stato, data.
+          Cerca fra tutti i contenuti generati. Filtri per marchio, stato, data.
         </p>
       </header>
 

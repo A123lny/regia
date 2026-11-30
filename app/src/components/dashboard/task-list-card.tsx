@@ -267,7 +267,7 @@ function SignalDetailItemCard({
             id={`notes-${item.entityId}`}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Es. 'Chiamato Marco, mi ha spiegato che il ritardo era dovuto a mancanza personale. Mi richiama venerdi'"
+            placeholder="Es. 'Chiamato Marco, mi ha spiegato che il ritardo era dovuto a mancanza personale. Mi richiama venerdì'"
             rows={2}
             maxLength={500}
           />
@@ -320,11 +320,11 @@ function SignalDetailItemCard({
 
 const WEEKDAYS_IT = [
   "domenica",
-  "lunedi",
-  "martedi",
-  "mercoledi",
-  "giovedi",
-  "venerdi",
+  "lunedì",
+  "martedì",
+  "mercoledì",
+  "giovedì",
+  "venerdì",
   "sabato",
 ] as const;
 

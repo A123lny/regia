@@ -9,7 +9,7 @@ import { Zap, Loader2 } from "lucide-react";
 import { generateServiceCommunication } from "@/modules/m03-editorial/public";
 
 const EXAMPLES = [
-  "chiuso venerdi 27 per formazione, riapertura sabato mattina",
+  "chiuso venerdì 27 per formazione, riapertura sabato mattina",
   "domenica orario ridotto 8-14",
   "stop consegne oggi zone alte per neve, riprendiamo domani",
   "cambio gomme prenotabili fino al 31 ottobre",
@@ -76,7 +76,7 @@ export function ServiceFormClient({ brandId, brandSlug }: { brandId: string; bra
           onChange={(e) => setInput(e.target.value)}
           rows={3}
           maxLength={500}
-          placeholder="es. chiuso venerdi 27 per formazione, riapertura sabato mattina"
+          placeholder="es. chiuso venerdì 27 per formazione, riapertura sabato mattina"
           className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
           autoFocus
         />

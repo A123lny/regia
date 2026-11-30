@@ -54,7 +54,7 @@ export default async function AntiAbbandonoPage({
           <HelpButton pageKey="da recuperare" />
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          : nella spesa a domicilio, perdere un abituale vale più di un ordine mancato. Il
+          Nella spesa a domicilio, perdere un abituale vale più di un ordine mancato. Il
           rilevatore genera segnali quando un cliente cambia pattern.
         </p>
       </header>

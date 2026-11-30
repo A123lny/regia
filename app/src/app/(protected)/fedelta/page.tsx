@@ -65,8 +65,8 @@ export default async function FedeltaPage({
           <HelpButton pageKey="fedelta" />
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          Contatori, offerte.2/6.3, voucher a uso singolo. Il costo lo paga chi riceve il cliente:
-          il sistema tiene comunque il conto.
+          Contatori, offerte e voucher a uso singolo. Il costo lo paga chi riceve il cliente: il
+          sistema tiene comunque il conto.
         </p>
       </header>
 

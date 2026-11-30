@@ -571,7 +571,7 @@ export default async function AnalyticsPage({
             >
               {partners.daRisentire}
             </div>
-            <div className="text-[11px] text-text-muted">priorità.4</div>
+            <div className="text-[11px] text-text-muted">priorità alta</div>
           </div>
           <div className="rounded-lg bg-bg p-3">
             <div className="text-[10px] uppercase tracking-wider text-text-muted">
@@ -803,7 +803,7 @@ export default async function AnalyticsPage({
           </h2>
         </div>
         <p className="mb-4 text-sm text-text-muted">
-          : voucher emessi con riferimento a un post (campo{" "}
+          Voucher emessi con riferimento a un post (campo{" "}
           <code className="rounded bg-surface-muted px-1 py-0.5 text-[11px]">source_draft_id</code>
           ). Chi emette dal banco o automaticamente dal signup non ha attribuzione:
           <strong> {attribution.attributionCoveragePct}%</strong> dei voucher sono tracciati fino al
