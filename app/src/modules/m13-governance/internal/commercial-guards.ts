@@ -64,7 +64,7 @@ export async function validateOfferAgainstCommercialRules(input: {
   if (noConsent.length > 0 && !input.confirmOverride) {
     const first = noConsent[0]!;
     throw new CommercialGuardError(
-      `RF-6.19: il brand contiene prodotti del partner "${first.partnerName}" (${first.sku}) senza assenso alle promozioni. Richiedi l'assenso al partner o attiva l'override.`,
+      `Il marchio contiene prodotti del partner "${first.partnerName}" (${first.sku}) senza assenso alle promozioni. Richiedi l'assenso al partner o conferma l'override esplicitamente.`,
       "sconti_partner_senza_assenso",
       first.sku,
     );
@@ -83,7 +83,7 @@ export async function validateOfferAgainstCommercialRules(input: {
     .join(", ");
   const extra = forbidden.length > 3 ? ` e altri ${forbidden.length - 3}` : "";
   throw new CommercialGuardError(
-    `Il marchio spendibile contiene prodotti a sconto vietato (RF-6.15/6.17): ${skuList}${extra}. Rivedi la scope dell'offerta o marca l'override con conferma esplicita.`,
+    `Il marchio contiene prodotti a sconto vietato (carburante, tariffa oraria officina, ecc.): ${skuList}${extra}. Rivedi l'offerta o conferma l'override esplicitamente.`,
     "sconti_carburante_o_officina",
     forbidden[0]?.sku ?? "?",
   );

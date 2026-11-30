@@ -300,16 +300,19 @@ export function storyReelSource(
       track: 4,
     }),
   );
+  // CTA: box bianco centrato + testo con padding interno (il text box è
+  // leggermente piu' piccolo del rect per evitare che il testo si attacchi
+  // al bordo). vertical_alignment 50% e' gia' impostato dal helper textEl.
   elements.push(
-    rectEl({ name: "cta_bg", color: "#ffffff", x: 20, y: 83, w: 60, h: 7, track: 2 }),
+    rectEl({ name: "cta_bg", color: "#ffffff", x: 18, y: 82, w: 64, h: 9, track: 2 }),
     textEl({
       name: "cta",
       text: draft.ctaText || "Scopri di più",
       x: 20,
-      y: 83,
+      y: 82,
       width: 60,
-      height: 7,
-      fontSize: 38,
+      height: 9,
+      fontSize: 36,
       fontWeight: 700,
       color: brand.color,
       horizontalAlign: "center",

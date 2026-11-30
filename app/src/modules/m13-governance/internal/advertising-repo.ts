@@ -316,7 +316,7 @@ export type CreateOverrunInput = {
 export async function createOverrunRequest(input: CreateOverrunInput): Promise<OverrunRequest> {
   if (input.motivation.trim().length < 20) {
     throw new Error(
-      "Motivazione troppo corta (minimo 20 caratteri) — RF-13.6 richiede motivazione concreta",
+      "Motivazione troppo corta (minimo 20 caratteri): serve una ragione concreta da conservare in audit.",
     );
   }
   const existing = await getAdvertisingBudget(input.organizationId, input.brandId, input.category);

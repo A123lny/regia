@@ -15,10 +15,10 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Clapperboard, Loader2, Check, X, AlertCircle } from "lucide-react";
+import { Clapperboard, Loader2, Check, X, AlertCircle, Wand2 } from "lucide-react";
 import type { BrandCreatomateTemplate, DefaultVariant } from "@/modules/m15-creatomate/public";
 import { DEFAULT_VARIANT_LABELS } from "@/modules/m15-creatomate/public";
-import { splitDraftText } from "@/modules/m15-creatomate/public";
+import { splitDraftText, extractVisualTitlesAction } from "@/modules/m15-creatomate/public";
 
 type DraftContext = {
   themeInput: string;
@@ -38,7 +38,8 @@ type RenderStatus = "queued" | "planned" | "rendering" | "succeeded" | "failed" 
 // L'utente può scegliere fra "default:<variant>" (template inline generato
 // da noi) o "custom:<templateId>" (template registrato dal pannello
 // Creatomate). Il value del select codifica entrambi.
-type SelectedKind = { kind: "default"; variant: DefaultVariant } | { kind: "custom"; templateId: string };
+type SelectedKind =
+  { kind: "default"; variant: DefaultVariant } | { kind: "custom"; templateId: string };
 
 function parseSelected(value: string): SelectedKind | null {
   if (value.startsWith("default:")) {
@@ -68,8 +69,25 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
   const [renderId, setRenderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
   const [pending, startTransition] = useTransition();
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  async function handleExtractTitles() {
+    setExtracting(true);
+    setError(null);
+    try {
+      const r = await extractVisualTitlesAction({ draftId });
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setTitle(r.title);
+      setBody(r.subtitle);
+    } finally {
+      setExtracting(false);
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -229,15 +247,34 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
           </select>
           {templates.length === 0 && (
             <p className="mt-1 text-[11px] text-text-muted">
-              Puoi anche aggiungere template personalizzati in <strong>Marchio → Template
-              Creatomate</strong>.
+              Puoi anche aggiungere template personalizzati in{" "}
+              <strong>Marchio → Template Creatomate</strong>.
             </p>
           )}
         </label>
 
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-text-muted">
+            Titolo e sottotitolo
+          </span>
+          <button
+            type="button"
+            onClick={handleExtractTitles}
+            disabled={pending || !!renderId || extracting}
+            className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+            title="Chiedi a Gemini un titolo breve + sottotitolo"
+          >
+            {extracting ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Wand2 className="h-3 w-3" />
+            )}
+            Suggerisci con AI
+          </button>
+        </div>
         <label className="block">
           <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-            Titolo (visibile grande)
+            Titolo (visibile grande — max 6 parole)
           </span>
           <input
             type="text"

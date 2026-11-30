@@ -31,6 +31,10 @@ significativamente diversa dall'input (nuovo testo, non parafrasi).
 - **Nessun dato concreto inventato**: orari, prezzi, date, indirizzi, nomi devono
   provenire dai dati; se un dato manca, lascia lo spazio vuoto oppure ometti. È preferibile
   un post generico ma vero a un post specifico ma inventato.
+- **MAI segnaposti tipo `[NOME STAZIONE]`, `[INDIRIZZO]`, `[TELEFONO]`, `[DATA]`**: se
+  non hai il dato reale dal brand kit, NON lasciare una placeholder in maiuscolo tra
+  quadre. Ometti del tutto quel pezzo di frase o riformula per non averne bisogno.
+  Il codice rifiuta automaticamente ogni bozza che contiene `[QUALCOSA]`.
 - **Nessuna parola bandita** del brand kit.
 - **Nessun claim vietato** del brand kit. Tutti i post passano comunque per
   l'approvazione dell'owner prima della pubblicazione: NON bloccare la

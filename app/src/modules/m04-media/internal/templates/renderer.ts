@@ -2,6 +2,10 @@
 // Blocking ~500-2000ms per template. Font cached in memoria dopo il primo call.
 // Log step-by-step: in caso di fallimento in produzione, i log Vercel mostrano
 // esattamente quale sub-step (fonts/satori/resvg) ha dato problema.
+//
+// Timeout hard di 30s per l'intera catena: oltre questa soglia il fallimento
+// e' esplicito in italiano invece di restare "in attesa" come in regressione
+// 2026-11-30.
 
 import satori from "satori";
 import { Resvg } from "@resvg/resvg-js";
@@ -9,7 +13,29 @@ import { loadFonts } from "./font-loader";
 import { renderTemplateJsx, getTemplateDefinition } from "./template-registry";
 import { FORMAT_DIMENSIONS, type TemplateRenderInput } from "./template-types";
 
+const TOTAL_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} ha superato ${ms / 1000}s`)), ms),
+    ),
+  ]);
+}
+
 export async function renderTemplateToPng(
+  templateId: string,
+  input: TemplateRenderInput,
+): Promise<{ pngBytes: Uint8Array; width: number; height: number }> {
+  return withTimeout(
+    renderTemplateToPngInner(templateId, input),
+    TOTAL_TIMEOUT_MS,
+    `Da template "${templateId}"`,
+  );
+}
+
+async function renderTemplateToPngInner(
   templateId: string,
   input: TemplateRenderInput,
 ): Promise<{ pngBytes: Uint8Array; width: number; height: number }> {
@@ -21,14 +47,15 @@ export async function renderTemplateToPng(
 
   let fonts;
   try {
-    fonts = await loadFonts();
+    fonts = await withTimeout(loadFonts(), 10_000, "Caricamento font");
   } catch (err) {
     console.error("[renderer] loadFonts failed", {
       templateId,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}`,
+      `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
+        "Controlla che @fontsource/inter e @fontsource/bricolage-grotesque siano installati e tracciati dal bundler.",
     );
   }
   console.log("[renderer] fonts ok", { templateId, ms: Date.now() - start });
@@ -38,28 +65,33 @@ export async function renderTemplateToPng(
   // JSX → SVG
   let svg: string;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    svg = await satori(jsx as any, {
-      width: dims.width,
-      height: dims.height,
-      fonts: fonts.map((f) => ({
-        name: f.name,
-        data: f.data,
-        weight: f.weight as 400 | 700 | 800,
-        style: f.style,
-      })),
-    });
+    svg = await withTimeout(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      satori(jsx as any, {
+        width: dims.width,
+        height: dims.height,
+        fonts: fonts.map((f) => ({
+          name: f.name,
+          data: f.data,
+          weight: f.weight as 400 | 700 | 800,
+          style: f.style,
+        })),
+      }),
+      15_000,
+      "satori",
+    );
   } catch (err) {
     console.error("[renderer] satori failed", {
       templateId,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Rendering satori (SVG) fallito: ${err instanceof Error ? err.message : "sconosciuto"}`,
+      `Rendering satori fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
+        "Spesso significa che hb.wasm (harfbuzzjs) non e' presente nel bundle serverless.",
     );
   }
 
-  // SVG → PNG
+  // SVG → PNG (sincrono, nessun timeout serve)
   let pngBytes: Uint8Array;
   try {
     const resvg = new Resvg(svg, {

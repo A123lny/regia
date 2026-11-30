@@ -125,7 +125,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
         </p>
         <label className="block">
           <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-            Prompt animazione (facoltativo, in inglese)
+            Prompt animazione (facoltativo — in italiano o inglese)
           </span>
           <textarea
             value={prompt}
@@ -133,9 +133,12 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
             disabled={pending || !!jobId}
             rows={2}
             maxLength={2000}
-            placeholder="Es. slow pan right, warm sunset light, people walking in background"
+            placeholder="Es. zoom lento verso destra, luce calda del tramonto, persone che camminano sullo sfondo"
             className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
           />
+          <span className="mt-0.5 block text-[10px] text-text-muted/70">
+            Il testo italiano viene tradotto automaticamente in inglese prima dell&apos;invio.
+          </span>
         </label>
 
         {!jobId && (

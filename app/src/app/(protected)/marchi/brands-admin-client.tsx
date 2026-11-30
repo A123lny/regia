@@ -241,7 +241,10 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
       {creating && (
         <BrandFormDialog
           mode="create"
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false);
+            setError(null);
+          }}
           onError={setError}
           onSuccess={() => {
             setCreating(false);
@@ -254,7 +257,10 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
         <BrandFormDialog
           mode="edit"
           brand={editing}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setEditing(null);
+            setError(null);
+          }}
           onError={setError}
           onSuccess={() => {
             setEditing(null);

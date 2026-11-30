@@ -77,6 +77,49 @@ const ACTION_LABELS: Record<string, string> = {
   // Governance / provider
   "media_provider.upserted": "ha configurato un provider media",
   "media_provider.archived": "ha archiviato un provider media",
+  // Contatti
+  "contacts.contact_created": "ha creato un contatto",
+  "contacts.contact_updated": "ha aggiornato un contatto",
+  "contacts.contact_archived": "ha archiviato un contatto",
+  "contacts.contact_restored": "ha ripristinato un contatto",
+  "contacts.consent_updated": "ha aggiornato un consenso",
+  "contacts.vehicle_added": "ha aggiunto un veicolo",
+  "contacts.vehicle_deleted": "ha rimosso un veicolo",
+  "contacts.duplicate_merged": "ha unito duplicati contatto",
+  // Catalogo / prodotti
+  "catalog.product_created": "ha creato un prodotto",
+  "catalog.product_updated": "ha modificato un prodotto",
+  "catalog.product_archived": "ha archiviato un prodotto",
+  "catalog.product_restored": "ha ripristinato un prodotto",
+  "catalog.price_recorded": "ha aggiornato il prezzo",
+  "catalog.margin_updated": "ha aggiornato il margine minimo",
+  // Media AI (fal)
+  "media.ai_previews_generated": "ha generato anteprime AI",
+  // Robot assistente
+  "robot.explainFeature": "ha consultato la guida assistente",
+  "robot.action_confirmed": "ha confermato un'azione dall'assistente",
+  "robot.action_cancelled": "ha annullato un'azione dall'assistente",
+  // Campagne
+  "campaign.created": "ha creato una campagna",
+  "campaign.updated": "ha modificato una campagna",
+  "campaign.launched": "ha lanciato una campagna",
+  "campaign.marked_sent": "ha marcato una campagna come inviata",
+  // Segmenti
+  "segment.created": "ha creato un segmento",
+  "segment.updated": "ha modificato un segmento",
+  "segment.archived": "ha archiviato un segmento",
+  // Signup pubblico
+  "signup.received": "iscrizione dal pubblico ricevuta",
+  "signup.landing_created": "ha creato una landing di iscrizione",
+  // Partner / fornitori
+  "supplier.created": "ha aggiunto un fornitore",
+  "supplier.updated": "ha aggiornato un fornitore",
+  "supplier.consent_toggled": "ha aggiornato l'assenso di un fornitore",
+  "partner.restaurant_updated": "ha aggiornato un ristorante partner",
+  // Zone / governance
+  "zones.blackout_started": "ha avviato un blackout zona",
+  "zones.blackout_ended": "ha chiuso un blackout zona",
+  "governance.advertising_budget_updated": "ha aggiornato il tetto advertising",
 };
 
 function describeAction(
@@ -94,9 +137,7 @@ function describeAction(
     (typeof d["email"] === "string" && d["email"]) ||
     (typeof d["displayName"] === "string" && d["displayName"]) ||
     (typeof d["slug"] === "string" && d["slug"]) ||
-    (target && target.includes(":")
-      ? target.split(":").slice(1).join(":").slice(0, 80)
-      : null) ||
+    (target && target.includes(":") ? target.split(":").slice(1).join(":").slice(0, 80) : null) ||
     "";
   return named ? `${label} — ${named}` : label;
 }

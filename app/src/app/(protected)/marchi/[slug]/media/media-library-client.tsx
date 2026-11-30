@@ -279,13 +279,24 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
                  non e' dentro questo group, cosi' l'overlay NON copre il
                  bottone "Salva" del MetaEditor quando isEditing=true. */}
                 <div className="group relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={a.signedUrl}
-                    alt={a.caption || "media"}
-                    className="aspect-square w-full object-cover"
-                    loading="lazy"
-                  />
+                  {a.contentType.startsWith("video/") ? (
+                    <video
+                      src={a.signedUrl}
+                      className="aspect-square w-full bg-black object-cover"
+                      preload="metadata"
+                      playsInline
+                      muted
+                      controls
+                    />
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={a.signedUrl}
+                      alt={a.caption || "media"}
+                      className="aspect-square w-full object-cover"
+                      loading="lazy"
+                    />
+                  )}
                   {/* Overlay actions on hover (solo sull'immagine). */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <div className="pointer-events-auto flex items-center justify-between gap-1">

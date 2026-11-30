@@ -23,6 +23,18 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
+  // I font .woff caricati dal template renderer (@fontsource/*) devono
+  // essere presenti accanto al codice serverless. Vercel tracer non li
+  // vede come dipendenze statiche perche' li apriamo via require.resolve
+  // a runtime. Lista esplicita.
+  outputFileTracingIncludes: {
+    "**": [
+      "./node_modules/@fontsource/inter/files/inter-latin-400-normal.woff",
+      "./node_modules/@fontsource/inter/files/inter-latin-700-normal.woff",
+      "./node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff",
+    ],
+  },
+
   experimental: {
     // Server actions con upload immagini media library fino a 20MB (M04).
     // Default Next.js e' 1MB; sopra, FormData con File fallisce silenziosamente

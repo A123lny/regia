@@ -137,14 +137,40 @@ export async function startFalVideoAction(input: {
 
   // Prompt animazione: DEVE essere senza nome del marchio (evita che il
   // modello renderizzi insegne/loghi finti "for Lenny"). Descrive solo il
-  // movimento di camera e il mood visivo. Il testo della bozza non e'
-  // inserito grezzo: estraiamo solo le prime parole, ma il modello e'
-  // image-to-video quindi il contenuto visivo viene dall'immagine stessa.
-  const prompt = (
-    input.prompt && input.prompt.trim().length > 0
-      ? input.prompt.trim()
-      : "Cinematic subtle animation. Slow zoom in, soft camera movement, natural lighting. No text overlay, no logos, no signs."
-  ).slice(0, 2000);
+  // movimento di camera e il mood visivo. Se l'utente ha scritto in
+  // italiano, lo traduciamo via Gemini a inglese (Kling v2 capisce meglio).
+  const rawPrompt = input.prompt && input.prompt.trim().length > 0 ? input.prompt.trim() : "";
+  let prompt: string;
+  if (rawPrompt.length === 0) {
+    prompt =
+      "Cinematic subtle animation. Slow zoom in, soft camera movement, natural lighting. No text overlay, no logos, no signs.";
+  } else {
+    const looksItalian =
+      /\b(il|la|un|una|con|zoom|movimento|camera|luce|calda|fredda|lento|veloce|notte|giorno)\b/i.test(
+        rawPrompt,
+      );
+    if (looksItalian) {
+      try {
+        const { generateText } = await import("@/lib/ai/gemini");
+        const r = await generateText({
+          systemPrompt:
+            "Translate the user's Italian video animation instruction into concise English suitable for Kling v2 image-to-video model. Describe only camera movement, lighting and mood. Output ONLY the English instruction, no preamble, no quotes, max 300 characters.",
+          userMessage: rawPrompt.slice(0, 1000),
+          maxTokens: 200,
+          responseMimeType: "text/plain",
+        });
+        const translated = r.text.trim().replace(/^["']+|["']+$/g, "");
+        prompt = translated.length >= 3 ? translated : rawPrompt;
+      } catch {
+        // Fallback: usa il prompt originale (Kling ha un multilingual encoder
+        // approssimativo che capisce italiano semplice).
+        prompt = rawPrompt;
+      }
+    } else {
+      prompt = rawPrompt;
+    }
+  }
+  prompt = prompt.slice(0, 2000);
 
   let submit;
   try {

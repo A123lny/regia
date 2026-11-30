@@ -229,6 +229,28 @@ export async function runGenerateSocialPost(
   // da Facebook/Instagram e aparirebbero letteralmente nel post.
   const cleanedText = stripMarkdown(result.text.replace(/\[REVISIONE\]\s*/gi, "")).trim();
 
+  // Guard: rifiuta bozze con placeholder non compilati tipo [NOME STAZIONE],
+  // [INDIRIZZO], [NUMERO TELEFONO]. Questi indicano che il brand kit non
+  // aveva il dato reale e il modello ha scelto il mock. Non vogliamo
+  // pubblicare post con "Vieni da noi in [INDIRIZZO]!".
+  const placeholderPattern = /\[[A-ZÀ-Ù][A-ZÀ-Ù0-9 _/-]{2,40}\]/g;
+  const foundPlaceholders = cleanedText.match(placeholderPattern);
+  if (foundPlaceholders && foundPlaceholders.length > 0) {
+    const unique = Array.from(new Set(foundPlaceholders));
+    return {
+      ok: false,
+      error:
+        `La bozza contiene segnaposti non compilati (${unique.slice(0, 3).join(", ")}). ` +
+        "Il modello non ha trovato il dato reale: aggiungi nome/indirizzo/orari nel brand kit e rigenera.",
+      usage: {
+        model: result.model,
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        costUsd: result.costUsd,
+      },
+    };
+  }
+
   // 7. Salva draft
   const draft = await insertDraft({
     organizationId: input.organizationId,

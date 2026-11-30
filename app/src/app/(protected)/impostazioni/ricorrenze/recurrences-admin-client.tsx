@@ -237,11 +237,13 @@ export function RecurrencesAdminClient({ recurrences, brands }: Props) {
           onClose={() => {
             setCreating(false);
             setEditing(null);
+            setError(null);
           }}
           onError={setError}
           onSuccess={() => {
             setCreating(false);
             setEditing(null);
+            setError(null);
             router.refresh();
           }}
         />

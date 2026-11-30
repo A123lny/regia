@@ -46,6 +46,9 @@ export type { DefaultVariant } from "./internal/default-sources";
 
 export { prefillModifications, splitDraftText } from "./internal/prefill";
 
+export { extractVisualTitlesAction } from "./internal/title-extract-action";
+export type { ExtractTitlesResult } from "./internal/title-extract-action";
+
 export {
   CREATOMATE_PROVIDER_SLUG,
   CREATOMATE_USD_PER_CREDIT,

@@ -16,6 +16,72 @@ function storageKey(userId: string): string {
   return `regia-robot-chat-v1:${userId}`;
 }
 
+// Render minimo inline-markdown per le risposte del robottino.
+// Supporta: **bold** -> <strong>, *italic* -> <em>, `code` -> <code>,
+// link [testo](url) -> <a>. Niente blocchi, niente raw HTML.
+// Sicurezza: NON interpolare mai HTML dall'esterno; splittiamo testo con regex.
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts: Array<React.ReactNode> = [];
+  // Regex che cattura: **bold** | *italic* (singolo *) | `code` | [text](url)
+  const re = /(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\[[^\]\n]+\]\([^)\n\s]+\))/g;
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIndex) {
+      parts.push(text.slice(lastIndex, m.index));
+    }
+    const token = m[0];
+    if (token.startsWith("**")) {
+      parts.push(
+        <strong key={key++} className="font-semibold">
+          {token.slice(2, -2)}
+        </strong>,
+      );
+    } else if (token.startsWith("`")) {
+      parts.push(
+        <code key={key++} className="rounded bg-surface-muted px-1 text-[12px]">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith("[")) {
+      const matchLink = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+      if (matchLink) {
+        const label = matchLink[1]!;
+        const url = matchLink[2]!;
+        // Solo url relative o https per evitare javascript: injection.
+        const safe = url.startsWith("/") || url.startsWith("https://");
+        parts.push(
+          safe ? (
+            <a
+              key={key++}
+              href={url}
+              className="underline hover:text-primary"
+              target={url.startsWith("http") ? "_blank" : undefined}
+              rel="noopener noreferrer"
+            >
+              {label}
+            </a>
+          ) : (
+            <span key={key++}>{label}</span>
+          ),
+        );
+      } else {
+        parts.push(token);
+      }
+    } else if (token.startsWith("*")) {
+      parts.push(
+        <em key={key++} className="italic">
+          {token.slice(1, -1)}
+        </em>,
+      );
+    }
+    lastIndex = m.index + token.length;
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return parts;
+}
+
 function isValidMessage(m: unknown): m is RobotMessage {
   if (!m || typeof m !== "object") return false;
   const x = m as Record<string, unknown>;
@@ -502,7 +568,7 @@ export function RobotChatPanel({
                 : "ml-8 rounded-lg bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap"
             }
           >
-            {m.content}
+            {m.role === "assistant" ? renderInlineMarkdown(m.content) : m.content}
           </div>
         ))}
         {pendingBrandPicker && (
