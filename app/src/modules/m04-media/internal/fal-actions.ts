@@ -193,8 +193,7 @@ export async function generateAiPreviews(input: {
   // Se il brand ha un LoRA addestrato, usiamo fal-ai/flux-lora (accetta
   // loras[]) invece di flux/schnell. Latenza leggermente più alta, ma le
   // anteprime riflettono lo stile addestrato.
-  const previewModel =
-    loraUrl && loraUrl.length > 0 ? "fal-ai/flux-lora" : FAL_PREVIEW_MODEL;
+  const previewModel = loraUrl && loraUrl.length > 0 ? "fal-ai/flux-lora" : FAL_PREVIEW_MODEL;
 
   let result: Awaited<ReturnType<typeof runFalGeneration>>;
   try {
@@ -446,8 +445,8 @@ export async function editMediaAssetWithKontextAction(input: {
     return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
   }
 
-  const prompt = input.editPrompt.trim();
-  if (prompt.length < 3 || prompt.length > 1000) {
+  const rawPrompt = input.editPrompt.trim();
+  if (rawPrompt.length < 3 || rawPrompt.length > 1000) {
     return { ok: false, error: "Istruzione di modifica non valida (3-1000 caratteri)." };
   }
 
@@ -457,6 +456,34 @@ export async function editMediaAssetWithKontextAction(input: {
 
   const pre = await preflight(session.organizationId, FLUX_KONTEXT_COST_USD);
   if (!pre.ok) return pre;
+
+  // Traduci italiano -> inglese via Gemini (costo trascurabile, ~$0.0001).
+  // FLUX Kontext capisce meglio prompt in inglese. Se il prompt sembra
+  // gia' in inglese (nessuna parola italiana comune), salta la traduzione.
+  const looksItalian =
+    /\b(il|la|un|una|con|senza|dentro|sopra|sotto|cambia|sfoc|sfond|aggiungi|rimuovi|togli|metti|rendi|trasforma|sostituisci)\b/i.test(
+      rawPrompt,
+    );
+  let prompt = rawPrompt;
+  if (looksItalian) {
+    try {
+      const { generateText } = await import("@/lib/ai/gemini");
+      const r = await generateText({
+        systemPrompt:
+          "Translate the user's Italian image-editing instruction into concise ENGLISH suitable for a FLUX.1 Kontext image editing model. Output ONLY the English instruction, no preamble, no quotes, max 300 characters.",
+        userMessage: rawPrompt.slice(0, 1000),
+        maxTokens: 200,
+        responseMimeType: "text/plain",
+      });
+      const translated = r.text.trim().replace(/^["']+|["']+$/g, "");
+      if (translated.length >= 3 && translated.length <= 1000) {
+        prompt = translated;
+      }
+    } catch {
+      // Fallback: usa il prompt italiano originale (FLUX Kontext ha un
+      // multilingual encoder che capisce italiano in modo approssimativo).
+    }
+  }
 
   // FLUX Kontext accetta qualsiasi URL raggiungibile come image_url. L'asset
   // ha già un signed URL valido (24h) dal bucket content-media.

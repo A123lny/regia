@@ -5,6 +5,7 @@
 // (fetch) per non appesantire la lista principale.
 
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   UserPlus,
   Mail,
@@ -37,6 +38,7 @@ import {
   CONSENT_STATUS_LABELS,
   CONTACT_SOURCE_LABELS,
   TIRE_TYPE_LABELS,
+  updateContactAction,
 } from "@/modules/m01-data-hub/public";
 import { scheduleQuoteFollowupAction } from "@/modules/m09-reminders/public";
 import type {
@@ -373,40 +375,15 @@ function ContactDetailDrawer({
       </SheetHeader>
 
       <div className="mt-4 space-y-6 px-4 pb-8">
-        {/* Recapiti + info base */}
-        <section className="space-y-2 rounded-lg border border-border bg-surface p-4">
-          <h3 className="text-sm font-semibold text-text">Recapiti</h3>
-          <div className="space-y-1 text-sm text-text-muted">
-            {contact.email && (
-              <div className="flex items-center gap-2">
-                <Mail className="h-3.5 w-3.5" /> {contact.email}
-              </div>
-            )}
-            {contact.phone && (
-              <div className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5" /> {contact.phone}
-              </div>
-            )}
-            {contact.whatsapp && (
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-3.5 w-3.5" /> {contact.whatsapp}
-              </div>
-            )}
-            {!contact.email && !contact.phone && !contact.whatsapp && (
-              <span>Nessun recapito registrato</span>
-            )}
-          </div>
-          <div className="pt-2 text-xs text-text-muted">
-            Fonte: <strong>{CONTACT_SOURCE_LABELS[contact.source]}</strong>
-            {" · "}
-            Creato il {new Date(contact.createdAt).toLocaleDateString("it-IT")}
-          </div>
-          {contact.notes && (
-            <div className="mt-2 border-t border-border pt-2 text-xs text-text-muted">
-              <strong>Note:</strong> {contact.notes}
-            </div>
-          )}
-        </section>
+        {/* Dati contatto - editabile se canCrud */}
+        <ContactFieldsEditor
+          contact={contact}
+          canEdit={canCrud}
+          onSaved={() => {
+            // Refresh dei dati server-side. L'onClose sopra ri-fetchera' quando
+            // riapri il drawer.
+          }}
+        />
 
         {/* Consensi per canale */}
         <section className="space-y-2 rounded-lg border border-border bg-surface p-4">
@@ -551,6 +528,211 @@ function ContactDetailDrawer({
         )}
       </div>
     </>
+  );
+}
+
+// Dati contatto editabili (firstName, lastName, email, phone, whatsapp, notes).
+// Mostra la sezione con "Modifica" toggle. In lettura: meta info + note.
+// In edit: form salvato via updateContactAction.
+function ContactFieldsEditor({
+  contact,
+  canEdit,
+  onSaved,
+}: {
+  contact: ContactWithBrand;
+  canEdit: boolean;
+  onSaved: () => void;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [firstName, setFirstName] = useState(contact.firstName ?? "");
+  const [lastName, setLastName] = useState(contact.lastName ?? "");
+  const [email, setEmail] = useState(contact.email ?? "");
+  const [phone, setPhone] = useState(contact.phone ?? "");
+  const [whatsapp, setWhatsapp] = useState(contact.whatsapp ?? "");
+  const [notes, setNotes] = useState(contact.notes ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    startSaving(async () => {
+      const r = await updateContactAction({
+        contactId: contact.id,
+        patch: {
+          firstName: firstName.trim() || null,
+          lastName: lastName.trim() || null,
+          email: email.trim() || null,
+          phone: phone.trim() || null,
+          whatsapp: whatsapp.trim() || null,
+          notes: notes.trim() || null,
+        },
+      });
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setEditing(false);
+      onSaved();
+      router.refresh();
+    });
+  }
+
+  if (!editing) {
+    return (
+      <section className="space-y-2 rounded-lg border border-border bg-surface p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-sm font-semibold text-text">Dati contatto</h3>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                setFirstName(contact.firstName ?? "");
+                setLastName(contact.lastName ?? "");
+                setEmail(contact.email ?? "");
+                setPhone(contact.phone ?? "");
+                setWhatsapp(contact.whatsapp ?? "");
+                setNotes(contact.notes ?? "");
+                setError(null);
+                setEditing(true);
+              }}
+              className="text-[11px] text-primary underline hover:no-underline"
+            >
+              Modifica
+            </button>
+          )}
+        </div>
+        <div className="space-y-1 text-sm text-text-muted">
+          {contact.email && (
+            <div className="flex items-center gap-2">
+              <Mail className="h-3.5 w-3.5" /> {contact.email}
+            </div>
+          )}
+          {contact.phone && (
+            <div className="flex items-center gap-2">
+              <Phone className="h-3.5 w-3.5" /> {contact.phone}
+            </div>
+          )}
+          {contact.whatsapp && (
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-3.5 w-3.5" /> {contact.whatsapp}
+            </div>
+          )}
+          {!contact.email && !contact.phone && !contact.whatsapp && (
+            <span>Nessun recapito registrato</span>
+          )}
+        </div>
+        <div className="pt-2 text-xs text-text-muted">
+          Fonte: <strong>{CONTACT_SOURCE_LABELS[contact.source]}</strong>
+          {" · "}
+          Creato il {new Date(contact.createdAt).toLocaleDateString("it-IT")}
+        </div>
+        {contact.notes && (
+          <div className="mt-2 border-t border-border pt-2 text-xs text-text-muted">
+            <strong>Note:</strong> {contact.notes}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
+      <h3 className="text-sm font-semibold text-text">Modifica contatto</h3>
+      <form onSubmit={handleSave} className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+              Nome
+            </span>
+            <Input
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              maxLength={100}
+              placeholder="Mario"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+              Cognome
+            </span>
+            <Input
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              maxLength={100}
+              placeholder="Rossi"
+            />
+          </label>
+        </div>
+        <label className="block">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+            Email
+          </span>
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            maxLength={200}
+            placeholder="mario@example.it"
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+              Telefono
+            </span>
+            <Input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              maxLength={40}
+              placeholder="+39 ..."
+            />
+          </label>
+          <label className="block">
+            <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+              WhatsApp
+            </span>
+            <Input
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              maxLength={40}
+              placeholder="+39 ..."
+            />
+          </label>
+        </div>
+        <label className="block">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase text-text-muted">
+            Note
+          </span>
+          <Textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder="Es. preferenze, allergie, cliente VIP..."
+          />
+        </label>
+        {error && (
+          <div className="rounded-md border border-danger/30 bg-danger/10 px-2.5 py-1.5 text-xs text-danger">
+            {error}
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-1">
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
+            Annulla
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={saving}
+            className="bg-primary text-white hover:bg-primary-hover"
+          >
+            {saving ? "Salvo…" : "Salva"}
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }
 

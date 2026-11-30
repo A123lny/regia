@@ -110,27 +110,43 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
     });
   }
 
+  // Dialog state per "Modifica con AI (FLUX Kontext)". Sostituisce
+  // window.prompt() con un pannello in-app che accetta italiano (viene
+  // tradotto server-side con Gemini prima dell'invio a FLUX).
+  const [kontextAsset, setKontextAsset] = useState<MediaAsset | null>(null);
+  const [kontextInstruction, setKontextInstruction] = useState("");
+  const [kontextBusy, setKontextBusy] = useState(false);
+
   function handleKontextEdit(a: MediaAsset) {
-    const instructionIT = prompt(
-      "Istruzioni di modifica in INGLESE (es. 'replace background with cozy restaurant interior'):",
-      "",
-    );
-    if (!instructionIT) return;
-    setBusyId(a.id);
+    setKontextAsset(a);
+    setKontextInstruction("");
+    setUploadError(null);
+  }
+
+  function submitKontext() {
+    if (!kontextAsset) return;
+    const instruction = kontextInstruction.trim();
+    if (instruction.length < 3) {
+      setUploadError("Scrivi almeno 3 caratteri di istruzione.");
+      return;
+    }
+    setKontextBusy(true);
     setUploadError(null);
     startTransition(async () => {
       try {
         const r = await editMediaAssetWithKontextAction({
-          assetId: a.id,
-          editPrompt: instructionIT,
+          assetId: kontextAsset.id,
+          editPrompt: instruction,
         });
         if (!r.ok) {
           setUploadError(r.error);
           return;
         }
         setAssets((prev) => [r.asset, ...prev]);
+        setKontextAsset(null);
+        setKontextInstruction("");
       } finally {
-        setBusyId(null);
+        setKontextBusy(false);
       }
     });
   }
@@ -171,12 +187,12 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
           {uploading ? "Upload in corso..." : "Trascina qui le immagini o clicca per selezionare"}
         </span>
         <span className="mt-1 text-[11px] text-text-muted">
-          PNG · JPEG · WebP · SVG · max 20MB · multi-file
+          PNG · JPEG · WebP · SVG · MP4 · WebM · max 100MB · multi-file
         </span>
         <input
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,video/mp4,video/webm"
           className="hidden"
           disabled={uploading}
           onChange={(e) => {
@@ -257,70 +273,76 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
             return (
               <div
                 key={a.id}
-                className="group relative overflow-hidden rounded-lg border border-border bg-surface"
+                className="relative overflow-hidden rounded-lg border border-border bg-surface"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={a.signedUrl}
-                  alt={a.caption || "media"}
-                  className="aspect-square w-full object-cover"
-                  loading="lazy"
-                />
-                {/* Overlay actions on hover */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
-                  <div className="pointer-events-auto flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setEditingId(isEditing ? null : a.id)}
-                      className="rounded-md bg-white/90 px-2 py-1 text-[10px] font-medium text-text hover:bg-white"
-                    >
-                      {isEditing ? "Chiudi" : "Modifica"}
-                    </button>
-                    <div className="flex items-center gap-1">
-                      <a
-                        href={a.signedUrl}
-                        download={`${(a.caption || "media").replace(/[^a-z0-9-]+/gi, "-").slice(0, 40)}.${
-                          a.contentType === "image/png"
-                            ? "png"
-                            : a.contentType === "image/webp"
-                              ? "webp"
-                              : a.contentType === "image/svg+xml"
-                                ? "svg"
-                                : "jpg"
-                        }`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-md bg-white/90 p-1.5 text-text hover:bg-white"
-                        aria-label="Scarica alta risoluzione"
-                        title="Scarica alta risoluzione"
-                      >
-                        <Download className="h-3 w-3" />
-                      </a>
+                {/* Wrapper SOLO per l'immagine + overlay. L'info bar sotto
+                 non e' dentro questo group, cosi' l'overlay NON copre il
+                 bottone "Salva" del MetaEditor quando isEditing=true. */}
+                <div className="group relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={a.signedUrl}
+                    alt={a.caption || "media"}
+                    className="aspect-square w-full object-cover"
+                    loading="lazy"
+                  />
+                  {/* Overlay actions on hover (solo sull'immagine). */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="pointer-events-auto flex items-center justify-between gap-1">
                       <button
                         type="button"
-                        onClick={() => handleKontextEdit(a)}
-                        disabled={isBusy}
-                        className="rounded-md bg-primary/90 p-1.5 text-white hover:bg-primary disabled:opacity-50"
-                        aria-label="Modifica con AI (FLUX Kontext)"
-                        title="Modifica con AI — ~$0.04"
+                        onClick={() => setEditingId(isEditing ? null : a.id)}
+                        className="rounded-md bg-white/90 px-2 py-1 text-[10px] font-medium text-text hover:bg-white"
                       >
-                        <Wand2 className="h-3 w-3" />
+                        {isEditing ? "Chiudi" : "Modifica"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(a)}
-                        disabled={isBusy}
-                        className="rounded-md bg-danger/90 p-1.5 text-white hover:bg-danger disabled:opacity-50"
-                        aria-label="Elimina"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3 w-3" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={a.signedUrl}
+                          download={`${(a.caption || "media").replace(/[^a-z0-9-]+/gi, "-").slice(0, 40)}.${
+                            a.contentType === "image/png"
+                              ? "png"
+                              : a.contentType === "image/webp"
+                                ? "webp"
+                                : a.contentType === "image/svg+xml"
+                                  ? "svg"
+                                  : "jpg"
+                          }`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-md bg-white/90 p-1.5 text-text hover:bg-white"
+                          aria-label="Scarica alta risoluzione"
+                          title="Scarica alta risoluzione"
+                        >
+                          <Download className="h-3 w-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleKontextEdit(a)}
+                          disabled={isBusy}
+                          className="rounded-md bg-primary/90 p-1.5 text-white hover:bg-primary disabled:opacity-50"
+                          aria-label="Modifica con AI (FLUX Kontext)"
+                          title="Modifica con AI — ~$0.04"
+                        >
+                          <Wand2 className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(a)}
+                          disabled={isBusy}
+                          className="rounded-md bg-danger/90 p-1.5 text-white hover:bg-danger disabled:opacity-50"
+                          aria-label="Elimina"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
+                  {/* /wrapper group immagine */}
                 </div>
                 {/* Info bar sotto */}
                 <div className="border-t border-border p-2">
@@ -360,6 +382,110 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Dialog "Modifica con AI" (FLUX Kontext). Il prompt in italiano
+       viene tradotto server-side con Gemini prima di finire a FLUX. */}
+      {kontextAsset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => !kontextBusy && setKontextAsset(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-lg rounded-xl border border-border bg-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  className="text-xl font-bold text-text"
+                  style={{ fontFamily: "var(--font-bricolage)" }}
+                >
+                  Modifica con AI
+                </h2>
+                <p className="mt-0.5 text-[11px] text-text-muted">
+                  Scrivi in italiano cosa vuoi cambiare. Viene tradotto automaticamente in inglese e
+                  inviato a FLUX Kontext (~$0.04).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !kontextBusy && setKontextAsset(null)}
+                disabled={kontextBusy}
+                className="rounded p-1 text-text-muted hover:bg-surface-muted disabled:opacity-50"
+                aria-label="Chiudi"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mb-3 flex gap-3">
+              <div className="flex-shrink-0">
+                <div className="mb-1 text-[10px] font-medium uppercase text-text-muted">
+                  Originale
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={kontextAsset.signedUrl}
+                  alt=""
+                  className="h-28 w-28 rounded-md border border-border object-cover"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="mb-1 block text-[11px] font-medium text-text">
+                  Cosa vuoi cambiare?
+                </label>
+                <textarea
+                  value={kontextInstruction}
+                  onChange={(e) => setKontextInstruction(e.target.value)}
+                  disabled={kontextBusy}
+                  rows={5}
+                  maxLength={500}
+                  placeholder="Es. sostituisci lo sfondo con un locale accogliente, oppure: aggiungi luce calda, aspetto editoriale"
+                  className="w-full rounded-md border border-border bg-bg px-2.5 py-2 text-xs"
+                  autoFocus
+                />
+                <div className="mt-0.5 text-right text-[10px] text-text-muted">
+                  {kontextInstruction.length}/500
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+              <p className="text-[11px] text-text-muted">
+                L&apos;immagine modificata entra in Libreria. L&apos;originale resta.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setKontextAsset(null)}
+                  disabled={kontextBusy}
+                  className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-muted disabled:opacity-50"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="button"
+                  onClick={submitKontext}
+                  disabled={kontextBusy || kontextInstruction.trim().length < 3}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {kontextBusy ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin" /> Genero…
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="h-3 w-3" /> Genera modifica
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </>
