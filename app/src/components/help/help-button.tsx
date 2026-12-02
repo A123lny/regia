@@ -1,10 +1,65 @@
 "use client";
 
-// RF-12.7 Icona ? con popover di help contestuale.
+// Icona ? con popover di help contestuale.
+// Il body dei testi help usa markdown leggero (**bold**, bullet, ecc).
+// Un render inline sicuro trasforma **x** -> <strong>, backtick -> <code>,
+// bullet "• " / "- " a inizio riga -> lista visuale.
 
 import { useState } from "react";
 import { HelpCircle, X } from "lucide-react";
 import { getHelpEntry } from "./help-content";
+
+function renderHelpInline(text: string): React.ReactNode {
+  // Split per riga, poi markdown inline su ogni riga. Sicuro: regex-only.
+  const lines = text.split("\n");
+  return lines.map((line, i) => {
+    const bulletMatch = line.match(/^(\s*)([•\-*])\s+(.*)$/);
+    const content = bulletMatch ? bulletMatch[3]! : line;
+    const inline = renderInline(content);
+    if (bulletMatch) {
+      return (
+        <div key={i} className="flex gap-2">
+          <span className="text-text-muted">•</span>
+          <span>{inline}</span>
+        </div>
+      );
+    }
+    if (line.trim() === "") return <div key={i} className="h-2" />;
+    return (
+      <div key={i} className="mb-1">
+        {inline}
+      </div>
+    );
+  });
+}
+
+function renderInline(text: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const re = /(\*\*[^*\n]+\*\*)|(`[^`\n]+`)/g;
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIndex) parts.push(text.slice(lastIndex, m.index));
+    const token = m[0];
+    if (token.startsWith("**")) {
+      parts.push(
+        <strong key={key++} className="font-semibold">
+          {token.slice(2, -2)}
+        </strong>,
+      );
+    } else if (token.startsWith("`")) {
+      parts.push(
+        <code key={key++} className="rounded bg-surface-muted px-1 text-[12px]">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    }
+    lastIndex = m.index + token.length;
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return parts;
+}
 
 export function HelpButton({ pageKey }: { pageKey: string }) {
   const [open, setOpen] = useState(false);
@@ -53,8 +108,8 @@ export function HelpButton({ pageKey }: { pageKey: string }) {
               </button>
             </div>
             <div className="max-h-[60vh] overflow-y-auto p-4">
-              <div className="whitespace-pre-wrap text-sm leading-relaxed text-text">
-                {entry.body}
+              <div className="text-sm leading-relaxed text-text">
+                {renderHelpInline(entry.body)}
               </div>
             </div>
           </div>

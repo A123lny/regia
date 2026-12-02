@@ -88,17 +88,15 @@ function RulesTab({ rules, canCrud }: { rules: AutonomyRule[]; canCrud: boolean 
                 )}
               </div>
               <p className="mt-1 text-sm text-text-muted">{r.description}</p>
+              {/* I referenceIds sono codici tecnici di capitolato: utili in
+               audit, non per l'utente finale. Li mettiamo nel title
+               (tooltip al hover) invece di visualizzarli come chip. */}
               {r.referenceIds.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {r.referenceIds.map((ref) => (
-                    <code
-                      key={ref}
-                      className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-text-muted"
-                    >
-                      {ref}
-                    </code>
-                  ))}
-                </div>
+                <span
+                  className="mt-1 inline-block text-[10px] text-text-muted/50"
+                  title={`Riferimenti capitolato: ${r.referenceIds.join(", ")}`}
+                  aria-label={`Riferimenti capitolato: ${r.referenceIds.join(", ")}`}
+                />
               )}
             </div>
             <div className="flex items-center gap-2">

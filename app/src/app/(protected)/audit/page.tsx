@@ -46,11 +46,30 @@ const ACTION_LABELS: Record<string, string> = {
   "brand_kit.forbidden_word_removed": "ha rimosso una parola bandita",
   // Content
   "editorial.draft_created": "ha generato una bozza",
+  "editorial.draft_generated": "ha generato una bozza",
   "editorial.draft_approved": "ha approvato una bozza",
   "editorial.draft_rejected": "ha rifiutato una bozza",
   "editorial.draft_scheduled": "ha programmato una bozza",
+  "editorial.draft_unscheduled": "ha tolto una bozza dal calendario",
+  "editorial.draft_rescheduled": "ha spostato una bozza nel calendario",
   "editorial.draft_published": "ha segnato come pubblicata una bozza",
+  "editorial.draft_deleted": "ha eliminato una bozza",
+  "editorial.draft_text_edited": "ha modificato il testo di una bozza",
+  "editorial.plan_batch_generated": "ha generato un piano editoriale",
+  "editorial.topic_label_updated": "ha aggiornato il topic di una bozza",
   "editorial.recurrence_created": "ha creato una ricorrenza",
+  "editorial.recurrence_updated": "ha modificato una ricorrenza",
+  "editorial.recurrence_deleted": "ha eliminato una ricorrenza",
+  "editorial.service_communication_generated": "ha generato un avviso rapido",
+  "media.attached_to_draft": "ha allegato un media alla bozza",
+  "media.detached_from_draft": "ha staccato il media dalla bozza",
+  "media.uploaded": "ha caricato un media",
+  "media.deleted": "ha eliminato un media",
+  "media.caption_updated": "ha aggiornato la caption di un media",
+  "media.tags_updated": "ha aggiornato i tag di un media",
+  "media.template_generated": "ha generato un visual da template",
+  "creatomate.render_succeeded": "visual Creatomate completato",
+  "creatomate.render_failed": "render Creatomate fallito",
   // Reviews
   "reviews.draft_generated": "ha generato una risposta a recensione",
   "reviews.draft_rejected": "ha rifiutato la risposta generata",
@@ -218,14 +237,13 @@ export default async function AuditPage({
               <TableHead>Timestamp</TableHead>
               <TableHead>Attore</TableHead>
               <TableHead>Cosa è successo</TableHead>
-              <TableHead>Codice tecnico</TableHead>
               <TableHead>Dettagli</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center text-text-muted">
+                <TableCell colSpan={4} className="text-center text-text-muted">
                   Nessun evento nel log per il filtro corrente.
                 </TableCell>
               </TableRow>
@@ -241,14 +259,16 @@ export default async function AuditPage({
                     </span>
                   </TableCell>
                   <TableCell className="text-sm text-text">
-                    {describeAction(
-                      e.action,
-                      (e.details ?? null) as Record<string, unknown> | null,
-                      e.target,
-                    )}
-                  </TableCell>
-                  <TableCell className="text-[10px] text-text-muted/70">
-                    <code>{e.action}</code>
+                    {/* Il codice tecnico resta visibile SOLO come title attribute
+                     (tooltip al hover) — niente colonna dedicata. UUID e id
+                     interni non sono mostrati. */}
+                    <span title={e.action}>
+                      {describeAction(
+                        e.action,
+                        (e.details ?? null) as Record<string, unknown> | null,
+                        e.target,
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell>
                     {Object.keys(e.details).length === 0 ? (

@@ -27,6 +27,7 @@ import {
   suggestTemplateForDraft,
   autofillTemplateFields,
 } from "@/modules/m04-media/public";
+import { extractVisualTitlesAction } from "@/modules/m15-creatomate/public";
 import type { BrandCreatomateTemplate } from "@/modules/m15-creatomate/public";
 import { AiGeneratePanel } from "./ai-generate-panel";
 import { CreatomatePanel } from "./creatomate-panel";
@@ -78,9 +79,37 @@ export function DraftMediaPicker({
   // detach, pickerOpen change, template generate). Non serve un effect di
   // sincronizzazione su currentAsset.id - sarebbe un re-render cascata.
 
-  function handleAutofillFromDraft() {
+  // Precompila i campi del template.
+  // 1) deterministico via autofillTemplateFields (sempre, per non bloccarsi
+  //    se Gemini fallisce/budget esaurito);
+  // 2) se draftId e' valido, chiede a Gemini titolo breve + sottotitolo
+  //    frase completa e li sovrascrive sui campi title/headline/description
+  //    cosi' l'utente non vede piu' testi troncati tipo "Hai in programma
+  //    qualche giro questo…".
+  async function handleAutofillFromDraft() {
     if (!selectedTemplate || !draftContext) return;
-    setTemplateFields(autofillTemplateFields(draftContext, selectedTemplate));
+    // Base deterministica
+    const base = autofillTemplateFields(draftContext, selectedTemplate);
+    setTemplateFields(base);
+    // Override AI per i campi noti
+    try {
+      const r = await extractVisualTitlesAction({ draftId });
+      if (!r.ok) return;
+      setTemplateFields((prev) => {
+        const next = { ...prev };
+        if ("title" in next) next["title"] = r.title;
+        if ("headline" in next) next["headline"] = r.title;
+        if ("tip" in next) next["tip"] = r.title;
+        if ("description" in next) next["description"] = r.subtitle;
+        if ("details" in next) next["details"] = r.subtitle;
+        if ("body" in next) next["body"] = r.subtitle;
+        if ("subtitle" in next) next["subtitle"] = r.subtitle;
+        if ("cta" in next) next["cta"] = r.cta;
+        return next;
+      });
+    } catch {
+      // Silenzio: autofill deterministica gia' applicata.
+    }
   }
 
   function handleAttach(assetId: string) {
@@ -188,7 +217,9 @@ export function DraftMediaPicker({
             onClick={() => setPickerOpen("video")}
             disabled={busy || !currentAsset}
             className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
-            title={currentAsset ? "Trasforma l'immagine allegata in video" : "Serve un'immagine allegata"}
+            title={
+              currentAsset ? "Trasforma l'immagine allegata in video" : "Serve un'immagine allegata"
+            }
           >
             <Film className="h-3.5 w-3.5" /> Genera video AI
           </button>

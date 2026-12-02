@@ -84,6 +84,7 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
       }
       setTitle(r.title);
       setBody(r.subtitle);
+      setCtaText(r.cta);
     } finally {
       setExtracting(false);
     }

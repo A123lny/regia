@@ -1,15 +1,15 @@
-// Font loader per satori: legge i file WOFF direttamente da node_modules
-// (@fontsource/*) invece di scaricarli da CDN a runtime. Motivo: su Vercel
-// serverless il fetch da cdn.jsdelivr/unpkg può andare in timeout (8s) o
-// restare pendente a lungo, causando la regressione "Da template resta in
-// attesa all'infinito". Con i font nel bundle serverless il caricamento
-// è O(ms) e deterministico.
+// Font loader per satori: legge i file WOFF dai pacchetti @fontsource/*
+// usando path.join(process.cwd(), "node_modules/...") invece di
+// require.resolve/createRequire. Next/Turbopack NON supporta
+// require.resolve con path dinamico (errore "Cannot find module as
+// expression is too dynamic"); fs.readFile con path costruito a runtime
+// non e' invece analizzato staticamente dal bundler e funziona a patto
+// che i file siano presenti sul disco serverless.
 //
-// I pacchetti @fontsource sono in package.json come runtime deps:
-// Next.js traccia i file woff e li include nell'output serverless.
+// outputFileTracingIncludes in next.config garantisce che i .woff
+// vengano copiati nel deploy serverless accanto a node_modules/.
 
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 type FontRecord = {
@@ -21,17 +21,13 @@ type FontRecord = {
 
 let cachedFonts: FontRecord[] | null = null;
 
-// Risolvi il path del package in modo robusto (createRequire funziona in
-// contesto ESM Next 15/16). Quando il file e' bundlato, require.resolve
-// restituisce il path del file installato dentro node_modules.
-import { createRequire } from "node:module";
-const req = createRequire(import.meta.url);
-
 type FontSource = {
   name: string;
   weight: number;
   style: "normal" | "italic";
-  packagePath: string; // es. "@fontsource/inter/files/inter-latin-400-normal.woff"
+  // Relativo a node_modules/. Mantengo PATH STATICHE in fondo al file
+  // (costanti) per non confondere il bundler con interpolazioni.
+  subPath: string;
 };
 
 const FONTS: FontSource[] = [
@@ -39,29 +35,27 @@ const FONTS: FontSource[] = [
     name: "Inter",
     weight: 400,
     style: "normal",
-    packagePath: "@fontsource/inter/files/inter-latin-400-normal.woff",
+    subPath: "@fontsource/inter/files/inter-latin-400-normal.woff",
   },
   {
     name: "Inter",
     weight: 700,
     style: "normal",
-    packagePath: "@fontsource/inter/files/inter-latin-700-normal.woff",
+    subPath: "@fontsource/inter/files/inter-latin-700-normal.woff",
   },
   {
     name: "Bricolage",
     weight: 800,
     style: "normal",
-    packagePath: "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff",
+    subPath: "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff",
   },
 ];
 
-async function readFontFile(packagePath: string): Promise<ArrayBuffer> {
-  // Resolve il file dentro node_modules del progetto.
-  const resolved = req.resolve(packagePath);
-  const buf = await readFile(resolved);
-  // Node Buffer → ArrayBuffer (slice per evitare shared memory).
-  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-  return ab as ArrayBuffer;
+async function readFontFile(subPath: string): Promise<ArrayBuffer> {
+  const fullPath = path.join(process.cwd(), "node_modules", subPath);
+  const buf = await readFile(fullPath);
+  // Node Buffer → ArrayBuffer senza shared memory.
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
 }
 
 export async function loadFonts(): Promise<FontRecord[]> {
@@ -70,7 +64,7 @@ export async function loadFonts(): Promise<FontRecord[]> {
   try {
     const loaded = await Promise.all(
       FONTS.map(async (src) => {
-        const data = await readFontFile(src.packagePath);
+        const data = await readFontFile(src.subPath);
         return { name: src.name, data, weight: src.weight, style: src.style };
       }),
     );
@@ -78,26 +72,22 @@ export async function loadFonts(): Promise<FontRecord[]> {
     console.log("[font-loader] fonts caricati da node_modules", {
       count: loaded.length,
       ms: Date.now() - start,
+      cwd: process.cwd(),
     });
     return cachedFonts;
   } catch (err) {
     console.error("[font-loader] lettura fonts fallita", {
+      cwd: process.cwd(),
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
       `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "Verifica che i pacchetti @fontsource/inter e @fontsource/bricolage-grotesque " +
-        "siano installati nel bundle serverless.",
+        "Verifica che @fontsource/inter e @fontsource/bricolage-grotesque siano installati " +
+        "e che outputFileTracingIncludes in next.config includa i file .woff.",
     );
   }
 }
 
-// Export per test (non usato in produzione, utile se serve fallback a buffer vuoto).
 export function _resetFontCache(): void {
   cachedFonts = null;
 }
-
-// fileURLToPath/path import mantengono compatibility con bundler che
-// riscrive `import.meta.url`.
-void fileURLToPath;
-void path;

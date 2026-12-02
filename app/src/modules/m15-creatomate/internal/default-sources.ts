@@ -300,21 +300,23 @@ export function storyReelSource(
       track: 4,
     }),
   );
-  // CTA: box bianco centrato + testo con padding interno (il text box è
-  // leggermente piu' piccolo del rect per evitare che il testo si attacchi
-  // al bordo). vertical_alignment 50% e' gia' impostato dal helper textEl.
+  // CTA: box PIENO colore brand + testo bianco a contrasto. Il box bianco
+  // su foto scura rendeva illeggibile il testo verde brand; con sfondo
+  // brand + testo bianco il contrasto e' sempre massimo. Dimensioni:
+  // 68% larghezza, 10% altezza, con padding orizzontale interno per non
+  // attaccare le parole ai bordi.
   elements.push(
-    rectEl({ name: "cta_bg", color: "#ffffff", x: 18, y: 82, w: 64, h: 9, track: 2 }),
+    rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 2 }),
     textEl({
       name: "cta",
       text: draft.ctaText || "Scopri di più",
       x: 20,
-      y: 82,
+      y: 81,
       width: 60,
-      height: 9,
-      fontSize: 36,
+      height: 10,
+      fontSize: 38,
       fontWeight: 700,
-      color: brand.color,
+      color: "#ffffff",
       horizontalAlign: "center",
       track: 5,
     }),

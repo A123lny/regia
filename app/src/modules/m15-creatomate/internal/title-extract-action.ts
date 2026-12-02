@@ -1,14 +1,13 @@
 "use server";
 
-// Estrae titolo breve + sottotitolo da una bozza usando Gemini.
-// Il flusso "Crea visual" / "Da template" aveva come titolo di default
-// l'inizio del testo generato troncato a 60 char ("L'inverno e' ormai
-// alle porte, e con…"), che e' brutto da vedere dentro un reel/post.
-// Questa action chiede a Gemini di produrre:
-//  - title: max 6 parole, zero punteggiatura finale, adatto a bandiera
-//  - subtitle: max 120 caratteri, frase COMPLETA (nessun troncamento)
+// Estrae titolo + sottotitolo + CTA da una bozza usando Gemini.
+// Produce JSON con 3 campi:
+//  - title: max 6 parole, zero punteggiatura finale, no markdown
+//  - subtitle: UNA frase completa italiana, max 120 char, no troncamenti
+//  - cta: max 4 parole, imperativa ("Scopri", "Prenota", "Vieni")
 //
-// Costo: ~$0.0001 per chiamata, free tier Gemini.
+// Il parsing e' tollerante a code fence ```json``` e a chiavi in italiano.
+// Costo: ~$0.0001 per chiamata.
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
@@ -17,7 +16,32 @@ import { assertBudgetOk, AiBudgetExceededError, logSpend } from "@/modules/m11-a
 import { generateText } from "@/lib/ai/gemini";
 
 export type ExtractTitlesResult =
-  { ok: true; title: string; subtitle: string } | { ok: false; error: string };
+  { ok: true; title: string; subtitle: string; cta: string } | { ok: false; error: string };
+
+/** Rimuove eventuali markdown fence o preamboli dal testo e isola il primo
+ * oggetto JSON ben formato. Gemini con responseMimeType application/json
+ * di solito ritorna JSON pulito ma non e' garantito al 100%. */
+function extractJsonObject(raw: string): string | null {
+  const trimmed = raw.trim();
+  // Rimuove fence ```json ... ```
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenceMatch && fenceMatch[1]) return fenceMatch[1].trim();
+  // Isola il primo blocco { ... }
+  const braceStart = trimmed.indexOf("{");
+  const braceEnd = trimmed.lastIndexOf("}");
+  if (braceStart !== -1 && braceEnd > braceStart) {
+    return trimmed.slice(braceStart, braceEnd + 1);
+  }
+  return null;
+}
+
+function pickString(obj: Record<string, unknown>, keys: string[]): string {
+  for (const k of keys) {
+    const v = obj[k];
+    if (typeof v === "string" && v.trim().length > 0) return v.trim();
+  }
+  return "";
+}
 
 export async function extractVisualTitlesAction(input: {
   draftId: string;
@@ -37,9 +61,7 @@ export async function extractVisualTitlesAction(input: {
     return { ok: false, error: "Testo bozza troppo corto." };
   }
 
-  // Budget gate (stima pessimistica $0.0005). Fail-CLOSED: qualunque errore
-  // (budget superato, kill switch, DB down) blocca la chiamata Gemini.
-  // Altrimenti un errore di infra permetterebbe di aggirare il cap.
+  // Fail-closed budget gate.
   try {
     await assertBudgetOk(session.organizationId, "gemini", 0.0005);
   } catch (err) {
@@ -54,17 +76,20 @@ export async function extractVisualTitlesAction(input: {
   try {
     result = await generateText({
       systemPrompt:
-        "Estrai da un testo marketing italiano DUE elementi in formato JSON stretto:\n" +
-        '  { "title": "...", "subtitle": "..." }\n\n' +
+        "Dato un testo marketing italiano, rispondi SOLO con JSON valido con tre chiavi:\n" +
+        '  { "title": "...", "subtitle": "...", "cta": "..." }\n\n' +
         "Regole:\n" +
-        "- title: max 6 parole, titolo d'effetto per un post/locandina. Niente puntini di sospensione.\n" +
-        "  Niente punteggiatura finale. Zero asterischi o markdown.\n" +
-        "- subtitle: UNA frase completa italiana, max 120 caratteri. Niente troncamenti,\n" +
-        '  niente "...", niente ellissi. Non usare asterischi o markdown.\n' +
+        "- title: MAX 6 parole, titolo d'effetto, niente puntini di sospensione,\n" +
+        "  niente punteggiatura finale, niente asterischi o markdown.\n" +
+        "- subtitle: UNA frase completa italiana, MAX 120 caratteri. Niente\n" +
+        '  troncamenti, niente "...", niente ellissi. No asterischi/markdown.\n' +
+        '- cta: max 4 parole, imperativa ("Scopri", "Prenota", "Vieni a",\n' +
+        '  "Ordina ora"). No punteggiatura, no markdown. Se il testo e\' un\n' +
+        '  avviso neutro, usa "Scopri di piu\'".\n' +
         "- Non inventare dati (nomi, orari, prezzi, luoghi) che non sono nel testo.\n" +
-        "- Output SOLO il JSON, senza preambolo ne' backtick.",
-      userMessage: text.slice(0, 1500),
-      maxTokens: 300,
+        "- NIENTE preambolo, NIENTE code fence, NIENTE testo extra: solo il JSON.",
+      userMessage: `<testo>\n${text.slice(0, 1500)}\n</testo>`,
+      maxTokens: 500,
       responseMimeType: "application/json",
     });
   } catch (err) {
@@ -91,24 +116,53 @@ export async function extractVisualTitlesAction(input: {
     // best-effort
   }
 
-  let parsed: { title?: unknown; subtitle?: unknown };
+  // Parsing difensivo: fence, preamboli, chiavi in italiano.
+  const isolated = extractJsonObject(result.text) ?? result.text;
+  let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(result.text) as typeof parsed;
-  } catch {
-    return { ok: false, error: "Risposta Gemini non valida (JSON malformato)." };
+    parsed = JSON.parse(isolated) as Record<string, unknown>;
+  } catch (err) {
+    console.warn("[title-extract] JSON parse failed", {
+      rawPreview: result.text.slice(0, 200),
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return {
+      ok: false,
+      error:
+        "Gemini ha risposto in un formato non JSON. Riprova (free tier Gemini può rispondere diversamente a bassa temperatura).",
+    };
   }
-  const title = typeof parsed.title === "string" ? parsed.title.trim() : "";
-  const subtitle = typeof parsed.subtitle === "string" ? parsed.subtitle.trim() : "";
-  if (!title || !subtitle) {
-    return { ok: false, error: "Risposta Gemini incompleta." };
+
+  const titleRaw = pickString(parsed, ["title", "titolo"]);
+  const subtitleRaw = pickString(parsed, ["subtitle", "sottotitolo", "subheading"]);
+  const ctaRaw = pickString(parsed, ["cta", "call_to_action", "callToAction", "button"]);
+  if (!titleRaw || !subtitleRaw) {
+    console.warn("[title-extract] campi incompleti", {
+      hasTitle: !!titleRaw,
+      hasSubtitle: !!subtitleRaw,
+      hasCta: !!ctaRaw,
+      rawPreview: result.text.slice(0, 200),
+    });
+    return {
+      ok: false,
+      error:
+        "La risposta Gemini non ha prodotto titolo e sottotitolo. Riformula il testo della bozza e riprova.",
+    };
   }
-  // Clamp finale: asterischi/markdown rimossi, max 6 parole sul title.
-  const cleanTitle = title
-    .replace(/[*_`]/g, "")
-    .replace(/\.$/, "")
+
+  // Clamp finale: asterischi/markdown rimossi, max N parole.
+  const cleanTitle = titleRaw
+    .replace(/[*_`"]/g, "")
+    .replace(/[.!?,;:]+$/, "")
     .split(/\s+/)
     .slice(0, 6)
     .join(" ");
-  const cleanSubtitle = subtitle.replace(/[*_`]/g, "").slice(0, 120);
-  return { ok: true, title: cleanTitle, subtitle: cleanSubtitle };
+  const cleanSubtitle = subtitleRaw.replace(/[*_`]/g, "").slice(0, 120);
+  const cleanCta = (ctaRaw || "Scopri di più")
+    .replace(/[*_`"]/g, "")
+    .replace(/[.!?,;:]+$/, "")
+    .split(/\s+/)
+    .slice(0, 4)
+    .join(" ");
+  return { ok: true, title: cleanTitle, subtitle: cleanSubtitle, cta: cleanCta };
 }
