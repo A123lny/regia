@@ -1,13 +1,14 @@
-// Font loader per satori: legge i file WOFF dai pacchetti @fontsource/*
-// usando path.join(process.cwd(), "node_modules/...") invece di
-// require.resolve/createRequire. Next/Turbopack NON supporta
-// require.resolve con path dinamico (errore "Cannot find module as
-// expression is too dynamic"); fs.readFile con path costruito a runtime
-// non e' invece analizzato staticamente dal bundler e funziona a patto
-// che i file siano presenti sul disco serverless.
+// Font loader per satori: legge i file WOFF da public/fonts/ (committati
+// nel repo) via fs.readFile. public/ e' SEMPRE presente nel deploy
+// serverless Vercel e non richiede configurazione extra (niente
+// outputFileTracingIncludes, niente @fontsource, niente CDN).
 //
-// outputFileTracingIncludes in next.config garantisce che i .woff
-// vengano copiati nel deploy serverless accanto a node_modules/.
+// Perche' NON @fontsource/* via require.resolve o path dinamici:
+// Turbopack/Next bundler rifiuta "require with expression too dynamic"
+// e Vercel output tracer non copiava sempre i .woff accanto al codice.
+// Perche' NON import statico degli .woff: in Next danno un URL
+// (path pubblico), non il buffer che serve a satori.
+// Perche' NON CDN jsdelivr: timeout su cold-start, poll pendente >2min.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -25,36 +26,19 @@ type FontSource = {
   name: string;
   weight: number;
   style: "normal" | "italic";
-  // Relativo a node_modules/. Mantengo PATH STATICHE in fondo al file
-  // (costanti) per non confondere il bundler con interpolazioni.
-  subPath: string;
+  fileName: string; // in public/fonts/
 };
 
+// Nomi file hardcoded: il bundler NON interpola, path statico sul disco.
 const FONTS: FontSource[] = [
-  {
-    name: "Inter",
-    weight: 400,
-    style: "normal",
-    subPath: "@fontsource/inter/files/inter-latin-400-normal.woff",
-  },
-  {
-    name: "Inter",
-    weight: 700,
-    style: "normal",
-    subPath: "@fontsource/inter/files/inter-latin-700-normal.woff",
-  },
-  {
-    name: "Bricolage",
-    weight: 800,
-    style: "normal",
-    subPath: "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff",
-  },
+  { name: "Inter", weight: 400, style: "normal", fileName: "inter-400.woff" },
+  { name: "Inter", weight: 700, style: "normal", fileName: "inter-700.woff" },
+  { name: "Bricolage", weight: 800, style: "normal", fileName: "bricolage-800.woff" },
 ];
 
-async function readFontFile(subPath: string): Promise<ArrayBuffer> {
-  const fullPath = path.join(process.cwd(), "node_modules", subPath);
+async function readFontFile(fileName: string): Promise<ArrayBuffer> {
+  const fullPath = path.join(process.cwd(), "public", "fonts", fileName);
   const buf = await readFile(fullPath);
-  // Node Buffer → ArrayBuffer senza shared memory.
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
 }
 
@@ -64,15 +48,14 @@ export async function loadFonts(): Promise<FontRecord[]> {
   try {
     const loaded = await Promise.all(
       FONTS.map(async (src) => {
-        const data = await readFontFile(src.subPath);
+        const data = await readFontFile(src.fileName);
         return { name: src.name, data, weight: src.weight, style: src.style };
       }),
     );
     cachedFonts = loaded;
-    console.log("[font-loader] fonts caricati da node_modules", {
+    console.log("[font-loader] fonts caricati da public/fonts", {
       count: loaded.length,
       ms: Date.now() - start,
-      cwd: process.cwd(),
     });
     return cachedFonts;
   } catch (err) {
@@ -82,8 +65,7 @@ export async function loadFonts(): Promise<FontRecord[]> {
     });
     throw new Error(
       `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "Verifica che @fontsource/inter e @fontsource/bricolage-grotesque siano installati " +
-        "e che outputFileTracingIncludes in next.config includa i file .woff.",
+        "I file in public/fonts/ non sono raggiungibili dal runtime serverless.",
     );
   }
 }

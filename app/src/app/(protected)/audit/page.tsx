@@ -141,6 +141,8 @@ const ACTION_LABELS: Record<string, string> = {
   "governance.advertising_budget_updated": "ha aggiornato il tetto advertising",
 };
 
+const UUID_RE_AUDIT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function describeAction(
   action: string,
   details: Record<string, unknown> | null,
@@ -148,17 +150,31 @@ function describeAction(
 ): string {
   const label = ACTION_LABELS[action];
   if (!label) return action;
-  // Prova a ricavare un nome significativo dai details o dal target.
+  // Prova a ricavare un nome significativo dai details. Niente UUID: se
+  // l'unica cosa che abbiamo e' un uuid, meglio nessun suffisso che il
+  // "— ad8a5d20-..." (tecnico, non utile all'utente).
   const d = details ?? {};
-  const named =
-    (typeof d["brandSlug"] === "string" && d["brandSlug"]) ||
-    (typeof d["name"] === "string" && d["name"]) ||
-    (typeof d["email"] === "string" && d["email"]) ||
-    (typeof d["displayName"] === "string" && d["displayName"]) ||
-    (typeof d["slug"] === "string" && d["slug"]) ||
-    (target && target.includes(":") ? target.split(":").slice(1).join(":").slice(0, 80) : null) ||
-    "";
-  return named ? `${label} — ${named}` : label;
+  const candidates = [
+    typeof d["themeInput"] === "string" ? d["themeInput"] : null,
+    typeof d["brandSlug"] === "string" ? d["brandSlug"] : null,
+    typeof d["name"] === "string" ? d["name"] : null,
+    typeof d["email"] === "string" ? d["email"] : null,
+    typeof d["displayName"] === "string" ? d["displayName"] : null,
+    typeof d["slug"] === "string" ? d["slug"] : null,
+    typeof d["title"] === "string" ? d["title"] : null,
+  ];
+  // Target fallback SOLO se la parte dopo il colon NON e' un UUID.
+  if (target && target.includes(":")) {
+    const after = target.split(":").slice(1).join(":").trim();
+    if (after && !UUID_RE_AUDIT.test(after)) {
+      candidates.push(after);
+    }
+  }
+  const named = candidates.find((v): v is string => typeof v === "string" && v.trim().length > 0);
+  if (!named) return label;
+  // Snippet pulito (max 60 char, no newlines).
+  const snippet = named.replace(/\s+/g, " ").trim().slice(0, 60);
+  return `${label} — ${snippet}`;
 }
 
 function formatTimestamp(iso: string): string {

@@ -105,7 +105,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, onClose }: Props) {
     <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <Film className="h-4 w-4" /> Genera video AI (fal.ai, 5s — dall'immagine allegata)
+          <Film className="h-4 w-4" /> Genera video AI (fal.ai, 5s — dall&apos;immagine allegata)
         </h4>
         <button
           type="button"

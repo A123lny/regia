@@ -295,6 +295,13 @@ export async function* streamWithTools(input: StreamToolsInput): AsyncGenerator<
       config: {
         systemInstruction: input.systemPrompt,
         maxOutputTokens: input.maxTokens ?? 1024,
+        // thinkingBudget:0 disabilita il "thinking" di Gemini 2.5.
+        // Senza questo, le functionCall del modello includono
+        // "thought_signature" che poi DEVONO essere restituite invariate
+        // al turno successivo; se non lo facciamo l'API ritorna
+        // "Function call is missing a thought_signature in functionCall
+        // parts" e il robottino mostra l'errore grezzo.
+        thinkingConfig: { thinkingBudget: 0 },
         ...(tools.length > 0 && { tools }),
       },
     });

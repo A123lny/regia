@@ -31,9 +31,20 @@ export class CreatomateConfigError extends CreatomateError {
 }
 
 export class CreatomateCreditsExhaustedError extends CreatomateError {
-  constructor(message = "Crediti Creatomate esauriti. Ricarica il piano o aspetta il rinnovo.") {
+  constructor(message = "Credito Creatomate esaurito. Ricarica il piano o aspetta il rinnovo.") {
     super(402, message);
     this.name = "CreatomateCreditsExhaustedError";
+  }
+}
+
+/** 404 specifico: la risorsa non esiste (ancora). Separato da CreatomateError
+ * generico cosi' i chiamanti possono distinguere "non ancora propagato" da
+ * "errore server". Puo' succedere al PRIMO poll subito dopo POST /renders:
+ * l'API GET /renders/:id a volte ritorna 404 per qualche secondo. */
+export class CreatomateNotFoundError extends CreatomateError {
+  constructor(message = "Render non ancora disponibile su Creatomate.") {
+    super(404, message);
+    this.name = "CreatomateNotFoundError";
   }
 }
 
@@ -144,7 +155,7 @@ async function fetchJsonWithRetry(url: string, init: RequestInit): Promise<unkno
       if (res.status === 402) throw new CreatomateCreditsExhaustedError();
       if (res.status === 404) {
         const bodyObj = body as { message?: string } | null;
-        throw new CreatomateError(404, bodyObj?.message ?? "Risorsa Creatomate non trovata.");
+        throw new CreatomateNotFoundError(bodyObj?.message ?? "Render non ancora disponibile.");
       }
       if (res.status === 429) {
         if (attempt < MAX_ATTEMPTS) {

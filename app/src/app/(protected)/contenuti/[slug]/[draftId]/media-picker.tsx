@@ -86,12 +86,13 @@ export function DraftMediaPicker({
   //    frase completa e li sovrascrive sui campi title/headline/description
   //    cosi' l'utente non vede piu' testi troncati tipo "Hai in programma
   //    qualche giro questo…".
-  async function handleAutofillFromDraft() {
-    if (!selectedTemplate || !draftContext) return;
-    // Base deterministica
-    const base = autofillTemplateFields(draftContext, selectedTemplate);
+  async function handleAutofillFromDraft(tplArg?: TemplateDefinition) {
+    const tpl = tplArg ?? selectedTemplate;
+    if (!tpl || !draftContext) return;
+    // Base deterministica immediata (non aspetta Gemini).
+    const base = autofillTemplateFields(draftContext, tpl);
     setTemplateFields(base);
-    // Override AI per i campi noti
+    // Override AI per i campi noti (async).
     try {
       const r = await extractVisualTitlesAction({ draftId });
       if (!r.ok) return;
@@ -433,11 +434,11 @@ export function DraftMediaPicker({
                               type="button"
                               onClick={() => {
                                 handleTemplatePick(suggestedTemplate);
-                                if (draftContext) {
-                                  setTemplateFields(
-                                    autofillTemplateFields(draftContext, suggestedTemplate),
-                                  );
-                                }
+                                // Precompila: prima deterministico (immediate),
+                                // poi Gemini sovrascrive i campi title/subtitle/
+                                // cta (async). Passa il template esplicito per
+                                // evitare race con setSelectedTemplate.
+                                handleAutofillFromDraft(suggestedTemplate);
                               }}
                               className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover"
                             >
@@ -490,7 +491,7 @@ export function DraftMediaPicker({
                     {draftContext && (
                       <button
                         type="button"
-                        onClick={handleAutofillFromDraft}
+                        onClick={() => handleAutofillFromDraft()}
                         className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
                       >
                         <Wand2 className="h-3 w-3" />

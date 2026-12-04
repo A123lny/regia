@@ -15,7 +15,8 @@ import { CreatePostField } from "@/components/oggi/create-post-field";
 import { TodayTaskList } from "@/components/oggi/today-task-list";
 import { ThisWeekCard } from "@/components/oggi/this-week-card";
 
-export const metadata: Metadata = { title: "Oggi · Regìa" };
+// title.template "%s · Regìa" nel layout root compone gia' "Oggi · Regìa".
+export const metadata: Metadata = { title: "Oggi" };
 
 // UUID = 36 char con trattini in posizioni 8/13/18/23. Se compare nel
 // greeting significa che non abbiamo recuperato l'email del profilo.

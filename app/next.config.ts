@@ -23,17 +23,9 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
-  // I font .woff caricati dal template renderer (@fontsource/*) devono
-  // essere presenti accanto al codice serverless. Vercel tracer non li
-  // vede come dipendenze statiche perche' li apriamo via require.resolve
-  // a runtime. Lista esplicita.
-  outputFileTracingIncludes: {
-    "**": [
-      "./node_modules/@fontsource/inter/files/inter-latin-400-normal.woff",
-      "./node_modules/@fontsource/inter/files/inter-latin-700-normal.woff",
-      "./node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff",
-    ],
-  },
+  // Font loader ora legge da public/fonts/ (committati nel repo). Next
+  // include public/ automaticamente nel deploy serverless: nessun
+  // outputFileTracingIncludes necessario.
 
   experimental: {
     // Server actions con upload immagini media library fino a 20MB (M04).

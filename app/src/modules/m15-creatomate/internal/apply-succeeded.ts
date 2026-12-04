@@ -19,7 +19,11 @@ import { logAuditEvent } from "@/lib/audit/log";
 import { getContentDraft } from "@/modules/m03-editorial/public";
 import { insertMediaAsset, setDraftMediaAsset, type MediaAsset } from "@/modules/m04-media/public";
 import { getBrandById } from "@/modules/m02-brand/public";
-import { getRender } from "@/lib/creatomate/client";
+import {
+  getRender,
+  CreatomateNotFoundError,
+  CreatomateCreditsExhaustedError,
+} from "@/lib/creatomate/client";
 import { getRenderByExternalId, updateRenderStatus } from "./creatomate-renders-repo";
 
 const BUCKET = "content-media";
@@ -241,6 +245,37 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
   try {
     live = await getRender(externalId);
   } catch (err) {
+    // 404 dal primo poll dopo POST: Creatomate a volte impiega qualche
+    // secondo per rendere il render retrievable via GET /renders/:id.
+    // Se la row DB e' giovane (<60s), tratta come "ancora in propagazione"
+    // e non fallire — il prossimo poll riproverà.
+    if (err instanceof CreatomateNotFoundError) {
+      const ageMs = Date.now() - new Date(row.createdAt).getTime();
+      if (ageMs < 60_000) {
+        // Riporta la row a "planned" cosi' il claim successivo possa ritentare.
+        await updateRenderStatus({ externalId, status: "planned" });
+        return {
+          ok: false,
+          error: "Render ancora in propagazione su Creatomate. Riprova fra qualche secondo.",
+        };
+      }
+      // Dopo 60s, se ancora 404, qualcosa e' andato storto davvero.
+      await updateRenderStatus({
+        externalId,
+        status: "failed",
+        errorMessage:
+          "Render non trovato su Creatomate dopo 60s. Il render e' stato probabilmente respinto subito dopo l'accettazione (es. credito esaurito a metà generazione o template rimosso).",
+      });
+      return { ok: false, error: "Render non trovato su Creatomate." };
+    }
+    if (err instanceof CreatomateCreditsExhaustedError) {
+      await updateRenderStatus({
+        externalId,
+        status: "failed",
+        errorMessage: err.message,
+      });
+      return { ok: false, error: err.message };
+    }
     const msg = err instanceof Error ? err.message : "Errore nel refetch Creatomate.";
     await updateRenderStatus({ externalId, status: "failed", errorMessage: msg });
     return { ok: false, error: msg };

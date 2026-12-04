@@ -86,6 +86,8 @@ export async function extractVisualTitlesAction(input: {
         '- cta: max 4 parole, imperativa ("Scopri", "Prenota", "Vieni a",\n' +
         '  "Ordina ora"). No punteggiatura, no markdown. Se il testo e\' un\n' +
         '  avviso neutro, usa "Scopri di piu\'".\n' +
+        '- PREZZI E NUMERI: sempre in CIFRE, mai in lettere. Scrivi "15 €",\n' +
+        '  "20%", "3", non "quindici euro", "venti per cento", "tre".\n' +
         "- Non inventare dati (nomi, orari, prezzi, luoghi) che non sono nel testo.\n" +
         "- NIENTE preambolo, NIENTE code fence, NIENTE testo extra: solo il JSON.",
       userMessage: `<testo>\n${text.slice(0, 1500)}\n</testo>`,

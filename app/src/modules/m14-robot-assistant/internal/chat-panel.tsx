@@ -243,7 +243,15 @@ export function RobotChatPanel({
 
       if (!res.ok || !res.body) {
         const errText = await res.text().catch(() => "errore rete");
-        appendToLastAssistant(`[errore ${res.status}] ${errText}`);
+        // Traduzione di errori Gemini tecnici in messaggi italiani.
+        const friendly = /thought_signature|functionCall parts/i.test(errText)
+          ? "Problema temporaneo con l'assistente. Chiudi la chat e riaprila (la cronologia viene conservata), poi riprova."
+          : /rate ?limit|429|quota/i.test(errText)
+            ? "Troppe richieste all'assistente. Aspetta una ventina di secondi e riprova."
+            : /api key|unauthor/i.test(errText)
+              ? "L'assistente non è configurato (manca la chiave AI). Avvisa l'Owner."
+              : `Errore ${res.status}. Riprova tra un istante.`;
+        appendToLastAssistant(friendly);
         setStreaming(false);
         return;
       }
@@ -285,7 +293,11 @@ export function RobotChatPanel({
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "errore sconosciuto";
-      appendToLastAssistant(`[errore client] ${msg}`);
+      const friendly = /thought_signature|functionCall parts/i.test(msg)
+        ? "Problema temporaneo con l'assistente. Chiudi la chat e riaprila, poi riprova."
+        : "Connessione interrotta con l'assistente. Riprova.";
+      console.error("[robot-chat] stream error", msg);
+      appendToLastAssistant(friendly);
     } finally {
       setStreaming(false);
     }
