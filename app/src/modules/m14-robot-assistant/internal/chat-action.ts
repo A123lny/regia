@@ -211,7 +211,12 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatSseEvent
 
   // 5. Tool loop
   for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
-    const pendingToolCalls: Array<{ id: string; name: string; input: unknown }> = [];
+    const pendingToolCalls: Array<{
+      id: string;
+      name: string;
+      input: unknown;
+      providerRaw?: unknown;
+    }> = [];
     let textAccumulated = "";
 
     try {
@@ -224,8 +229,14 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatSseEvent
           textAccumulated += event.text;
           yield event;
         } else if (event.type === "tool_use") {
-          pendingToolCalls.push({ id: event.id, name: event.name, input: event.input });
-          yield event;
+          pendingToolCalls.push({
+            id: event.id,
+            name: event.name,
+            input: event.input,
+            ...(event.providerRaw !== undefined && { providerRaw: event.providerRaw }),
+          });
+          // Al client NON passiamo providerRaw (dato opaco, solo server-side).
+          yield { type: "tool_use", id: event.id, name: event.name, input: event.input };
         } else if (event.type === "done") {
           // Log spesa Anthropic (cost tracking per budget)
           try {
@@ -287,6 +298,9 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatSseEvent
         id: tc.id,
         name: tc.name,
         input: tc.input,
+        // Preserva il Part Gemini originale (thoughtSignature incluso) per
+        // il round-trip al modello nel turn successivo.
+        ...(tc.providerRaw !== undefined && { providerRaw: tc.providerRaw }),
       });
     }
     history.push({ role: "assistant", content: assistantBlocks });

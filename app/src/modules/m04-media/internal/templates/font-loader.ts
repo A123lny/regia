@@ -1,14 +1,11 @@
-// Font loader per satori: legge i file WOFF da public/fonts/ (committati
-// nel repo) via fs.readFile. public/ e' SEMPRE presente nel deploy
-// serverless Vercel e non richiede configurazione extra (niente
-// outputFileTracingIncludes, niente @fontsource, niente CDN).
+// Font loader per satori: legge i file WOFF da public/fonts/ via fs.readFile.
+// next.config.ts outputFileTracingIncludes forza la copia di public/fonts/**
+// nel bundle della funzione serverless Vercel (contrariamente a quanto
+// documentato, public/ NON e' automaticamente tracciato).
 //
-// Perche' NON @fontsource/* via require.resolve o path dinamici:
-// Turbopack/Next bundler rifiuta "require with expression too dynamic"
-// e Vercel output tracer non copiava sempre i .woff accanto al codice.
-// Perche' NON import statico degli .woff: in Next danno un URL
-// (path pubblico), non il buffer che serve a satori.
-// Perche' NON CDN jsdelivr: timeout su cold-start, poll pendente >2min.
+// Resilienza: proviamo piu' candidate path (cwd/public, __dirname+../..).
+// Timeout hard per singolo file (5s): se il bundle non ha il font, invece
+// di appendersi all'infinito buttiamo un errore chiaro entro 5s.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -36,10 +33,45 @@ const FONTS: FontSource[] = [
   { name: "Bricolage", weight: 800, style: "normal", fileName: "bricolage-800.woff" },
 ];
 
+const SINGLE_FILE_TIMEOUT_MS = 5_000;
+
+function candidatePaths(fileName: string): string[] {
+  // Su Vercel serverless `process.cwd()` e' /var/task (root della funzione).
+  // In dev e' la root del repo (app/). outputFileTracingIncludes copia
+  // public/fonts/ in /var/task/public/fonts/ in prod.
+  const cwd = process.cwd();
+  return [
+    path.join(cwd, "public", "fonts", fileName),
+    path.join(cwd, "app", "public", "fonts", fileName),
+    // Fallback cintura+bretelle: percorso relativo al modulo stesso.
+    // dirname(questo file in prod) = .next/server/.../font-loader.js
+    // => sali di qualche livello fino a trovare public/.
+    path.join(__dirname, "..", "..", "..", "..", "..", "public", "fonts", fileName),
+  ];
+}
+
 async function readFontFile(fileName: string): Promise<ArrayBuffer> {
-  const fullPath = path.join(process.cwd(), "public", "fonts", fileName);
-  const buf = await readFile(fullPath);
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+  const paths = candidatePaths(fileName);
+  const errors: string[] = [];
+  for (const p of paths) {
+    try {
+      const buf = await Promise.race([
+        readFile(p),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error(`timeout ${SINGLE_FILE_TIMEOUT_MS}ms`)),
+            SINGLE_FILE_TIMEOUT_MS,
+          ),
+        ),
+      ]);
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    } catch (err) {
+      errors.push(`${p}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  throw new Error(
+    `Font "${fileName}" non trovato in nessun percorso. Tentativi: ${errors.join(" | ")}`,
+  );
 }
 
 export async function loadFonts(): Promise<FontRecord[]> {
@@ -53,9 +85,10 @@ export async function loadFonts(): Promise<FontRecord[]> {
       }),
     );
     cachedFonts = loaded;
-    console.log("[font-loader] fonts caricati da public/fonts", {
+    console.log("[font-loader] fonts caricati", {
       count: loaded.length,
       ms: Date.now() - start,
+      cwd: process.cwd(),
     });
     return cachedFonts;
   } catch (err) {
@@ -64,8 +97,7 @@ export async function loadFonts(): Promise<FontRecord[]> {
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "I file in public/fonts/ non sono raggiungibili dal runtime serverless.",
+      `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}`,
     );
   }
 }

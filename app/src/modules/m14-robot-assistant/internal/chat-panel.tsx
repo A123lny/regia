@@ -356,9 +356,23 @@ export function RobotChatPanel({
       case "done":
         // niente da fare lato UI
         break;
-      case "error":
-        appendToLastAssistant(`\n\n[errore: ${event.message ?? event.code ?? "?"}]`);
+      case "error": {
+        const raw = event.message ?? event.code ?? "";
+        // Traduzione in italiano: non mostrare mai JSON tecnico all'utente.
+        const friendly = /thought_signature|functionCall parts/i.test(raw)
+          ? "Problema temporaneo con l'assistente. Chiudi la chat e riaprila (la cronologia resta), poi riprova."
+          : /rate ?limit|429|quota/i.test(raw)
+            ? "Troppe richieste all'assistente. Aspetta una ventina di secondi e riprova."
+            : /api key|unauthor/i.test(raw)
+              ? "L'assistente non è configurato (manca la chiave AI). Avvisa l'Owner."
+              : /budget/i.test(raw)
+                ? "Budget AI del robottino esaurito per questo mese. Avvisa un Owner."
+                : /tool_loop_exhausted|loop/i.test(raw)
+                  ? "Non riesco a chiudere la richiesta. Riformula in modo più semplice."
+                  : "Errore temporaneo dell'assistente. Riprova tra un istante.";
+        appendToLastAssistant(`\n\n${friendly}`);
         break;
+      }
     }
   }
 

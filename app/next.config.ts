@@ -23,9 +23,19 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
-  // Font loader ora legge da public/fonts/ (committati nel repo). Next
-  // include public/ automaticamente nel deploy serverless: nessun
-  // outputFileTracingIncludes necessario.
+  // Font loader legge da public/fonts/ (committati nel repo). Contrariamente
+  // a quanto scritto in precedenza, Next NON include automaticamente public/
+  // nel function trace su Vercel serverless (public/ e' servito dal CDN).
+  // outputFileTracingIncludes forza la copia dei .woff accanto al bundle.
+  outputFileTracingIncludes: {
+    "/**/*": [
+      "./public/fonts/**/*",
+      // harfbuzzjs: il .wasm viene caricato a runtime via __dirname + '/hb.wasm'.
+      // serverExternalPackages gia' esclude il bundling, ma l'includes garantisce
+      // la copia nel deployment tree (cintura + bretelle).
+      "./node_modules/harfbuzzjs/**/*",
+    ],
+  },
 
   experimental: {
     // Server actions con upload immagini media library fino a 20MB (M04).

@@ -150,9 +150,12 @@ export async function generateText(input: GenerateTextInput): Promise<GenerateTe
 // =============================================================================
 
 // Anthropic content block types (semplificati per il nostro uso).
+// providerRaw sui tool_use: dato opaco del provider (es. Gemini Part completo
+// con thoughtSignature). Serve per round-trippare la risposta intatta al
+// modello nel turn successivo. Se assente, il mapper ricostruisce da {name,input}.
 export type AnthropicContentBlock =
   | { type: "text"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown }
+  | { type: "tool_use"; id: string; name: string; input: unknown; providerRaw?: unknown }
   | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
 
 export type StreamMessage = {
@@ -170,7 +173,7 @@ export type StreamToolsInput = {
 
 export type StreamToolsEvent =
   | { type: "text_delta"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown }
+  | { type: "tool_use"; id: string; name: string; input: unknown; providerRaw?: unknown }
   | {
       type: "done";
       stopReason: string;

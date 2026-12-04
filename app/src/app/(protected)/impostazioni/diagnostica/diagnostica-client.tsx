@@ -68,7 +68,24 @@ export function DiagnosticaClient() {
     setRunning((prev) => new Set(prev).add(key));
     startTransition(async () => {
       try {
-        const r = await def.action();
+        // Timeout di sicurezza lato client: il test template rendering
+        // puo' impantanarsi se la funzione serverless non torna (fonts
+        // mancanti, native lib crash). 40s lascia margine al timeout
+        // interno di 30s ma garantisce che l'UI non resti bloccata.
+        const r = await Promise.race([
+          def.action(),
+          new Promise<{ ok: boolean; message: string }>((_, reject) =>
+            setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    "Test non ha risposto entro 40s. La funzione serverless probabilmente e' morta senza errore (font-loader o resvg nativo). Controlla i log Vercel per il dettaglio.",
+                  ),
+                ),
+              40_000,
+            ),
+          ),
+        ]);
         setResults((prev) => ({ ...prev, [key]: r }));
       } catch (err) {
         setResults((prev) => ({

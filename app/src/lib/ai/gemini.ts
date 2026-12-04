@@ -225,12 +225,19 @@ function toGeminiContents(messages: StreamMessage[]): Content[] {
         if (b.type === "text") {
           parts.push({ text: b.text });
         } else if (b.type === "tool_use") {
-          parts.push({
-            functionCall: {
-              name: b.name,
-              args: (b.input ?? {}) as Record<string, unknown>,
-            },
-          });
+          // Se abbiamo il Part originale (con thoughtSignature), usalo intatto.
+          // Serve a Gemini 2.5 Flash: senza la signature l'API ritorna
+          // "Function call is missing a thought_signature in functionCall parts".
+          if (b.providerRaw && typeof b.providerRaw === "object") {
+            parts.push(b.providerRaw as Part);
+          } else {
+            parts.push({
+              functionCall: {
+                name: b.name,
+                args: (b.input ?? {}) as Record<string, unknown>,
+              },
+            });
+          }
         } else if (b.type === "tool_result") {
           const name = toolNameById.get(b.tool_use_id) ?? "unknown";
           // Gemini: functionResponse con response come object
@@ -327,6 +334,9 @@ export async function* streamWithTools(input: StreamToolsInput): AsyncGenerator<
             id: `${fc.name}-${toolCallIndex}`,
             name: fc.name ?? "unknown",
             input: fc.args ?? {},
+            // providerRaw: il Part completo (puo' contenere thoughtSignature).
+            // Lo passiamo al chat loop che poi lo rimette intatto in history.
+            providerRaw: part,
           };
         }
       }

@@ -134,18 +134,24 @@ export async function updateBrandKitContext(
   payload: { purpose: string; yearGoal: string; direction: string },
 ): Promise<void> {
   const { session, brand } = await requireOwnedBrand(brandId);
-  if (payload.purpose.length > 3000) throw new Error("Scopo/pubblico troppo lungo (max 3000)");
-  if (payload.yearGoal.length > 3000) throw new Error("Obiettivo anno troppo lungo (max 3000)");
-  if (payload.direction.length > 3000) throw new Error("Direzione futura troppo lunga (max 3000)");
+  // Sanificazione: le textarea mostrano testo grezzo, quindi `**grassetto**`
+  // appare come `**grassetto**`. Togliamo i doppi asterischi in input.
+  const stripMd = (s: string) => s.replace(/\*\*/g, "").replace(/__/g, "");
+  const purpose = stripMd(payload.purpose);
+  const yearGoal = stripMd(payload.yearGoal);
+  const direction = stripMd(payload.direction);
+  if (purpose.length > 3000) throw new Error("Scopo/pubblico troppo lungo (max 3000)");
+  if (yearGoal.length > 3000) throw new Error("Obiettivo anno troppo lungo (max 3000)");
+  if (direction.length > 3000) throw new Error("Direzione futura troppo lunga (max 3000)");
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { error } = await admin
     .from("brand_kits")
     .update({
-      strategic_purpose: payload.purpose,
-      strategic_year_goal: payload.yearGoal,
-      strategic_direction: payload.direction,
+      strategic_purpose: purpose,
+      strategic_year_goal: yearGoal,
+      strategic_direction: direction,
       updated_at: new Date().toISOString(),
     })
     .eq("brand_id", brandId);

@@ -139,18 +139,36 @@ export function DraftMediaPicker({
     setError(null);
     startTransition(async () => {
       try {
-        const r = await generateFromTemplate({
-          draftId,
-          brandSlug,
-          templateId: selectedTemplate.id,
-          fields: templateFields,
-        });
+        // Timeout di sicurezza lato client (35s, piu' lungo del timeout
+        // totale server di 30s): se il server non risponde entro il suo
+        // deadline interno lato UI mostriamo un errore invece di hang.
+        const r = await Promise.race([
+          generateFromTemplate({
+            draftId,
+            brandSlug,
+            templateId: selectedTemplate.id,
+            fields: templateFields,
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    "Generazione template troppo lenta (oltre 35s). " +
+                      "La funzione serverless probabilmente non e' riuscita a caricare i font. " +
+                      "Prova a ricaricare la pagina; se persiste, controlla i log Vercel.",
+                  ),
+                ),
+              35_000,
+            ),
+          ),
+        ]);
         if (!r.ok) {
           setError(r.error);
           return;
         }
-        setPickerOpen(null);
-        setSelectedTemplate(null);
+        // #5: non chiudere subito il pannello. Resetta solo i campi cosi'
+        // l'utente puo' lanciare un altro render senza riaprirlo.
         setTemplateFields({});
         router.refresh();
       } catch (e) {

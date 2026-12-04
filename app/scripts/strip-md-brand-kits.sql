@@ -1,15 +1,19 @@
--- One-shot: rimuove ** markdown da brand_kits e brand_sensitive_topics
--- (seeded con grassetto nel capitolato, visibili come ** letterali in UI).
+-- Rimuove tutti i doppi asterischi (** grassetto markdown) dai campi testuali
+-- di brand_kits e brand_sensitive_topics. Idempotente.
+-- Versione nuclear: anche asterischi spaiati/orfani vengono tolti.
 
 update brand_kits
-   set tone_of_voice = regexp_replace(tone_of_voice, '\*\*([^\n*]+)\*\*', '\1', 'g'),
-       strategic_purpose = regexp_replace(strategic_purpose, '\*\*([^\n*]+)\*\*', '\1', 'g'),
-       strategic_year_goal = regexp_replace(strategic_year_goal, '\*\*([^\n*]+)\*\*', '\1', 'g'),
-       strategic_direction = regexp_replace(strategic_direction, '\*\*([^\n*]+)\*\*', '\1', 'g')
- where tone_of_voice like '%**%' or strategic_purpose like '%**%'
-    or strategic_year_goal like '%**%' or strategic_direction like '%**%';
+   set tone_of_voice = replace(tone_of_voice, '**', ''),
+       strategic_purpose = replace(strategic_purpose, '**', ''),
+       strategic_year_goal = replace(strategic_year_goal, '**', ''),
+       strategic_direction = replace(strategic_direction, '**', '')
+ where position('**' in coalesce(tone_of_voice, '')) > 0
+    or position('**' in coalesce(strategic_purpose, '')) > 0
+    or position('**' in coalesce(strategic_year_goal, '')) > 0
+    or position('**' in coalesce(strategic_direction, '')) > 0;
 
 update brand_sensitive_topics
-   set note = regexp_replace(note, '\*\*([^\n*]+)\*\*', '\1', 'g'),
-       topic = regexp_replace(topic, '\*\*([^\n*]+)\*\*', '\1', 'g')
- where note like '%**%' or topic like '%**%';
+   set note = replace(note, '**', ''),
+       topic = replace(topic, '**', '')
+ where position('**' in coalesce(note, '')) > 0
+    or position('**' in coalesce(topic, '')) > 0;

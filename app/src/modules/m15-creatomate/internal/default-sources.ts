@@ -269,6 +269,13 @@ export function storyReelSource(
   } else {
     elements.push(rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }));
   }
+  // Pannello scuro semi-trasparente dietro titolo+body: garantisce
+  // leggibilita' su qualsiasi foto di sfondo (prima il testo bianco si
+  // perdeva su sfondi chiari). Alfa 0.5: non copre troppo l'immagine.
+  elements.push({
+    ...rectEl({ name: "text_backdrop", color: "#000000", x: 0, y: 26, w: 100, h: 54, track: 2 }),
+    fill_color: "rgba(0,0,0,0.5)",
+  });
   elements.push({
     ...textEl({
       name: "title",
@@ -300,27 +307,34 @@ export function storyReelSource(
       track: 4,
     }),
   );
-  // CTA: box PIENO colore brand + testo bianco a contrasto. Il box bianco
-  // su foto scura rendeva illeggibile il testo verde brand; con sfondo
-  // brand + testo bianco il contrasto e' sempre massimo. Dimensioni:
-  // 68% larghezza, 10% altezza, con padding orizzontale interno per non
-  // attaccare le parole ai bordi.
-  elements.push(
-    rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 2 }),
-    textEl({
-      name: "cta",
-      text: draft.ctaText || "Scopri di più",
-      x: 20,
-      y: 81,
-      width: 60,
-      height: 10,
-      fontSize: 38,
-      fontWeight: 700,
-      color: "#ffffff",
-      horizontalAlign: "center",
-      track: 5,
-    }),
-  );
+  // CTA: box PIENO colore brand + testo bianco centrato esattamente nel
+  // button. Anchor 50% su entrambe gli assi: il CENTRO del testo coincide
+  // con il centro del rettangolo (x=50%, y=86%). text-align center
+  // garantisce il centro orizzontale, vertical_alignment 50% quello verticale.
+  elements.push(rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 2 }));
+  elements.push({
+    name: "cta",
+    type: "text",
+    track: 5,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "86%",
+    width: "60%",
+    height: "10%",
+    fill_color: "#ffffff",
+    font_family: "Inter",
+    font_weight: "700",
+    font_size: "38px",
+    font_size_minimum: "14px",
+    font_size_maximum: "38px",
+    line_height: "100%",
+    text_wrap: true,
+    text_clip: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: draft.ctaText || "Scopri di più",
+  });
   if (brand.logoUrl) {
     elements.push(
       imageEl({
