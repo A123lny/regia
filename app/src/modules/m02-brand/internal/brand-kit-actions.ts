@@ -65,14 +65,16 @@ function revalidateBrandPage(slug: string) {
 
 export async function updateBrandKitTone(brandId: string, toneOfVoice: string): Promise<void> {
   const { session, brand } = await requireOwnedBrand(brandId);
-  if (toneOfVoice.length > 5000) {
+  // Strip markdown asterisks: le textarea mostrano testo grezzo.
+  const clean = toneOfVoice.replace(/\*\*/g, "").replace(/__/g, "");
+  if (clean.length > 5000) {
     throw new Error("Tono di voce troppo lungo (max 5000 caratteri)");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { error } = await admin
     .from("brand_kits")
-    .update({ tone_of_voice: toneOfVoice, updated_at: new Date().toISOString() })
+    .update({ tone_of_voice: clean, updated_at: new Date().toISOString() })
     .eq("brand_id", brandId);
   if (error) throw new Error(`Errore salvataggio tono: ${error.message}`);
 

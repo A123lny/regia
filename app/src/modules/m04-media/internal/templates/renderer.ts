@@ -1,19 +1,40 @@
-// Renderer template: satori (JSX → SVG) + resvg (SVG → PNG).
-// Blocking ~500-2000ms per template. Font cached in memoria dopo il primo call.
-// Log step-by-step: in caso di fallimento in produzione, i log Vercel mostrano
-// esattamente quale sub-step (fonts/satori/resvg) ha dato problema.
+// Renderer template: satori (JSX → SVG) + resvg-WASM (SVG → PNG).
 //
-// Timeout hard di 30s per l'intera catena: oltre questa soglia il fallimento
-// e' esplicito in italiano invece di restare "in attesa" come in regressione
-// 2026-11-30.
+// Scelte architetturali dopo 4 cicli di debug su Vercel serverless:
+//
+//   - FONT: letti con readFileSync a module-init (vedi font-loader.ts).
+//     @vercel/nft traccia staticamente le call con path literal.
+//
+//   - RESVG: usiamo @resvg/resvg-wasm NON @resvg/resvg-js.
+//     Il nativo (.node) non e' affidabile sui runtime Vercel (crash
+//     silenzioso al load, nessuna rejection intercettabile). Il WASM
+//     e' deterministico: il .wasm e' un file dati come un font, e viene
+//     tracciato nel bundle allo stesso modo.
+//
+//   - TIMEOUT: 30s totali, 20s satori. Se un budget si sfora, fallimento
+//     esplicito in italiano invece di hang silenzioso lato UI.
 
 import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { loadFonts } from "./font-loader";
 import { renderTemplateJsx, getTemplateDefinition } from "./template-registry";
 import { FORMAT_DIMENSIONS, type TemplateRenderInput } from "./template-types";
 
 const TOTAL_TIMEOUT_MS = 30_000;
+
+// WASM resvg caricato LAZY alla prima call. nft traccia comunque la
+// readFileSync con path literal. Evitiamo module-init read per il motivo
+// spiegato in font-loader.ts (ENOENT durante Next "collect page data").
+let resvgReady: Promise<void> | null = null;
+function ensureResvg(): Promise<void> {
+  if (!resvgReady) {
+    const wasm = readFileSync(join(__dirname, "fonts", "resvg.wasm"));
+    resvgReady = initWasm(wasm);
+  }
+  return resvgReady;
+}
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -45,20 +66,10 @@ async function renderTemplateToPngInner(
   const dims = FORMAT_DIMENSIONS[def.format];
   const start = Date.now();
 
-  let fonts;
-  try {
-    fonts = await withTimeout(loadFonts(), 10_000, "Caricamento font");
-  } catch (err) {
-    console.error("[renderer] loadFonts failed", {
-      templateId,
-      err: err instanceof Error ? err.message : String(err),
-    });
-    throw new Error(
-      `Caricamento font fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "Controlla che @fontsource/inter e @fontsource/bricolage-grotesque siano installati e tracciati dal bundler.",
-    );
-  }
-  console.log("[renderer] fonts ok", { templateId, ms: Date.now() - start });
+  // Inizializza resvg-wasm in parallelo col caricamento font (entrambi gia'
+  // in memoria nei turni successivi al cold-start).
+  const [fonts] = await Promise.all([loadFonts(), ensureResvg()]);
+  console.log("[renderer] init ok", { templateId, ms: Date.now() - start });
 
   const jsx = renderTemplateJsx(templateId, input);
 
@@ -77,7 +88,7 @@ async function renderTemplateToPngInner(
           style: f.style,
         })),
       }),
-      15_000,
+      20_000,
       "satori",
     );
   } catch (err) {
@@ -87,11 +98,11 @@ async function renderTemplateToPngInner(
     });
     throw new Error(
       `Rendering satori fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "Spesso significa che hb.wasm (harfbuzzjs) non e' presente nel bundle serverless.",
+        "Spesso significa che hb.wasm (harfbuzzjs) non è presente nel bundle serverless.",
     );
   }
 
-  // SVG → PNG (sincrono, nessun timeout serve)
+  // SVG → PNG via WASM (sincrono)
   let pngBytes: Uint8Array;
   try {
     const resvg = new Resvg(svg, {
@@ -106,7 +117,7 @@ async function renderTemplateToPngInner(
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Conversione PNG (resvg) fallita: ${err instanceof Error ? err.message : "sconosciuto"}. Possibile: binary nativo @resvg/resvg-js non disponibile nel runtime.`,
+      `Conversione PNG (resvg) fallita: ${err instanceof Error ? err.message : "sconosciuto"}.`,
     );
   }
 

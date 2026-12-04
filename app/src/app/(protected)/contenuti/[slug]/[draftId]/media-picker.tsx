@@ -89,13 +89,36 @@ export function DraftMediaPicker({
   async function handleAutofillFromDraft(tplArg?: TemplateDefinition) {
     const tpl = tplArg ?? selectedTemplate;
     if (!tpl || !draftContext) return;
-    // Base deterministica immediata (non aspetta Gemini).
-    const base = autofillTemplateFields(draftContext, tpl);
-    setTemplateFields(base);
-    // Override AI per i campi noti (async).
+    // Strategia: i campi "AI" (title/headline/body/cta…) restano VUOTI
+    // finche' Gemini non risponde. Cosi' l'utente non vede mai la
+    // prima-frase-troncata ("Hai in programma qualche giro questo…")
+    // nel frattempo. Solo i campi NON-AI (es. price) vengono pre-filled
+    // deterministicamente subito.
+    // Se la call AI fallisce, cadiamo SU deterministic per non lasciare
+    // i campi vuoti del tutto.
+    const AI_KEYS = new Set([
+      "title",
+      "headline",
+      "tip",
+      "description",
+      "details",
+      "body",
+      "subtitle",
+      "cta",
+    ]);
+    const deterministic = autofillTemplateFields(draftContext, tpl);
+    const initial: Record<string, string> = {};
+    for (const [k, v] of Object.entries(deterministic)) {
+      initial[k] = AI_KEYS.has(k) ? "" : v;
+    }
+    setTemplateFields(initial);
     try {
       const r = await extractVisualTitlesAction({ draftId });
-      if (!r.ok) return;
+      if (!r.ok) {
+        // Fallback deterministico se Gemini fallisce (budget, rete, timeout).
+        setTemplateFields(deterministic);
+        return;
+      }
       setTemplateFields((prev) => {
         const next = { ...prev };
         if ("title" in next) next["title"] = r.title;
@@ -109,7 +132,7 @@ export function DraftMediaPicker({
         return next;
       });
     } catch {
-      // Silenzio: autofill deterministica gia' applicata.
+      setTemplateFields(deterministic);
     }
   }
 
@@ -139,9 +162,10 @@ export function DraftMediaPicker({
     setError(null);
     startTransition(async () => {
       try {
-        // Timeout di sicurezza lato client (35s, piu' lungo del timeout
-        // totale server di 30s): se il server non risponde entro il suo
-        // deadline interno lato UI mostriamo un errore invece di hang.
+        // Timeout di sicurezza lato client (45s, piu' lungo del timeout
+        // totale server di 30s + maxDuration pagina di 60s): se il server
+        // non risponde entro il suo deadline interno lato UI mostriamo un
+        // errore invece di un hang.
         const r = await Promise.race([
           generateFromTemplate({
             draftId,
@@ -154,12 +178,12 @@ export function DraftMediaPicker({
               () =>
                 reject(
                   new Error(
-                    "Generazione template troppo lenta (oltre 35s). " +
-                      "La funzione serverless probabilmente non e' riuscita a caricare i font. " +
+                    "Generazione template troppo lenta (oltre 45s). " +
+                      "La funzione serverless probabilmente non è riuscita a caricare i font. " +
                       "Prova a ricaricare la pagina; se persiste, controlla i log Vercel.",
                   ),
                 ),
-              35_000,
+              45_000,
             ),
           ),
         ]);
@@ -167,8 +191,10 @@ export function DraftMediaPicker({
           setError(r.error);
           return;
         }
-        // #5: non chiudere subito il pannello. Resetta solo i campi cosi'
-        // l'utente puo' lanciare un altro render senza riaprirlo.
+        // Chiudi il pannello + reset: l'utente vede subito l'immagine
+        // generata, puo' riaprire "Da template" per un altro render.
+        setPickerOpen(null);
+        setSelectedTemplate(null);
         setTemplateFields({});
         router.refresh();
       } catch (e) {

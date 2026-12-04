@@ -177,7 +177,7 @@ export default async function BrandKitPage({
           >
             <Textarea
               name="toneOfVoice"
-              defaultValue={kit?.toneOfVoice ?? ""}
+              defaultValue={(kit?.toneOfVoice ?? "").replace(/\*\*/g, "").replace(/__/g, "")}
               rows={8}
               maxLength={5000}
               className="w-full"
@@ -223,38 +223,49 @@ export default async function BrandKitPage({
               await updateBrandKitContext(brandId, { purpose, yearGoal, direction });
             }}
           >
-            <div className="space-y-4">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="purpose">Scopo e pubblico</Label>
-                <Textarea
-                  id="purpose"
-                  name="purpose"
-                  defaultValue={kit?.strategicPurpose ?? ""}
-                  rows={4}
-                  maxLength={3000}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="yearGoal">Obiettivo dell&apos;anno in corso</Label>
-                <Textarea
-                  id="yearGoal"
-                  name="yearGoal"
-                  defaultValue={kit?.strategicYearGoal ?? ""}
-                  rows={3}
-                  maxLength={3000}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="direction">Direzione futura</Label>
-                <Textarea
-                  id="direction"
-                  name="direction"
-                  defaultValue={kit?.strategicDirection ?? ""}
-                  rows={3}
-                  maxLength={3000}
-                />
-              </div>
-            </div>
+            {/* stripMd a display: i seed del capitolato contengono `**`
+                markdown che qui, in un textarea, verrebbe mostrato alla
+                lettera. La sanificazione avviene anche al save (vedi
+                updateBrandKitContext), cosi' su prossimo salvataggio i
+                dati sono definitivamente puliti. */}
+            {(() => {
+              const stripMd = (s: string | null | undefined) =>
+                (s ?? "").replace(/\*\*/g, "").replace(/__/g, "");
+              return (
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="purpose">Scopo e pubblico</Label>
+                    <Textarea
+                      id="purpose"
+                      name="purpose"
+                      defaultValue={stripMd(kit?.strategicPurpose)}
+                      rows={4}
+                      maxLength={3000}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="yearGoal">Obiettivo dell&apos;anno in corso</Label>
+                    <Textarea
+                      id="yearGoal"
+                      name="yearGoal"
+                      defaultValue={stripMd(kit?.strategicYearGoal)}
+                      rows={3}
+                      maxLength={3000}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="direction">Direzione futura</Label>
+                    <Textarea
+                      id="direction"
+                      name="direction"
+                      defaultValue={stripMd(kit?.strategicDirection)}
+                      rows={3}
+                      maxLength={3000}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
             <div className="mt-4 flex justify-end">
               <Button type="submit" className="bg-primary text-white hover:bg-primary-hover">
                 Salva contesto strategico

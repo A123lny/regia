@@ -79,7 +79,7 @@ export function DiagnosticaClient() {
               () =>
                 reject(
                   new Error(
-                    "Test non ha risposto entro 40s. La funzione serverless probabilmente e' morta senza errore (font-loader o resvg nativo). Controlla i log Vercel per il dettaglio.",
+                    "Test non ha risposto entro 40s. La funzione serverless probabilmente è morta senza errore (font-loader o resvg nativo). Controlla i log Vercel per il dettaglio.",
                   ),
                 ),
               40_000,

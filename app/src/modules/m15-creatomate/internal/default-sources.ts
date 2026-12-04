@@ -247,6 +247,19 @@ export function storyReelSource(
   brand: DefaultBrandContext,
   draft: DefaultDraftContext,
 ): Record<string, unknown> {
+  // IMPORTANTE: in Creatomate ogni elemento che vuoi vedere simultaneamente
+  // DEVE stare su un track diverso. Elementi sullo stesso track si
+  // sostituiscono temporalmente. Nel giro precedente avevamo cta_bg e
+  // text_backdrop entrambi su track 2: cta_bg spariva.
+  // Mappa track:
+  //   1  background (color o immagine)
+  //   2  overlay full-canvas scuro (solo se bg_image)
+  //   3  text_backdrop dietro titolo/body
+  //   4  title
+  //   5  body
+  //   6  cta_bg (riquadro CTA)
+  //   7  cta text
+  //   8  logo
   const hasBg = !!draft.backgroundImageUrl;
   const elements: Array<Record<string, unknown>> = [];
   if (hasBg) {
@@ -269,11 +282,9 @@ export function storyReelSource(
   } else {
     elements.push(rectEl({ name: "bg", color: brand.color, x: 0, y: 0, w: 100, h: 100, track: 1 }));
   }
-  // Pannello scuro semi-trasparente dietro titolo+body: garantisce
-  // leggibilita' su qualsiasi foto di sfondo (prima il testo bianco si
-  // perdeva su sfondi chiari). Alfa 0.5: non copre troppo l'immagine.
+  // Pannello scuro semi-trasparente dietro titolo+body.
   elements.push({
-    ...rectEl({ name: "text_backdrop", color: "#000000", x: 0, y: 26, w: 100, h: 54, track: 2 }),
+    ...rectEl({ name: "text_backdrop", color: "#000000", x: 0, y: 26, w: 100, h: 54, track: 3 }),
     fill_color: "rgba(0,0,0,0.5)",
   });
   elements.push({
@@ -288,7 +299,7 @@ export function storyReelSource(
       fontWeight: 800,
       color: "#ffffff",
       horizontalAlign: "center",
-      track: 3,
+      track: 4,
     }),
     animations: [{ type: "scale", scope: "element", duration: 1.5, easing: "cubic-out" }],
   });
@@ -304,24 +315,26 @@ export function storyReelSource(
       fontWeight: 400,
       color: "#ffffff",
       horizontalAlign: "center",
-      track: 4,
+      track: 5,
     }),
   );
-  // CTA: box PIENO colore brand + testo bianco centrato esattamente nel
-  // button. Anchor 50% su entrambe gli assi: il CENTRO del testo coincide
-  // con il centro del rettangolo (x=50%, y=86%). text-align center
-  // garantisce il centro orizzontale, vertical_alignment 50% quello verticale.
-  elements.push(rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 2 }));
+  // CTA button pieno colore brand, track dedicato (6).
+  elements.push(
+    rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 6 }),
+  );
+  // CTA text centrato: anchor 50%/50% + alignment center. Il CENTRO del box
+  // coincide col centro del button (x=50%, y=86% = 81 + 10/2). Track 7
+  // (sopra cta_bg).
   elements.push({
     name: "cta",
     type: "text",
-    track: 5,
+    track: 7,
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
     y: "86%",
     width: "60%",
-    height: "10%",
+    height: "8%",
     fill_color: "#ffffff",
     font_family: "Inter",
     font_weight: "700",
@@ -345,7 +358,7 @@ export function storyReelSource(
         w: 20,
         h: 8,
         fit: "contain",
-        track: 6,
+        track: 8,
       }),
     );
   }

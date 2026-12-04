@@ -16,25 +16,25 @@ const nextConfig: NextConfig = {
   // serverExternalPackages ottiene esattamente questo: external = non bundlato
   // = cartella intera presente nella deploy.
   serverExternalPackages: [
-    "@resvg/resvg-js",
+    // @resvg/resvg-js RIMOSSO: sostituito da @resvg/resvg-wasm per eliminare
+    // dipendenza da binary nativo (crash silenzioso a cold-start su Vercel).
     "satori",
     "harfbuzzjs",
     "twilio",
     "https-proxy-agent",
   ],
 
-  // Font loader legge da public/fonts/ (committati nel repo). Contrariamente
-  // a quanto scritto in precedenza, Next NON include automaticamente public/
-  // nel function trace su Vercel serverless (public/ e' servito dal CDN).
-  // outputFileTracingIncludes forza la copia dei .woff accanto al bundle.
+  // I font .woff e il resvg.wasm sono COLOCATI nel modulo m04-media
+  // (src/modules/m04-media/internal/templates/fonts/). Vengono letti con
+  // readFileSync(join(__dirname, "fonts", "<literal>")) a module-init:
+  // il tracer statico Vercel (@vercel/nft) analizza queste call e copia
+  // i file nel bundle automaticamente.
+  //
+  // outputFileTracingIncludes resta solo per harfbuzzjs: il .wasm e'
+  // caricato runtime via WebAssembly.compileStreaming + __dirname
+  // interno al pacchetto, quindi nft non lo vede senza hint esplicito.
   outputFileTracingIncludes: {
-    "/**/*": [
-      "./public/fonts/**/*",
-      // harfbuzzjs: il .wasm viene caricato a runtime via __dirname + '/hb.wasm'.
-      // serverExternalPackages gia' esclude il bundling, ma l'includes garantisce
-      // la copia nel deployment tree (cintura + bretelle).
-      "./node_modules/harfbuzzjs/**/*",
-    ],
+    "/**/*": ["./node_modules/harfbuzzjs/**/*"],
   },
 
   experimental: {

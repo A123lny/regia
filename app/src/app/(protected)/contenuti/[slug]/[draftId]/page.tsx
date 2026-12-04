@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Dettaglio contenuto" };
 
+// generateFromTemplate (server action da questa pagina) e' CPU-bound su
+// satori + resvg-wasm: concedi fino a 60s (default 10s) per evitare che
+// la funzione muoia a meta' render su cold-start.
+export const maxDuration = 60;
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, X } from "lucide-react";

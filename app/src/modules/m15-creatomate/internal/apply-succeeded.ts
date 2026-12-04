@@ -264,7 +264,7 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
         externalId,
         status: "failed",
         errorMessage:
-          "Render non trovato su Creatomate dopo 60s. Il render e' stato probabilmente respinto subito dopo l'accettazione (es. credito esaurito a metà generazione o template rimosso).",
+          "Render non trovato su Creatomate dopo 60s. Il render è stato probabilmente respinto subito dopo l'accettazione (es. credito esaurito a metà generazione o template rimosso).",
       });
       return { ok: false, error: "Render non trovato su Creatomate." };
     }

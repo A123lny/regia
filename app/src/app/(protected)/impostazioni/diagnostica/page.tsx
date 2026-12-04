@@ -9,6 +9,10 @@ import { OrphansPanel } from "./orphans-panel";
 
 export const metadata: Metadata = { title: "Diagnostica" };
 
+// testTemplateRenderAction e' CPU-bound: 60s per permettere il render
+// anche su cold-start.
+export const maxDuration = 60;
+
 export default async function DiagnosticaPage() {
   const session = await getSessionOrRedirect();
   if (session.role !== "owner") notFound();
