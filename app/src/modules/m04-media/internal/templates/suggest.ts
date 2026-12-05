@@ -84,6 +84,16 @@ function truncateAtWord(s: string, maxLen: number): string {
   return (lastSpace > 0 ? slice.slice(0, lastSpace) : slice).trimEnd();
 }
 
+/** Estrae un titolo "da locandina" dalla prima parte del testo: prime N
+ * parole significative, max maxLen caratteri. Evita il taglio a meta' frase
+ * tipico di truncateAtWord ("Hai in programma qualche giro questo"): se
+ * la prima frase e' lunga, prendiamo solo le prime 5-6 parole. */
+function firstWordsTitle(text: string, maxWords: number, maxLen: number): string {
+  const words = text.replace(/\s+/g, " ").trim().split(" ");
+  const slice = words.slice(0, maxWords).join(" ");
+  return truncateAtWord(slice, maxLen).replace(/[.,;:!?]+$/, "");
+}
+
 /** Estrae dal testo un NUMERO di valore (percentuale, prezzo, importo),
  * utile per i campi headline con maxLength ≈ 10 (es. "-20%", "12.50€").
  * Ritorna stringa vuota se non trova nulla di numerico plausibile.
@@ -152,10 +162,13 @@ export function autofillTemplateFields(
       if (max <= 15) {
         result[f.key] = extractPriceOrNumber(text, max);
       } else {
-        result[f.key] = truncateAtWord(firstSentence, Math.min(max, 80));
+        // Max 6 parole stile "titolo da locandina" invece di truncate a 80
+        // char della prima frase (che produceva "Hai in programma qualche
+        // giro questo" — tagliato a metà in modo imbarazzante).
+        result[f.key] = firstWordsTitle(firstSentence, 6, Math.min(max, 60));
       }
     } else if (VERY_SHORT_KEYS.has(f.key)) {
-      result[f.key] = truncateAtWord(firstSentence, Math.min(max, 40));
+      result[f.key] = firstWordsTitle(firstSentence, 4, Math.min(max, 40));
     } else if (BODY_KEYS.has(f.key)) {
       result[f.key] = truncateAtWord(text, max);
     } else {

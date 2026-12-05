@@ -640,7 +640,9 @@ export default async function BrandKitPage({
         </CardHeader>
         <CardContent>
           <pre className="max-h-96 overflow-auto rounded-md border border-border bg-surface-muted p-4 text-xs whitespace-pre-wrap">
-            {aiContext || "_Nessun brand kit configurato._"}
+            {/* Strip ** markdown bold: nel <pre> apparirebbe letterale.
+                Il prompt AI riceve la versione completa (non filtrata). */}
+            {(aiContext || "Nessun brand kit configurato.").replace(/\*\*/g, "")}
           </pre>
         </CardContent>
       </Card>

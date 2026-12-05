@@ -20,63 +20,70 @@ function storageKey(userId: string): string {
 // Supporta: **bold** -> <strong>, *italic* -> <em>, `code` -> <code>,
 // link [testo](url) -> <a>. Niente blocchi, niente raw HTML.
 // Sicurezza: NON interpolare mai HTML dall'esterno; splittiamo testo con regex.
+//
+// Match lenient: lazy quantifier (.+?) + flag s (dotAll) per attraversare
+// anche \n dentro bold/italic. Risolve il caso dove la cronologia mostrava
+// "Le **ricorrenze**\n(che..." come "Le (che..." perche' il vecchio pattern
+// [^*\n]+ non attraversava newline e andava in failure, che poi mangiava
+// il pezzo successivo.
 function renderInlineMarkdown(text: string): React.ReactNode {
   const parts: Array<React.ReactNode> = [];
-  // Regex che cattura: **bold** | *italic* (singolo *) | `code` | [text](url)
-  const re = /(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\[[^\]\n]+\]\([^)\n\s]+\))/g;
+  // [\s\S] al posto di `.` con flag s (dotAll richiede ES2018): attraversa
+  // anche newline. Lookbehind (?<!) richiede ES2018 ma supportato da tutti
+  // i browser moderni e da Node 20+ di Vercel: lo togliamo per sicurezza e
+  // usiamo gruppi di non-cattura equivalenti.
+  const re = /\*\*([\s\S]+?)\*\*|(^|[^*])\*(?!\*)([\s\S]+?)\*(?!\*)|`([^`]+?)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
   let lastIndex = 0;
   let m: RegExpExecArray | null;
   let key = 0;
   while ((m = re.exec(text)) !== null) {
-    if (m.index > lastIndex) {
-      parts.push(text.slice(lastIndex, m.index));
-    }
-    const token = m[0];
-    if (token.startsWith("**")) {
+    if (m.index > lastIndex) parts.push(text.slice(lastIndex, m.index));
+    // Gruppi (match index):
+    //   1: bold content, 2: italic-prefix (char non-*), 3: italic content,
+    //   4: code content, 5: link label, 6: link url.
+    if (m[1] !== undefined) {
       parts.push(
         <strong key={key++} className="font-semibold">
-          {token.slice(2, -2)}
+          {m[1]}
         </strong>,
       );
-    } else if (token.startsWith("`")) {
-      parts.push(
-        <code key={key++} className="rounded bg-surface-muted px-1 text-[12px]">
-          {token.slice(1, -1)}
-        </code>,
-      );
-    } else if (token.startsWith("[")) {
-      const matchLink = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
-      if (matchLink) {
-        const label = matchLink[1]!;
-        const url = matchLink[2]!;
-        // Solo url relative o https per evitare javascript: injection.
-        const safe = url.startsWith("/") || url.startsWith("https://");
-        parts.push(
-          safe ? (
-            <a
-              key={key++}
-              href={url}
-              className="underline hover:text-primary"
-              target={url.startsWith("http") ? "_blank" : undefined}
-              rel="noopener noreferrer"
-            >
-              {label}
-            </a>
-          ) : (
-            <span key={key++}>{label}</span>
-          ),
-        );
-      } else {
-        parts.push(token);
-      }
-    } else if (token.startsWith("*")) {
+    } else if (m[3] !== undefined) {
+      // Italic: prepend il prefix char se c'era (es. spazio/newline).
+      if (m[2]) parts.push(m[2]);
       parts.push(
         <em key={key++} className="italic">
-          {token.slice(1, -1)}
+          {m[3]}
         </em>,
       );
+    } else if (m[4] !== undefined) {
+      parts.push(
+        <code key={key++} className="rounded bg-surface-muted px-1 text-[12px]">
+          {m[4]}
+        </code>,
+      );
+    } else if (m[5] !== undefined && m[6] !== undefined) {
+      const label = m[5];
+      const url = m[6];
+      const safe = url.startsWith("/") || url.startsWith("https://");
+      parts.push(
+        safe ? (
+          <a
+            key={key++}
+            href={url}
+            className="underline hover:text-primary"
+            target={url.startsWith("http") ? "_blank" : undefined}
+            rel="noopener noreferrer"
+          >
+            {label}
+          </a>
+        ) : (
+          <span key={key++}>{label}</span>
+        ),
+      );
+    } else {
+      parts.push(m[0]);
     }
-    lastIndex = m.index + token.length;
+    lastIndex = m.index + m[0].length;
   }
   if (lastIndex < text.length) parts.push(text.slice(lastIndex));
   return parts;

@@ -322,19 +322,20 @@ export function storyReelSource(
   elements.push(
     rectEl({ name: "cta_bg", color: brand.color, x: 16, y: 81, w: 68, h: 10, track: 6 }),
   );
-  // CTA text centrato: anchor 50%/50% + alignment center. Il CENTRO del box
-  // coincide col centro del button (x=50%, y=86% = 81 + 10/2). Track 7
-  // (sopra cta_bg).
+  // CTA text: stesso bounding box del button (x/y/w/h identici), anchor
+  // top-left come il resto del file. Centro via x_alignment + y_alignment
+  // "50%" (sintassi Creatomate per text content, non horizontal_alignment).
+  // Track 7 sopra cta_bg.
   elements.push({
     name: "cta",
     type: "text",
     track: 7,
-    x_anchor: "50%",
-    y_anchor: "50%",
-    x: "50%",
-    y: "86%",
-    width: "60%",
-    height: "8%",
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "16%",
+    y: "81%",
+    width: "68%",
+    height: "10%",
     fill_color: "#ffffff",
     font_family: "Inter",
     font_weight: "700",
@@ -344,8 +345,12 @@ export function storyReelSource(
     line_height: "100%",
     text_wrap: true,
     text_clip: true,
+    // Entrambi i set di property name (Creatomate ha rinominato tra v1/v2:
+    // horizontal_alignment / x_alignment). Mettiamoli entrambi per sicurezza.
     horizontal_alignment: "center",
-    vertical_alignment: "50%",
+    vertical_alignment: "center",
+    x_alignment: "50%",
+    y_alignment: "50%",
     text: draft.ctaText || "Scopri di più",
   });
   if (brand.logoUrl) {

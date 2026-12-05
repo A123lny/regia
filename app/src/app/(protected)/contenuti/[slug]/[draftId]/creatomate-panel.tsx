@@ -196,6 +196,17 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
 
   const inProgress =
     status && status !== "succeeded" && status !== "failed" && status !== "cancelled";
+  const isFinished =
+    status === "succeeded" || status === "failed" || status === "cancelled";
+
+  function resetForNewRender() {
+    if (pollTimer.current) clearInterval(pollTimer.current);
+    setRenderId(null);
+    setStatus(null);
+    setOutputUrl(null);
+    setError(null);
+    // Title/body/cta mantenuti: utente puo' cambiare solo quello che serve.
+  }
 
   return (
     <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
@@ -366,6 +377,15 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
                   Apri output
                 </a>
               </div>
+            )}
+            {isFinished && (
+              <button
+                type="button"
+                onClick={resetForNewRender}
+                className="mt-2 inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+              >
+                <Clapperboard className="h-3 w-3" /> Nuovo render
+              </button>
             )}
           </div>
         )}

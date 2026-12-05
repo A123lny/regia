@@ -373,16 +373,30 @@ export async function generateFromTemplate(input: {
       err: err instanceof Error ? err.message : String(err),
       stack: err instanceof Error ? err.stack : undefined,
     });
-    // Esponiamo il messaggio del nostro wrapper (già sanitizzato in renderer.ts),
-    // così l'Owner può capire se è font/satori/resvg/bucket. I path interni
-    // e le chiavi non arrivano qui.
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Errore sconosciuto nella generazione del template.",
-    };
+    // Sanificazione: NESSUN ENOENT, path, stack trace o messaggio tecnico
+    // deve arrivare all'utente. I path trapelano info strutturali (es.
+    // "/ROOT/app/src/modules/..."). Traduzione in italiano amichevole.
+    const raw = err instanceof Error ? err.message : String(err);
+    let friendly: string;
+    if (/ENOENT|no such file|not found.*\.(woff|ttf|wasm)/i.test(raw)) {
+      friendly =
+        "Rendering non riuscito: font o librerie di rendering non trovati nel bundle. " +
+        "Il deploy ha qualcosa di storto. Avvisa l'Owner.";
+    } else if (/font/i.test(raw) && /load|caricamento/i.test(raw)) {
+      friendly = "Rendering non riuscito: caricamento font fallito. Avvisa l'Owner.";
+    } else if (/satori/i.test(raw)) {
+      friendly = "Rendering non riuscito nel layout del template. Riprova; se persiste, avvisa l'Owner.";
+    } else if (/resvg/i.test(raw)) {
+      friendly = "Rendering non riuscito nella conversione in PNG. Avvisa l'Owner.";
+    } else if (/bucket|storage|signed/i.test(raw)) {
+      friendly = "Rendering OK ma salvataggio immagine fallito. Avvisa l'Owner.";
+    } else if (/timeout|lenta|lento|troppo lento/i.test(raw)) {
+      friendly =
+        "Rendering troppo lento (oltre 30s). Riprova; se persiste, c'è un problema sul server.";
+    } else {
+      friendly = "Errore nella generazione del template. Riprova; se persiste, avvisa l'Owner.";
+    }
+    return { ok: false, error: friendly };
   }
 }
 

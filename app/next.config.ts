@@ -24,17 +24,19 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
-  // I font .woff e il resvg.wasm sono COLOCATI nel modulo m04-media
-  // (src/modules/m04-media/internal/templates/fonts/). Vengono letti con
-  // readFileSync(join(__dirname, "fonts", "<literal>")) a module-init:
-  // il tracer statico Vercel (@vercel/nft) analizza queste call e copia
-  // i file nel bundle automaticamente.
+  // Blocco U: nft NON traccia affidabilmente le readFileSync(join(__dirname, ...))
+  // sul bundle serverless Vercel (riscontrato ENOENT al 5° giro). Forziamo
+  // ESPLICITAMENTE l'inclusione dei font .woff e del resvg.wasm colocati
+  // nel modulo, per TUTTE le route e server action.
   //
-  // outputFileTracingIncludes resta solo per harfbuzzjs: il .wasm e'
-  // caricato runtime via WebAssembly.compileStreaming + __dirname
-  // interno al pacchetto, quindi nft non lo vede senza hint esplicito.
+  // outputFileTracingIncludes:
+  //   - templates/fonts/**: woff + resvg.wasm colocati accanto al renderer
+  //   - harfbuzzjs: hb.wasm caricato internamente dal pacchetto via __dirname
   outputFileTracingIncludes: {
-    "/**/*": ["./node_modules/harfbuzzjs/**/*"],
+    "/**/*": [
+      "./src/modules/m04-media/internal/templates/fonts/**",
+      "./node_modules/harfbuzzjs/**/*",
+    ],
   },
 
   experimental: {
