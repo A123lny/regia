@@ -24,19 +24,23 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
-  // Blocco U: nft NON traccia affidabilmente le readFileSync(join(__dirname, ...))
-  // sul bundle serverless Vercel (riscontrato ENOENT al 5° giro). Forziamo
-  // ESPLICITAMENTE l'inclusione dei font .woff e del resvg.wasm colocati
-  // nel modulo, per TUTTE le route e server action.
-  //
-  // outputFileTracingIncludes:
-  //   - templates/fonts/**: woff + resvg.wasm colocati accanto al renderer
-  //   - harfbuzzjs: hb.wasm caricato internamente dal pacchetto via __dirname
+  // Blocco V: nft NON traccia affidabilmente le readFileSync(join(__dirname, ...))
+  // nel bundle Vercel. Forziamo ESPLICITAMENTE l'inclusione per ogni route
+  // che chiama renderTemplateToPng: wildcard globale PIU' pattern specifici
+  // (belt-and-suspenders). Il glob "**/*" ha trailing "/*" per matchare i
+  // FILE, non solo le directory.
   outputFileTracingIncludes: {
     "/**/*": [
-      "./src/modules/m04-media/internal/templates/fonts/**",
+      "./src/modules/m04-media/internal/templates/fonts/**/*",
       "./node_modules/harfbuzzjs/**/*",
     ],
+    "/contenuti/[slug]/[draftId]": [
+      "./src/modules/m04-media/internal/templates/fonts/**/*",
+    ],
+    "/impostazioni/diagnostica": [
+      "./src/modules/m04-media/internal/templates/fonts/**/*",
+    ],
+    "/api/**/*": ["./src/modules/m04-media/internal/templates/fonts/**/*"],
   },
 
   experimental: {

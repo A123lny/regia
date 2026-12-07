@@ -9,17 +9,14 @@ export const maxDuration = 60;
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   getContentDraft,
   approveContentDraft,
-  rejectContentDraft,
   unscheduleContentDraft,
   markContentDraftPublished,
 } from "@/modules/m03-editorial/public";
@@ -34,6 +31,7 @@ import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";
 import { MaterialRequestForm } from "./material-request-form";
 import { DraftMediaPicker } from "./media-picker";
+import { RejectDraftForm } from "./reject-draft-form";
 import { ChannelPreviews } from "./channel-previews";
 import { SeoHintsCard } from "./seo-hints-card";
 import { UtmPreviewCard } from "@/components/editorial/utm-preview-card";
@@ -220,34 +218,7 @@ export default async function DraftDetailPage({
             </Button>
           </form>
 
-          <details className="flex-1 rounded-lg border border-border bg-surface p-4">
-            <summary className="cursor-pointer text-sm font-medium text-danger">
-              <X className="mr-1 inline h-4 w-4" /> Rifiuta con motivo
-            </summary>
-            <form
-              action={async (formData: FormData) => {
-                "use server";
-                const reason = String(formData.get("reason") ?? "");
-                await rejectContentDraft(draft.id, reason);
-              }}
-              className="mt-3 space-y-2"
-            >
-              <Label htmlFor="reason">Motivo (obbligatorio, 1-500 char)</Label>
-              <Textarea
-                id="reason"
-                name="reason"
-                required
-                maxLength={500}
-                rows={3}
-                placeholder="Es. Tono troppo formale, mancano dettagli sulla promozione"
-              />
-              <div className="flex justify-end">
-                <Button type="submit" className="bg-danger text-white hover:bg-danger/90">
-                  Conferma rifiuto
-                </Button>
-              </div>
-            </form>
-          </details>
+          <RejectDraftForm draftId={draft.id} />
         </div>
       )}
 

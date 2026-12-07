@@ -15,10 +15,10 @@ export const INVOLVEMENT_LEVEL_HINTS: Record<PartnerInvolvementLevel, string> = 
   informed:
     "Preavviso informativo: il partner viene avvisato prima della pubblicazione, non deve approvare.",
   approves:
-    "Approvazione esplicita: la pubblicazione resta bloccata finche' il partner conferma (RF-6a.2).",
-  co_finances: "Cofinanzia: dovra' approvare l'importo del cofinanziamento oltre al contenuto.",
+    "Approvazione esplicita: la pubblicazione resta bloccata finché il partner conferma.",
+  co_finances: "Cofinanzia: dovrà approvare l'importo del cofinanziamento oltre al contenuto.",
   name_veto:
-    "Veto sul nome: puo' chiedere di cambiare come viene nominato (es. marchio Eni e carburante).",
+    "Veto sul nome: può chiedere di cambiare come viene nominato (es. marchio Eni e carburante).",
 };
 
 export type SupplyPartner = {

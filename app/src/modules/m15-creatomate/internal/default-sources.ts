@@ -386,10 +386,23 @@ export function posterA4Source(
   brand: DefaultBrandContext,
   draft: DefaultDraftContext,
 ): Record<string, unknown> {
+  // Fix Blocco V: la banda inferiore apparevano neri perche' bg_image e
+  // bg_bot erano sullo stesso track 1 (conflitto temporale). Ogni elemento
+  // ora su track dedicato. Testo sempre scuro su sfondo chiaro per
+  // contrasto >= 4.5:1 (title brand-color, body #1a1a1a nero quasi-full,
+  // cta brand-color).
+  //
+  // Mappa track:
+  //   1  bg_image (foto, solo meta' superiore) oppure bg pieno cream
+  //   2  bg_bot (cream, meta' inferiore sotto la foto)
+  //   3  top_band colore brand (solo se !hasBg)
+  //   4  brandname (solo se !hasBg)
+  //   5  title
+  //   6  body
+  //   7  cta
   const hasBg = !!draft.backgroundImageUrl;
   const elements: Array<Record<string, unknown>> = [];
   if (hasBg) {
-    // Foto come banda superiore (metà superiore della locandina).
     elements.push(
       imageEl({
         name: "bg_image",
@@ -403,12 +416,12 @@ export function posterA4Source(
       }),
     );
     elements.push(
-      rectEl({ name: "bg_bot", color: "#f8f5f0", x: 0, y: 50, w: 100, h: 50, track: 1 }),
+      rectEl({ name: "bg_bot", color: "#f8f5f0", x: 0, y: 50, w: 100, h: 50, track: 2 }),
     );
   } else {
     elements.push(rectEl({ name: "bg", color: "#f8f5f0", x: 0, y: 0, w: 100, h: 100, track: 1 }));
     elements.push(
-      rectEl({ name: "top_band", color: brand.color, x: 0, y: 0, w: 100, h: 18, track: 2 }),
+      rectEl({ name: "top_band", color: brand.color, x: 0, y: 0, w: 100, h: 18, track: 3 }),
     );
     elements.push(
       textEl({
@@ -422,7 +435,7 @@ export function posterA4Source(
         fontWeight: 800,
         color: "#ffffff",
         horizontalAlign: "center",
-        track: 3,
+        track: 4,
       }),
     );
   }
@@ -438,7 +451,7 @@ export function posterA4Source(
       fontWeight: 800,
       color: brand.color,
       horizontalAlign: "center",
-      track: 4,
+      track: 5,
     }),
     textEl({
       name: "body",
@@ -449,9 +462,9 @@ export function posterA4Source(
       height: 20,
       fontSize: 70,
       fontWeight: 400,
-      color: "#333333",
+      color: "#1a1a1a",
       horizontalAlign: "center",
-      track: 5,
+      track: 6,
     }),
     textEl({
       name: "cta",
@@ -464,7 +477,7 @@ export function posterA4Source(
       fontWeight: 700,
       color: brand.color,
       horizontalAlign: "center",
-      track: 6,
+      track: 7,
     }),
   );
   return {

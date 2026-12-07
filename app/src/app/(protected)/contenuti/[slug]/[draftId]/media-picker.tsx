@@ -96,16 +96,14 @@ export function DraftMediaPicker({
     // deterministicamente subito.
     // Se la call AI fallisce, cadiamo SU deterministic per non lasciare
     // i campi vuoti del tutto.
-    const AI_KEYS = new Set([
-      "title",
-      "headline",
-      "tip",
-      "description",
-      "details",
-      "body",
-      "subtitle",
-      "cta",
-    ]);
+    // Tutti i campi che l'AI riempie: non solo title/body/cta, ma anche
+    // service/name (template "Servizio in evidenza" ha un "service" field).
+    // Senza questo, service/name ricevevano SOLO il deterministic
+    // "Hai in programma qualche" troncato.
+    const AI_TITLE_KEYS = ["title", "headline", "tip", "service", "name", "role"];
+    const AI_BODY_KEYS = ["description", "details", "body", "subtitle", "quote"];
+    const AI_CTA_KEYS = ["cta", "button"];
+    const AI_KEYS = new Set([...AI_TITLE_KEYS, ...AI_BODY_KEYS, ...AI_CTA_KEYS]);
     const deterministic = autofillTemplateFields(draftContext, tpl);
     const initial: Record<string, string> = {};
     for (const [k, v] of Object.entries(deterministic)) {
@@ -121,14 +119,9 @@ export function DraftMediaPicker({
       }
       setTemplateFields((prev) => {
         const next = { ...prev };
-        if ("title" in next) next["title"] = r.title;
-        if ("headline" in next) next["headline"] = r.title;
-        if ("tip" in next) next["tip"] = r.title;
-        if ("description" in next) next["description"] = r.subtitle;
-        if ("details" in next) next["details"] = r.subtitle;
-        if ("body" in next) next["body"] = r.subtitle;
-        if ("subtitle" in next) next["subtitle"] = r.subtitle;
-        if ("cta" in next) next["cta"] = r.cta;
+        for (const k of AI_TITLE_KEYS) if (k in next) next[k] = r.title;
+        for (const k of AI_BODY_KEYS) if (k in next) next[k] = r.subtitle;
+        for (const k of AI_CTA_KEYS) if (k in next) next[k] = r.cta;
         return next;
       });
     } catch {

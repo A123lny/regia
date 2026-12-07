@@ -8,14 +8,44 @@ import { useRouter } from "next/navigation";
 import { Zap, Loader2 } from "lucide-react";
 import { generateServiceCommunication } from "@/modules/m03-editorial/public";
 
-const EXAMPLES = [
-  "chiuso venerdì 27 per formazione, riapertura sabato mattina",
-  "domenica orario ridotto 8-14",
-  "stop consegne oggi zone alte per neve, riprendiamo domani",
-  "cambio gomme prenotabili fino al 31 ottobre",
-];
+// Esempi contestualizzati per tipo di marchio. Prima erano uguali per tutti
+// e proponevano "stop consegne" / "cambio gomme" anche alla stazione Eni.
+// Lo slug determina il set: le stazioni (eni*) vedono esempi carburante/
+// officina; i ristoranti vedono esempi consegne/ristorante.
+const EXAMPLES_BY_KIND: Record<"gas_station" | "restaurant" | "generic", string[]> = {
+  gas_station: [
+    "pompa gasolio fuori servizio fino a domani mattina",
+    "apertura ritardata martedì alle 7:30 per manutenzione",
+    "car wash chiuso oggi, riapre domani",
+    "nuovo listino caffè al bar a partire da lunedì",
+  ],
+  restaurant: [
+    "chiuso venerdì 27 per formazione, riapertura sabato mattina",
+    "domenica orario ridotto 8-14",
+    "stop consegne oggi zone alte per neve, riprendiamo domani",
+    "menù speciale san Valentino, prenotazioni aperte",
+  ],
+  generic: [
+    "chiuso venerdì per formazione, riapertura sabato",
+    "orario ridotto domenica 8-14",
+    "variazione orario a partire dalla prossima settimana",
+    "novità in arrivo nei prossimi giorni",
+  ],
+};
+
+function examplesForBrand(brandSlug: string): string[] {
+  const s = brandSlug.toLowerCase();
+  // Eni / stazioni di servizio.
+  if (/\beni\b|stazione|carburant/.test(s)) return EXAMPLES_BY_KIND.gas_station;
+  // Lenny / ristoranti (match sui nostri brand noti o keyword).
+  if (/lenny|ristorant|pizz|burger|kebab|sushi|trattoria|osteria/.test(s)) {
+    return EXAMPLES_BY_KIND.restaurant;
+  }
+  return EXAMPLES_BY_KIND.generic;
+}
 
 export function ServiceFormClient({ brandId, brandSlug }: { brandId: string; brandSlug: string }) {
+  const EXAMPLES = examplesForBrand(brandSlug);
   const router = useRouter();
   const [input, setInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +106,7 @@ export function ServiceFormClient({ brandId, brandSlug }: { brandId: string; bra
           onChange={(e) => setInput(e.target.value)}
           rows={3}
           maxLength={500}
-          placeholder="es. chiuso venerdì 27 per formazione, riapertura sabato mattina"
+          placeholder={`es. ${EXAMPLES[0]}`}
           className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
           autoFocus
         />

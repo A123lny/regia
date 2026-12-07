@@ -509,7 +509,7 @@ export async function archiveSupplyPartnerAction(
   const session = await requireAuth("supply.crud");
   try {
     const ok = await archiveSupplyPartner(partnerId, session.organizationId);
-    if (!ok) return { ok: false, error: "Fornitore gia' archiviato o non trovato" };
+    if (!ok) return { ok: false, error: "Fornitore già archiviato o non trovato" };
     await logAuditEvent({
       organizationId: session.organizationId,
       actorUserId: session.userId,

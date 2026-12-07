@@ -177,6 +177,9 @@ export function ContactsAdminClient({ contacts, brands, canCrud, canManageConsen
               canCrud={canCrud}
               canManageConsent={canManageConsent}
               onClose={() => setSelected(null)}
+              onContactUpdated={(patch) => {
+                setSelected((prev) => (prev ? { ...prev, ...patch } : prev));
+              }}
             />
           )}
         </SheetContent>
@@ -321,11 +324,13 @@ function ContactDetailDrawer({
   canCrud,
   canManageConsent,
   onClose,
+  onContactUpdated,
 }: {
   contact: ContactWithBrand;
   canCrud: boolean;
   canManageConsent: boolean;
   onClose: () => void;
+  onContactUpdated: (patch: Partial<ContactWithBrand>) => void;
 }) {
   const [consents, setConsents] = useState<ContactConsent[] | null>(null);
   const [vehicles, setVehicles] = useState<ContactVehicle[] | null>(null);
@@ -379,9 +384,10 @@ function ContactDetailDrawer({
         <ContactFieldsEditor
           contact={contact}
           canEdit={canCrud}
-          onSaved={() => {
-            // Refresh dei dati server-side. L'onClose sopra ri-fetchera' quando
-            // riapri il drawer.
+          onSaved={(patch) => {
+            // Propaga il patch al parent: aggiorna lo state `selected` per
+            // riflettere il nuovo nome nel SheetHeader senza aspettare refresh.
+            onContactUpdated(patch);
           }}
         />
 
@@ -541,7 +547,16 @@ function ContactFieldsEditor({
 }: {
   contact: ContactWithBrand;
   canEdit: boolean;
-  onSaved: () => void;
+  // onSaved riceve il patch appena salvato: il parent puo' aggiornare lo
+  // state `selected` cosi' il SheetTitle mostra il NUOVO nome subito.
+  onSaved: (patch: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    notes: string | null;
+  }) => void;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -558,23 +573,21 @@ function ContactFieldsEditor({
     e.preventDefault();
     setError(null);
     startSaving(async () => {
-      const r = await updateContactAction({
-        contactId: contact.id,
-        patch: {
-          firstName: firstName.trim() || null,
-          lastName: lastName.trim() || null,
-          email: email.trim() || null,
-          phone: phone.trim() || null,
-          whatsapp: whatsapp.trim() || null,
-          notes: notes.trim() || null,
-        },
-      });
+      const patch = {
+        firstName: firstName.trim() || null,
+        lastName: lastName.trim() || null,
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        whatsapp: whatsapp.trim() || null,
+        notes: notes.trim() || null,
+      };
+      const r = await updateContactAction({ contactId: contact.id, patch });
       if (!r.ok) {
         setError(r.error);
         return;
       }
       setEditing(false);
-      onSaved();
+      onSaved(patch);
       router.refresh();
     });
   }

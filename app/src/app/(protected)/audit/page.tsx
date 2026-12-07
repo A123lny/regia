@@ -134,6 +134,12 @@ const ACTION_LABELS: Record<string, string> = {
   "supplier.created": "ha aggiunto un fornitore",
   "supplier.updated": "ha aggiornato un fornitore",
   "supplier.consent_toggled": "ha aggiornato l'assenso di un fornitore",
+  "supply.partner_created": "ha creato un fornitore",
+  "supply.partner_updated": "ha aggiornato un fornitore",
+  "supply.partner_archived": "ha archiviato un fornitore",
+  "supply.partner_restored": "ha ripristinato un fornitore",
+  "supply.consent_updated": "ha aggiornato l'assenso di un fornitore",
+  "reviews.manual_inserted": "ha aggiunto una recensione",
   "partner.restaurant_updated": "ha aggiornato un ristorante partner",
   // Zone / governance
   "zones.blackout_started": "ha avviato un blackout zona",
