@@ -26,7 +26,7 @@ function injectUnsubscribeFooter(html: string, token: string): string {
   const footer =
     `<hr style="margin:24px 0;border:none;border-top:1px solid #e5e7eb"/>` +
     `<p style="font-size:12px;color:#6b7280;margin:12px 0">` +
-    `Non vuoi ricevere piu' queste email? ` +
+    `Non vuoi ricevere più queste email? ` +
     `<a href="${url}" style="color:#6b7280;text-decoration:underline">Disiscriviti qui</a>` +
     `</p>`;
   if (html.includes("</body>")) {

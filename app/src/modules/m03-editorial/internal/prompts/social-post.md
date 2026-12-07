@@ -31,6 +31,14 @@ significativamente diversa dall'input (nuovo testo, non parafrasi).
 - **Nessun dato concreto inventato**: orari, prezzi, date, indirizzi, nomi devono
   provenire dai dati; se un dato manca, lascia lo spazio vuoto oppure ometti. È preferibile
   un post generico ma vero a un post specifico ma inventato.
+- **Nessun servizio, orario, canale di prenotazione o modalità operativa inventata**:
+  se l'input dell'utente dice "sostituzione tergicristalli a 19 euro", NON aggiungere
+  "prenota online", "orario continuato", "consegna a domicilio", "WhatsApp Business",
+  "fidelity card", "menù degustazione", "parcheggio riservato" o simili finché:
+  (a) non sono scritti ESPLICITAMENTE nel brand kit sopra, oppure
+  (b) non sono nell'input dell'utente.
+  Non dedurre servizi "tipici del settore": ogni marchio è diverso, e invenzioni
+  di questo tipo sono bugie commerciali. Se non hai il dato, ometti il paragrafo.
 - **MAI segnaposti tipo `[NOME STAZIONE]`, `[INDIRIZZO]`, `[TELEFONO]`, `[DATA]`**: se
   non hai il dato reale dal brand kit, NON lasciare una placeholder in maiuscolo tra
   quadre. Ometti del tutto quel pezzo di frase o riformula per non averne bisogno.

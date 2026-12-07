@@ -88,7 +88,7 @@ export async function completeTaskAction(
     requireCapability(session, "tasks.crud");
     if (!UUID_RE.test(taskId)) return { ok: false, error: "Task non valido" };
     const task = await completeTask(taskId, session.organizationId, session.userId);
-    if (!task) return { ok: false, error: "Task non trovato o gia' completato" };
+    if (!task) return { ok: false, error: "Task non trovato o già completato" };
     await logAuditEvent({
       organizationId: session.organizationId,
       actorUserId: session.userId,

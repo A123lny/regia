@@ -145,7 +145,28 @@ const ACTION_LABELS: Record<string, string> = {
   "zones.blackout_started": "ha avviato un blackout zona",
   "zones.blackout_ended": "ha chiuso un blackout zona",
   "governance.advertising_budget_updated": "ha aggiornato il tetto advertising",
+  // Recensioni (manuali e flussi gravi)
+  "reviews.serious_resolved": "ha risolto un caso grave",
+  "reviews.serious_opened": "ha aperto un caso grave",
+  // Outreach / campagne
+  "outreach.campaign_created": "ha creato una campagna",
+  "outreach.campaign_updated": "ha modificato una campagna",
+  "outreach.campaign_cancelled": "ha annullato una campagna",
+  "outreach.campaign_launched": "ha lanciato una campagna",
+  // Media AI
+  "media.ai_video_submitted": "ha avviato un video AI",
+  "media.ai_video_succeeded": "video AI completato",
+  "media.ai_video_failed": "video AI fallito",
 };
+
+// Fallback per codici non tradotti: genera una frase italiana dal codice
+// invece di mostrare il raw (es. "supply.foo" -> "ha fatto qualcosa su foo").
+function fallbackLabel(action: string): string {
+  // Prendi l'ultimo segmento e trasformalo in italiano semi-leggibile.
+  const last = action.split(".").pop() ?? action;
+  const words = last.replace(/_/g, " ").toLowerCase();
+  return `ha eseguito un'azione (${words})`;
+}
 
 const UUID_RE_AUDIT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -154,8 +175,7 @@ function describeAction(
   details: Record<string, unknown> | null,
   target: string | null,
 ): string {
-  const label = ACTION_LABELS[action];
-  if (!label) return action;
+  const label = ACTION_LABELS[action] ?? fallbackLabel(action);
   // Prova a ricavare un nome significativo dai details. Niente UUID: se
   // l'unica cosa che abbiamo e' un uuid, meglio nessun suffisso che il
   // "— ad8a5d20-..." (tecnico, non utile all'utente).

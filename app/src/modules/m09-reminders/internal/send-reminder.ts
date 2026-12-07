@@ -188,7 +188,7 @@ export async function sendReminderNow(
     if (reminder.status !== "pending") {
       return {
         ok: false,
-        error: `Promemoria in stato ${reminder.status}, non puo' essere inviato`,
+        error: `Promemoria in stato ${reminder.status}, non può essere inviato`,
       };
     }
     const config = getChannelForReminderKind(reminder.kind);
@@ -196,7 +196,7 @@ export async function sendReminderNow(
     if (!contact) {
       // loadContact ritorna null anche per contatti archiviati: non inviare
       // comunicazioni su chi e' stato archiviato (consenso revocato).
-      return { ok: false, error: "Contatto non piu' disponibile (potrebbe essere archiviato)" };
+      return { ok: false, error: "Contatto non più disponibile (potrebbe essere archiviato)" };
     }
 
     let payload: OutgoingMessage;

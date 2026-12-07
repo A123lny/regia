@@ -202,10 +202,10 @@ export async function recordPriceChangeAction(
   const { session, product } = await requireOwnedProduct(input.productId, "pricing.manage");
 
   if (input.priceCents < 0) {
-    return { ok: false, error: "Il prezzo non puo essere negativo" };
+    return { ok: false, error: "Il prezzo non può essere negativo" };
   }
   if (input.costCents !== undefined && input.costCents < 0) {
-    return { ok: false, error: "Il costo non puo essere negativo" };
+    return { ok: false, error: "Il costo non può essere negativo" };
   }
 
   try {

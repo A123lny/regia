@@ -625,7 +625,7 @@ export async function fulfillContactDataRequestAction(input: {
         error: "Richiesta non trovata (o non appartiene alla tua organizzazione)",
       };
     if (req.status !== "pending") {
-      return { ok: false, error: `Richiesta gia' ${req.status}` };
+      return { ok: false, error: `Richiesta già ${req.status}` };
     }
     const payload: Parameters<typeof fulfillDataRequest>[0] = {
       organizationId: session.organizationId,
@@ -728,7 +728,7 @@ export async function recordPartnerApprovalResponseAction(input: {
     };
     if (input.responseNotes !== undefined) payload.responseNotes = input.responseNotes;
     const result = await recordPartnerApprovalResponse(payload);
-    if (!result) return { ok: false, error: "Richiesta non trovata o gia' chiusa" };
+    if (!result) return { ok: false, error: "Richiesta non trovata o già chiusa" };
     await logAuditEvent({
       organizationId: session.organizationId,
       actorUserId: session.userId,

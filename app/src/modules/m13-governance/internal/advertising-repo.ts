@@ -370,7 +370,7 @@ export async function decideOverrunRequest(input: {
     .maybeSingle();
   if (readErr) throw new Error(`decideOverrunRequest read: ${readErr.message}`);
   if (!req) throw new Error("Richiesta non trovata");
-  if (req.status !== "pending") throw new Error(`Richiesta gia' ${req.status}, non modificabile`);
+  if (req.status !== "pending") throw new Error(`Richiesta già ${req.status}, non modificabile`);
 
   const patch: Record<string, unknown> = {
     status: input.decision,

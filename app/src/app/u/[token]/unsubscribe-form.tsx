@@ -7,7 +7,7 @@ import { submitUnsubscribeDetails } from "./actions";
 const REASON_LABELS: Record<UnsubscribeReason, string> = {
   too_many_messages: "Troppi messaggi",
   not_interested: "Non mi interessa",
-  not_customer_anymore: "Non sono piu' cliente",
+  not_customer_anymore: "Non sono più cliente",
   other: "Altro (scrivi sotto)",
 };
 

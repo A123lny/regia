@@ -126,7 +126,7 @@ export async function upsertAdvertisingBudgetAction(input: {
   const session = await getSessionOrRedirect();
   requireCapability(session, "advertising.budgets.manage");
   if (input.monthlyCapCents < 0) {
-    return { ok: false, error: "Tetto non puo' essere negativo" };
+    return { ok: false, error: "Tetto non può essere negativo" };
   }
   try {
     await assertEntityOwnedByOrg("brands", input.brandId, session.organizationId, "Marchio");
@@ -494,7 +494,7 @@ export async function cancelRiderShiftRequestAction(
   requireCapability(session, "rider_shift.fulfill");
   try {
     const cancelled = await cancelShiftRequest(session.organizationId, requestId);
-    if (!cancelled) return { ok: false, error: "Richiesta non trovata o gia annullata" };
+    if (!cancelled) return { ok: false, error: "Richiesta non trovata o già annullata" };
     await logAuditEvent({
       organizationId: session.organizationId,
       actorUserId: session.userId,
@@ -646,7 +646,7 @@ export async function closeBlackoutAction(
   requireCapability(session, "delivery_zones.blackout.toggle");
   try {
     const ok = await closeBlackout(session.organizationId, blackoutId, session.userId);
-    if (!ok) return { ok: false, error: "Blackout non trovato o gia chiuso" };
+    if (!ok) return { ok: false, error: "Blackout non trovato o già chiuso" };
     await logAuditEvent({
       organizationId: session.organizationId,
       actorUserId: session.userId,

@@ -371,7 +371,7 @@ export async function fulfillDataRequest(
     .select("*")
     .single();
   if (error) throw new Error(`fulfillDataRequest: ${error.message}`);
-  if (!updated) throw new Error("Richiesta non trovata o gia' chiusa");
+  if (!updated) throw new Error("Richiesta non trovata o già chiusa");
 
   // Erasure fulfilled: nullifico identificativi + archivio contatto.
   if (input.decision === "fulfilled" && updated.request_type === "erasure") {

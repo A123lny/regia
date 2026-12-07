@@ -24,23 +24,17 @@ const nextConfig: NextConfig = {
     "https-proxy-agent",
   ],
 
-  // Blocco V: nft NON traccia affidabilmente le readFileSync(join(__dirname, ...))
-  // nel bundle Vercel. Forziamo ESPLICITAMENTE l'inclusione per ogni route
-  // che chiama renderTemplateToPng: wildcard globale PIU' pattern specifici
-  // (belt-and-suspenders). Il glob "**/*" ha trailing "/*" per matchare i
-  // FILE, non solo le directory.
+  // Blocco W: dopo 7 giri con `./src/modules/.../fonts/**` che non arrivano
+  // nel bundle Vercel, duplichiamo i file in public/render-assets/ e li
+  // forziamo via outputFileTracingIncludes con chiave "/**" (minimatch
+  // Next: tutte le route). Il font-loader prova PRIMA questa location,
+  // poi i colocati come fallback (vedi font-loader.ts candidatePaths).
   outputFileTracingIncludes: {
-    "/**/*": [
+    "/**": [
+      "./public/render-assets/**/*",
       "./src/modules/m04-media/internal/templates/fonts/**/*",
       "./node_modules/harfbuzzjs/**/*",
     ],
-    "/contenuti/[slug]/[draftId]": [
-      "./src/modules/m04-media/internal/templates/fonts/**/*",
-    ],
-    "/impostazioni/diagnostica": [
-      "./src/modules/m04-media/internal/templates/fonts/**/*",
-    ],
-    "/api/**/*": ["./src/modules/m04-media/internal/templates/fonts/**/*"],
   },
 
   experimental: {

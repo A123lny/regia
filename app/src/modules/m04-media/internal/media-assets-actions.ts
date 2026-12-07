@@ -93,7 +93,7 @@ export async function uploadMediaAsset(brandId: string, formData: FormData): Pro
       size: file.size,
       err: err instanceof Error ? err.message : String(err),
     });
-    throw new Error("Impossibile leggere il file. Riprova con un file piu' piccolo.");
+    throw new Error("Impossibile leggere il file. Riprova con un file più piccolo.");
   }
 
   const { error: uploadError } = await admin.storage.from(MEDIA_BUCKET).upload(storagePath, bytes, {

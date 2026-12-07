@@ -472,6 +472,6 @@ export async function cancelLaunchedCampaign(
     .select("id")
     .maybeSingle();
   if (error) return { ok: false, error: error.message };
-  if (!data) return { ok: false, error: "Campagna non annullabile (gia sent o cancelled)" };
+  if (!data) return { ok: false, error: "Campagna non annullabile (già inviata o annullata)" };
   return { ok: true };
 }

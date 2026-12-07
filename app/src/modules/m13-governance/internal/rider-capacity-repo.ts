@@ -126,7 +126,7 @@ export async function updateFilledSlots(
   windowId: string,
   slotsFilled: number,
 ): Promise<void> {
-  if (slotsFilled < 0) throw new Error("slots_filled non puo' essere negativo");
+  if (slotsFilled < 0) throw new Error("slots_filled non può essere negativo");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { error } = await admin
@@ -255,7 +255,7 @@ export async function updateShiftRequestFilled(
   requestId: string,
   slotsFilled: number,
 ): Promise<RiderShiftRequest | null> {
-  if (slotsFilled < 0) throw new Error("slots_filled non puo' essere negativo");
+  if (slotsFilled < 0) throw new Error("slots_filled non può essere negativo");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { data, error } = await admin

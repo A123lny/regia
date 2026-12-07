@@ -169,7 +169,7 @@ export async function upsertLanding(input: UpsertLandingInput): Promise<SignupLa
       .single();
     if (error) {
       if ((error as { code?: string }).code === "23505") {
-        throw new Error(`Esiste gia' una landing con slug "${input.slug.trim().toLowerCase()}".`);
+        throw new Error(`Esiste già una landing con slug "${input.slug.trim().toLowerCase()}".`);
       }
       throw new Error(`Errore update landing: ${error.message}`);
     }
@@ -182,7 +182,7 @@ export async function upsertLanding(input: UpsertLandingInput): Promise<SignupLa
       .single();
     if (error) {
       if ((error as { code?: string }).code === "23505") {
-        throw new Error(`Esiste gia' una landing con slug "${input.slug.trim().toLowerCase()}".`);
+        throw new Error(`Esiste già una landing con slug "${input.slug.trim().toLowerCase()}".`);
       }
       throw new Error(`Errore insert landing: ${error.message}`);
     }

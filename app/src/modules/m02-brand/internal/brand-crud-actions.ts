@@ -51,9 +51,9 @@ function validateColor(color: string): void {
 
 function validateDisplayName(name: string): void {
   const trimmed = name.trim();
-  if (trimmed.length === 0) throw new Error("Il nome del marchio non puo essere vuoto");
+  if (trimmed.length === 0) throw new Error("Il nome del marchio non può essere vuoto");
   if (trimmed.length > NAME_MAX) {
-    throw new Error(`Il nome del marchio non puo superare ${NAME_MAX} caratteri`);
+    throw new Error(`Il nome del marchio non può superare ${NAME_MAX} caratteri`);
   }
 }
 

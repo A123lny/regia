@@ -685,7 +685,7 @@ export async function updateContentDraftGeneratedText(
   newText: string,
 ): Promise<void> {
   const trimmed = (newText ?? "").trim();
-  if (trimmed.length < 1) throw new Error("Il testo non puo' essere vuoto");
+  if (trimmed.length < 1) throw new Error("Il testo non può essere vuoto");
   if (trimmed.length > 5000) throw new Error("Testo troppo lungo (max 5000 caratteri)");
   const { session, draft } = await requireOwnedDraft(draftId, "content.generate");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

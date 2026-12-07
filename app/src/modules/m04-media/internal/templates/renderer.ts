@@ -15,23 +15,20 @@
 //     esplicito in italiano invece di hang silenzioso lato UI.
 
 import satori from "satori";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { loadFonts } from "./font-loader";
+import { loadFonts, readResvgWasm } from "./font-loader";
 import { renderTemplateJsx, getTemplateDefinition } from "./template-registry";
 import { FORMAT_DIMENSIONS, type TemplateRenderInput } from "./template-types";
 
 const TOTAL_TIMEOUT_MS = 30_000;
 
-// WASM resvg caricato LAZY alla prima call. nft traccia comunque la
-// readFileSync con path literal. Evitiamo module-init read per il motivo
-// spiegato in font-loader.ts (ENOENT durante Next "collect page data").
+// WASM resvg caricato LAZY alla prima call via multi-path lookup (vedi
+// font-loader.ts). Evitiamo module-init read per non rompere Next
+// "collect page data" (__dirname virtualizzato in C:\ROOT\...).
 let resvgReady: Promise<void> | null = null;
 function ensureResvg(): Promise<void> {
   if (!resvgReady) {
-    const wasm = readFileSync(join(__dirname, "fonts", "resvg.wasm"));
-    resvgReady = initWasm(wasm);
+    resvgReady = initWasm(readResvgWasm());
   }
   return resvgReady;
 }
