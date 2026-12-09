@@ -28,6 +28,9 @@ export type SubmitVideoInput = {
   durationSeconds?: number;
   aspectRatio?: "16:9" | "9:16" | "1:1";
   modelId?: FalVideoModelId;
+  // Se true: endpoint text-to-video (es. Kling 3 pro text-to-video).
+  // image_url viene omesso.
+  textOnly?: boolean;
 };
 
 export type SubmitVideoResult = {
@@ -40,13 +43,17 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const modelId = input.modelId ?? FAL_VIDEO_MODEL;
+    // Text-to-video: NIENTE image_url. Image-to-video: image_url obbligatorio.
+    const payload: Record<string, unknown> = {
+      prompt: input.prompt.slice(0, 2000),
+      duration: input.durationSeconds ?? FAL_VIDEO_DEFAULT_DURATION_S,
+      aspect_ratio: input.aspectRatio ?? "9:16",
+    };
+    if (!input.textOnly) {
+      payload["image_url"] = input.imageUrl;
+    }
     const { request_id } = (await fal.queue.submit(modelId, {
-      input: {
-        prompt: input.prompt.slice(0, 2000),
-        image_url: input.imageUrl,
-        duration: input.durationSeconds ?? FAL_VIDEO_DEFAULT_DURATION_S,
-        aspect_ratio: input.aspectRatio ?? "9:16",
-      },
+      input: payload,
     })) as { request_id: string };
     if (!request_id) {
       throw new FalApiError(502, "fal.ai video non ha restituito request_id.");

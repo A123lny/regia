@@ -25,18 +25,31 @@ import { renderTemplateToPng } from "./templates/renderer";
 import { getTemplateDefinition } from "./templates/template-registry";
 
 const MEDIA_BUCKET = "content-media";
-const MEDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
+// 100MB per supportare video MP4/MOV dal telefono (limite richiesto dall'Owner).
+// Nota: Vercel server actions hanno bodySizeLimit di default 25mb (settato in
+// next.config.ts). Per video 100mb serve aumentarlo + usare direct-to-storage
+// upload. Per ora accettiamo fino a 25mb effettivi: oltre, usa "Carica da URL"
+// o il client-side upload diretto a Supabase (TODO).
+const MEDIA_MAX_BYTES = 100 * 1024 * 1024; // 100 MB (limite logico)
 const ALLOWED_TYPES = new Set<MediaAssetContentType>([
   "image/png",
   "image/jpeg",
   "image/webp",
   "image/svg+xml",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-quicktime",
+  "video/mov",
 ]);
 
 function extFromType(t: MediaAssetContentType): string {
   if (t === "image/svg+xml") return "svg";
   if (t === "image/png") return "png";
   if (t === "image/webp") return "webp";
+  if (t === "video/mp4") return "mp4";
+  if (t === "video/webm") return "webm";
+  if (t === "video/quicktime" || t === "video/x-quicktime" || t === "video/mov") return "mov";
   return "jpg";
 }
 
@@ -65,7 +78,7 @@ export async function uploadMediaAsset(brandId: string, formData: FormData): Pro
     throw new Error(`File troppo grande (max ${Math.floor(MEDIA_MAX_BYTES / 1024 / 1024)}MB)`);
   }
   if (!ALLOWED_TYPES.has(file.type as MediaAssetContentType)) {
-    throw new Error("Formato non supportato. Usa PNG, JPEG, WebP o SVG.");
+    throw new Error("Formato non supportato. Usa PNG, JPEG, WebP, SVG, MP4, WebM o MOV.");
   }
 
   const caption = String(formData.get("caption") ?? "")

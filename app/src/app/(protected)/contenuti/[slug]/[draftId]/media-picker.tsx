@@ -622,6 +622,13 @@ export function DraftMediaPicker({
               themeInput: draftContext?.themeInput ?? "",
               generatedText: draftContext?.generatedText ?? "",
             }}
+            // Libreria del marchio per il variant Reel 15s multi-clip.
+            libraryAssets={availableAssets.map((a) => ({
+              id: a.id,
+              signedUrl: a.signedUrl,
+              contentType: a.contentType,
+              caption: a.caption ?? "",
+            }))}
             onClose={() => setPickerOpen(null)}
           />
         </div>

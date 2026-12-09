@@ -1,31 +1,31 @@
 "use client";
 
-// Pannello "Genera video AI" (fal.ai image-to-video).
-// Richiede un'immagine allegata alla bozza: la usa come frame iniziale.
+// Pannello "Genera video AI" (fal.ai image-to-video + text-to-video).
+// Default consigliato: Kling 3 Pro. Modalita' text-only disponibile.
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Film, Loader2, X, Check, AlertCircle } from "lucide-react";
-import { startFalVideoAction, getFalVideoJobStatusAction } from "@/modules/m04-media/public";
+import { Film, Loader2, X, Check, AlertCircle, Wand2, Image as ImageIcon, Type } from "lucide-react";
+import {
+  startFalVideoAction,
+  getFalVideoJobStatusAction,
+  suggestFalVideoPromptAction,
+} from "@/modules/m04-media/public";
 
 type Props = {
   brandId: string;
   draftId: string;
   hasImage: boolean;
-  // Testo della bozza: usato per pre-compilare il prompt animazione con
-  // azioni concrete coerenti con il contenuto (richiesta Owner).
   draftText?: string;
   onClose: () => void;
 };
 
 type JobStatus = "queued" | "in_progress" | "succeeded" | "failed";
 
-// Modelli video disponibili. Costo stimato / secondo basato sui listini
-// fal.ai al 2026-12.
-const VIDEO_MODELS = [
+const IMAGE_MODELS = [
   {
     id: "default",
-    label: "Economico (attuale, ~$0.10 per 5s)",
+    label: "Economico (Kling v2, ~$0.10 per 5s)",
     costPerSecondUsd: 0.02,
   },
   {
@@ -35,45 +35,26 @@ const VIDEO_MODELS = [
   },
   {
     id: "kling-3-pro",
-    label: "Kling 3 Pro (~$0.22/s, migliore qualità)",
+    label: "Kling 3 Pro (consigliato, ~$0.22/s)",
     costPerSecondUsd: 0.22,
   },
 ] as const;
 
-type ModelId = (typeof VIDEO_MODELS)[number]["id"];
-
-// Pre-compila un prompt animazione CONCRETO dal testo della bozza.
-// Prima defaultava a "subtle animation, slow zoom" (povero): ora usa
-// un'azione evocata dal contenuto + un movimento di camera.
-function suggestPrompt(draftText: string): string {
-  const lower = (draftText || "").toLowerCase();
-  const actionBit = (() => {
-    if (/pizza|forno|impasto|cucina|chef|piatt/.test(lower)) {
-      return "il piatto viene impiattato con cura, vapore che sale lentamente";
-    }
-    if (/caff[eé]|bar|colazione|cappuccino/.test(lower)) {
-      return "il caffè viene versato lentamente nella tazzina, schiuma che si forma";
-    }
-    if (/officina|auto|gomm|meccanic|carburant|pomp/.test(lower)) {
-      return "la macchina viene mostrata da angolazioni diverse, dettagli che emergono";
-    }
-    if (/aperitiv|cocktail|drink|vino|calice/.test(lower)) {
-      return "il bicchiere viene mosso delicatamente, bollicine che risalgono";
-    }
-    return "la scena prende vita con un movimento naturale del soggetto principale";
-  })();
-  return `${actionBit}, zoom lento in avanti, luce calda cinematografica`;
-}
+type ImageModelId = (typeof IMAGE_MODELS)[number]["id"];
 
 export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onClose }: Props) {
   const router = useRouter();
+  const [mode, setMode] = useState<"image" | "text">(hasImage ? "image" : "text");
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [prompt, setPrompt] = useState(suggestPrompt(draftText));
-  const [modelId, setModelId] = useState<ModelId>("default");
+  const [prompt, setPrompt] = useState("");
+  // Kling 3 Pro come DEFAULT consigliato.
+  const [imageModelId, setImageModelId] = useState<ImageModelId>("kling-3-pro");
   const [durationSeconds, setDurationSeconds] = useState<5 | 10>(5);
+  const [aspectRatio, setAspectRatio] = useState<"9:16" | "1:1" | "16:9">("9:16");
+  const [suggesting, setSuggesting] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [pending, startTransition] = useTransition();
@@ -117,6 +98,18 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
     }, 1000);
   }
 
+  async function suggestPrompt() {
+    setError(null);
+    setSuggesting(true);
+    try {
+      const r = await suggestFalVideoPromptAction({ draftId });
+      if (r.ok) setPrompt(r.prompt);
+      else setError(r.error);
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   function submit() {
     setError(null);
     const now = Date.now();
@@ -129,7 +122,9 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
         draftId,
         ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
         durationSeconds,
-        modelKey: modelId,
+        modelKey: mode === "text" ? "kling-3-pro-text" : imageModelId,
+        textOnly: mode === "text",
+        ...(mode === "text" && { aspectRatio }),
       });
       if (!r.ok) {
         setError(r.error);
@@ -144,38 +139,20 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
 
   const inProgress = status === "queued" || status === "in_progress";
 
-  const selectedModel = VIDEO_MODELS.find((m) => m.id === modelId) ?? VIDEO_MODELS[0]!;
-  const estimatedCost = (selectedModel.costPerSecondUsd * durationSeconds).toFixed(2);
+  const selectedCostPerSec =
+    mode === "text"
+      ? 0.22 // Kling 3 Pro text-to-video
+      : (IMAGE_MODELS.find((m) => m.id === imageModelId) ?? IMAGE_MODELS[0]!).costPerSecondUsd;
+  const estimatedCost = (selectedCostPerSec * durationSeconds).toFixed(2);
 
-  if (!hasImage) {
-    return (
-      <div className="rounded-lg border border-warning/40 bg-warning/5 p-4 text-sm">
-        <div className="mb-2 flex items-center justify-between">
-          <h4 className="flex items-center gap-2 font-semibold text-warning">
-            <Film className="h-4 w-4" /> Genera video AI
-          </h4>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-1 text-text-muted hover:bg-surface"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <p className="text-text-muted">
-          Per generare un video serve prima un&apos;immagine allegata alla bozza. Usa &quot;Genera
-          con AI&quot;, &quot;Da libreria&quot; o &quot;Crea visual&quot; per averne una, poi torna
-          qui.
-        </p>
-      </div>
-    );
-  }
+  const minutesEstimate =
+    mode === "text" ? "~3-5 min" : imageModelId === "default" ? "~2-4 min" : "~3-6 min";
 
   return (
     <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <Film className="h-4 w-4" /> Genera video AI (dall&apos;immagine allegata)
+          <Film className="h-4 w-4" /> Genera video AI
         </h4>
         <button
           type="button"
@@ -188,30 +165,79 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
       </div>
 
       <div className="space-y-3">
+        {/* Mode toggle: image-to-video / text-to-video */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setMode("image")}
+            disabled={pending || !!jobId || !hasImage}
+            className={`flex-1 rounded-md border px-3 py-2 text-xs font-medium ${
+              mode === "image"
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-bg text-text-muted hover:border-primary/40"
+            } disabled:opacity-50`}
+          >
+            <ImageIcon className="mr-1 inline h-3.5 w-3.5" />
+            Dall&apos;immagine allegata
+            {!hasImage && " (serve un'immagine)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("text")}
+            disabled={pending || !!jobId}
+            className={`flex-1 rounded-md border px-3 py-2 text-xs font-medium ${
+              mode === "text"
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-bg text-text-muted hover:border-primary/40"
+            } disabled:opacity-50`}
+          >
+            <Type className="mr-1 inline h-3.5 w-3.5" />
+            Da testo (Kling 3 Pro)
+          </button>
+        </div>
+
         <p className="rounded-md border border-border bg-bg px-2.5 py-1.5 text-[10px] text-text-muted">
-          Il video eredita le proporzioni dell&apos;immagine allegata. La generazione di solito
-          richiede 2-5 minuti: puoi chiudere la pagina, il video sarà disponibile al prossimo
-          caricamento della bozza.
+          La generazione richiede tipicamente {minutesEstimate}. Puoi chiudere la pagina:
+          continueremo a controllare lo stato, il video verrà salvato quando pronto.
         </p>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-              Modello
-            </span>
-            <select
-              value={modelId}
-              onChange={(e) => setModelId(e.target.value as ModelId)}
-              disabled={pending || !!jobId}
-              className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs disabled:opacity-50"
-            >
-              {VIDEO_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {mode === "image" && (
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                Modello
+              </span>
+              <select
+                value={imageModelId}
+                onChange={(e) => setImageModelId(e.target.value as ImageModelId)}
+                disabled={pending || !!jobId}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs disabled:opacity-50"
+              >
+                {IMAGE_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {mode === "text" && (
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                Formato
+              </span>
+              <select
+                value={aspectRatio}
+                onChange={(e) => setAspectRatio(e.target.value as "9:16" | "1:1" | "16:9")}
+                disabled={pending || !!jobId}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs disabled:opacity-50"
+              >
+                <option value="9:16">Verticale (9:16 - Story/Reel)</option>
+                <option value="1:1">Quadrato (1:1 - Post)</option>
+                <option value="16:9">Orizzontale (16:9 - YouTube)</option>
+              </select>
+            </label>
+          )}
           <label className="block">
             <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
               Durata
@@ -228,24 +254,43 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
           </label>
         </div>
 
-        <label className="block">
-          <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-            Prompt animazione (precompilato dal contesto della bozza)
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-text-muted">
+            Prompt animazione
           </span>
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            disabled={pending || !!jobId}
-            rows={3}
-            maxLength={2000}
-            placeholder="Es. zoom lento verso destra, luce calda del tramonto, persone che camminano sullo sfondo"
-            className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
-          />
-          <span className="mt-0.5 block text-[10px] text-text-muted/70">
-            Il testo italiano viene tradotto automaticamente in inglese prima dell&apos;invio al
-            modello.
-          </span>
-        </label>
+          <button
+            type="button"
+            onClick={suggestPrompt}
+            disabled={suggesting || pending || !!jobId}
+            className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+            title="Chiedi a Gemini un prompt coerente col testo della bozza"
+          >
+            {suggesting ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Wand2 className="h-3 w-3" />
+            )}
+            Suggerisci con AI
+          </button>
+        </div>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          disabled={pending || !!jobId}
+          rows={3}
+          maxLength={2000}
+          placeholder={
+            mode === "text"
+              ? "Es. orbita lenta della camera attorno a una gomma invernale montata su cerchio lucido, neve che cade, luce fredda di dicembre"
+              : "Es. zoom lento verso destra, luce calda del tramonto"
+          }
+          className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
+        />
+        <p className="text-[10px] text-text-muted/70">
+          Il testo italiano viene tradotto automaticamente in inglese prima dell&apos;invio al
+          modello. Evita gesti tecnici delle mani con attrezzi: il modello li rende male.
+        </p>
+        <span className="hidden text-[0]">{draftText.length}</span>
 
         {!jobId && (
           <button
@@ -275,7 +320,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
                 {status === "failed" && <AlertCircle className="h-4 w-4 text-danger" />}
                 <span className="font-medium">
                   {status === "queued" && "In coda…"}
-                  {status === "in_progress" && "In elaborazione (tipicamente 2-5 min)…"}
+                  {status === "in_progress" && `In elaborazione (${minutesEstimate})…`}
                   {status === "succeeded" && "Pronto"}
                   {status === "failed" && "Fallito"}
                 </span>

@@ -7,13 +7,37 @@
 //
 // Doc: https://creatomate.com/docs/json/introduction
 
-export type DefaultVariant = "square_post" | "story_reel" | "poster_a4";
+export type DefaultVariant = "square_post" | "story_reel" | "poster_a4" | "reel_15s_multi";
 
 export const DEFAULT_VARIANT_LABELS: Record<DefaultVariant, string> = {
   square_post: "Post quadrato 1080×1080",
   story_reel: "Story / Reel 1080×1920 (video 8s)",
   poster_a4: "Locandina A4",
+  reel_15s_multi: "Reel 15s multi-clip (2-4 media + musica)",
 };
+
+// Tracce musicali royalty-free preimpostate (volume basso 10%). Sostituire
+// con URL reali ospitati sul CDN / Supabase storage pubblico.
+// Per ora placeholder: la UI permette di scegliere ma puo' essere "nessuna".
+export const REEL_MUSIC_PRESETS = [
+  { id: "none", label: "Nessuna", url: null as string | null },
+  {
+    id: "upbeat",
+    label: "Upbeat (ritmo allegro)",
+    // Mixkit free track - royalty-free per uso commerciale senza attribuzione.
+    url: "https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3",
+  },
+  {
+    id: "cinematic",
+    label: "Cinematica (atmosfera)",
+    url: "https://assets.mixkit.co/music/preview/mixkit-serene-view-443.mp3",
+  },
+  {
+    id: "corporate",
+    label: "Corporate (energico)",
+    url: "https://assets.mixkit.co/music/preview/mixkit-driving-ambition-32.mp3",
+  },
+];
 
 export type DefaultBrandContext = {
   displayName: string;
@@ -488,6 +512,333 @@ export function posterA4Source(
   };
 }
 
+// ────────────────────────────────────────────────────────────────────────
+// Default 4 — Reel 15s multi-clip 1080x1920
+// 3 clip da 5s ciascuna con Ken Burns su foto, transizioni fade, musica low
+// volume, logo brand finale. Blocco AA.
+//
+// Input aggiuntivo: mediaClips (2-4 asset Libreria), musicUrl, enableSubtitles.
+// ────────────────────────────────────────────────────────────────────────
+
+export type ReelClipSource = {
+  url: string; // signedUrl del media asset
+  type: "image" | "video"; // determina Ken Burns (image) o trim (video)
+};
+
+export type ReelMultiClipDraftContext = DefaultDraftContext & {
+  clips: ReelClipSource[]; // 2-4
+  musicUrl?: string | null;
+  enableSubtitles?: boolean;
+  priceOrOffer?: string; // es. "50 €" per la clip 2
+};
+
+export function reelMultiClipSource(
+  brand: DefaultBrandContext,
+  draft: ReelMultiClipDraftContext,
+): Record<string, unknown> {
+  const CLIP_DURATION = 5; // ogni clip 5s
+  const clips = draft.clips.slice(0, 4);
+  if (clips.length < 2) {
+    throw new Error("Reel multi-clip richiede almeno 2 media.");
+  }
+  const totalDuration = clips.length * CLIP_DURATION;
+  const elements: Array<Record<string, unknown>> = [];
+
+  // Track 1: sequenza dei clip (ogni clip ha time + duration espliciti).
+  clips.forEach((clip, i) => {
+    const startAt = i * CLIP_DURATION;
+    if (clip.type === "video") {
+      elements.push({
+        name: `clip_${i + 1}`,
+        type: "video",
+        track: 1,
+        time: startAt,
+        duration: CLIP_DURATION,
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
+        width: "100%",
+        height: "100%",
+        fit: "cover",
+        source: clip.url,
+        volume: 0, // musica separata su altro track
+        trim_start: 0,
+        trim_duration: CLIP_DURATION,
+      });
+    } else {
+      // Foto con Ken Burns: zoom lento su scale animata.
+      elements.push({
+        name: `clip_${i + 1}`,
+        type: "image",
+        track: 1,
+        time: startAt,
+        duration: CLIP_DURATION,
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
+        width: "110%",
+        height: "110%",
+        fit: "cover",
+        source: clip.url,
+        animations: [
+          {
+            type: "scale",
+            scope: "element",
+            start_scale: 1.0,
+            end_scale: 1.12,
+            duration: CLIP_DURATION,
+            easing: "linear",
+          },
+        ],
+      });
+    }
+    // Transizione fade in/out tra clip.
+    if (i > 0) {
+      elements.push({
+        name: `transition_${i}`,
+        type: "shape",
+        track: 2,
+        time: startAt - 0.3,
+        duration: 0.6,
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
+        width: "100%",
+        height: "100%",
+        fill_color: "#000000",
+        animations: [
+          {
+            type: "fade",
+            scope: "element",
+            start_opacity: 0,
+            end_opacity: 1,
+            duration: 0.3,
+            easing: "linear",
+          },
+        ],
+        path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+      });
+    }
+  });
+
+  // Dark gradient dietro al testo per leggibilita'.
+  elements.push({
+    name: "text_backdrop",
+    type: "shape",
+    track: 3,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "60%",
+    width: "100%",
+    height: "40%",
+    fill_color: "rgba(0,0,0,0.55)",
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+
+  // Clip 1 (0-5s): titolo grande animato.
+  elements.push({
+    name: "title",
+    type: "text",
+    track: 4,
+    time: 0,
+    duration: CLIP_DURATION,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "72%",
+    width: "88%",
+    height: "20%",
+    fill_color: "#ffffff",
+    font_family: "Inter",
+    font_weight: "800",
+    font_size: "100px",
+    font_size_minimum: "40px",
+    font_size_maximum: "120px",
+    line_height: "110%",
+    text_wrap: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: draft.shortTitle || brand.displayName,
+    animations: [
+      { type: "scale", scope: "element", duration: 1.2, easing: "cubic-out" },
+    ],
+  });
+
+  // Clip 2 (5-10s): prezzo / offerta in evidenza.
+  if (clips.length >= 2) {
+    elements.push({
+      name: "price",
+      type: "text",
+      track: 4,
+      time: CLIP_DURATION,
+      duration: CLIP_DURATION,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "72%",
+      width: "88%",
+      height: "25%",
+      fill_color: "#ffffff",
+      font_family: "Bricolage",
+      font_weight: "800",
+      font_size: "160px",
+      font_size_minimum: "60px",
+      font_size_maximum: "180px",
+      line_height: "110%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: draft.priceOrOffer || draft.body.slice(0, 40),
+    });
+  }
+
+  // Clip 3 (10-15s): CTA + logo + colore brand.
+  const clip3Start = (clips.length - 1) * CLIP_DURATION;
+  elements.push({
+    name: "cta_bg",
+    type: "shape",
+    track: 5,
+    time: clip3Start + 0.5,
+    duration: CLIP_DURATION - 0.5,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "16%",
+    y: "70%",
+    width: "68%",
+    height: "10%",
+    fill_color: brand.color,
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+  elements.push({
+    name: "cta",
+    type: "text",
+    track: 6,
+    time: clip3Start + 0.5,
+    duration: CLIP_DURATION - 0.5,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "16%",
+    y: "70%",
+    width: "68%",
+    height: "10%",
+    fill_color: "#ffffff",
+    font_family: "Inter",
+    font_weight: "700",
+    font_size: "48px",
+    line_height: "100%",
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: draft.ctaText || "Scopri di più",
+  });
+  // Nome brand in alto durante clip 3.
+  elements.push({
+    name: "brand_name_outro",
+    type: "text",
+    track: 7,
+    time: clip3Start,
+    duration: CLIP_DURATION,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "12%",
+    width: "80%",
+    height: "8%",
+    fill_color: "#ffffff",
+    font_family: "Bricolage",
+    font_weight: "800",
+    font_size: "72px",
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: brand.displayName,
+  });
+
+  // Logo brand (se presente) in alto a destra, visibile per tutto.
+  if (brand.logoUrl) {
+    elements.push({
+      name: "logo",
+      type: "image",
+      track: 8,
+      x_anchor: "0%",
+      y_anchor: "0%",
+      x: "78%",
+      y: "4%",
+      width: "18%",
+      height: "8%",
+      fit: "contain",
+      source: brand.logoUrl,
+    });
+  }
+
+  // Sottotitoli opzionali: 3 chunk del testo bozza, uno per clip.
+  if (draft.enableSubtitles && draft.body) {
+    const chunks = splitBodyIntoChunks(draft.body, clips.length);
+    chunks.forEach((text, i) => {
+      elements.push({
+        name: `subtitle_${i + 1}`,
+        type: "text",
+        track: 9,
+        time: i * CLIP_DURATION + 0.5,
+        duration: CLIP_DURATION - 1,
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "90%",
+        width: "90%",
+        height: "8%",
+        fill_color: "#ffffff",
+        font_family: "Inter",
+        font_weight: "500",
+        font_size: "36px",
+        horizontal_alignment: "center",
+        vertical_alignment: "50%",
+        text,
+      });
+    });
+  }
+
+  // Audio track (musica royalty-free a volume basso) se specificata.
+  if (draft.musicUrl) {
+    elements.push({
+      name: "music",
+      type: "audio",
+      track: 10,
+      time: 0,
+      duration: totalDuration,
+      source: draft.musicUrl,
+      volume: 0.1,
+      trim_start: 0,
+      trim_duration: totalDuration,
+    });
+  }
+
+  return {
+    output_format: "mp4",
+    width: 1080,
+    height: 1920,
+    duration: totalDuration,
+    frame_rate: 25,
+    elements,
+  };
+}
+
+function splitBodyIntoChunks(text: string, count: number): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  // Split per frase, poi raggruppa in `count` chunk approssimativi.
+  const sentences = clean.split(/(?<=[.!?])\s+/);
+  const perChunk = Math.max(1, Math.ceil(sentences.length / count));
+  const chunks: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const c = sentences.slice(i * perChunk, (i + 1) * perChunk).join(" ").slice(0, 120);
+    chunks.push(c);
+  }
+  return chunks;
+}
+
 export function sourceForVariant(
   variant: DefaultVariant,
   brand: DefaultBrandContext,
@@ -495,5 +846,14 @@ export function sourceForVariant(
 ): Record<string, unknown> {
   if (variant === "square_post") return squarePostSource(brand, draft);
   if (variant === "story_reel") return storyReelSource(brand, draft);
+  if (variant === "reel_15s_multi") {
+    // reel_15s_multi richiede draft di tipo ReelMultiClipDraftContext.
+    // Il caller DEVE averlo arricchito con clips[]; se no, errore chiaro.
+    const multi = draft as ReelMultiClipDraftContext;
+    if (!Array.isArray(multi.clips) || multi.clips.length < 2) {
+      throw new Error("reel_15s_multi richiede almeno 2 media dalla Libreria.");
+    }
+    return reelMultiClipSource(brand, multi);
+  }
   return posterA4Source(brand, draft);
 }

@@ -73,9 +73,17 @@ export type {
   EditImageResult,
 } from "./internal/fal-actions";
 
-// Generazione video AI (fal.ai image-to-video).
-export { startFalVideoAction, getFalVideoJobStatusAction } from "./internal/fal-video-actions";
-export type { StartVideoResult, VideoStatusResult } from "./internal/fal-video-actions";
+// Generazione video AI (fal.ai image-to-video + text-to-video + smart prompt).
+export {
+  startFalVideoAction,
+  getFalVideoJobStatusAction,
+  suggestFalVideoPromptAction,
+} from "./internal/fal-video-actions";
+export type {
+  StartVideoResult,
+  VideoStatusResult,
+  SuggestVideoPromptResult,
+} from "./internal/fal-video-actions";
 
 // Training LoRA stile brand (fal-ai/flux-lora-fast-training).
 export {

@@ -45,7 +45,8 @@ const nextConfig: NextConfig = {
     // Default Next.js e' 1MB; sopra, FormData con File fallisce silenziosamente
     // (il browser mostra React error #441 perche' lo stream si interrompe mid-request).
     serverActions: {
-      bodySizeLimit: "25mb",
+      // 100mb per supportare upload video MP4/MOV dal telefono (Blocco AA).
+      bodySizeLimit: "100mb",
     },
   },
 

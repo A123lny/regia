@@ -9,7 +9,12 @@ import {
 } from "@/modules/m15-creatomate/public";
 
 function isVariant(s: unknown): s is DefaultVariant {
-  return s === "square_post" || s === "story_reel" || s === "poster_a4";
+  return (
+    s === "square_post" ||
+    s === "story_reel" ||
+    s === "poster_a4" ||
+    s === "reel_15s_multi"
+  );
 }
 
 export async function POST(req: Request) {
@@ -26,6 +31,11 @@ export async function POST(req: Request) {
     shortTitle?: unknown;
     body?: unknown;
     ctaText?: unknown;
+    // Reel multi-clip extras.
+    clipAssetIds?: unknown;
+    musicUrl?: unknown;
+    enableSubtitles?: unknown;
+    priceOrOffer?: unknown;
   };
   if (typeof b.brandId !== "string" || !b.brandId) {
     return NextResponse.json({ ok: false, error: "brandId mancante." }, { status: 400 });
@@ -38,6 +48,17 @@ export async function POST(req: Request) {
   if (!shortTitle.trim()) {
     return NextResponse.json({ ok: false, error: "Titolo mancante." }, { status: 400 });
   }
+  // Extra per reel_15s_multi: array di assetId Libreria.
+  const clipAssetIds =
+    Array.isArray(b.clipAssetIds) && b.clipAssetIds.every((x) => typeof x === "string")
+      ? (b.clipAssetIds as string[])
+      : [];
+  if (b.variant === "reel_15s_multi" && clipAssetIds.length < 2) {
+    return NextResponse.json(
+      { ok: false, error: "Reel 15s multi-clip richiede almeno 2 media." },
+      { status: 400 },
+    );
+  }
   const result = await startCreatomateDefaultRender({
     brandId: b.brandId,
     ...(typeof b.draftId === "string" && b.draftId ? { draftId: b.draftId } : {}),
@@ -45,6 +66,12 @@ export async function POST(req: Request) {
     shortTitle,
     body: txt,
     ...(typeof b.ctaText === "string" && b.ctaText.trim() ? { ctaText: b.ctaText } : {}),
+    ...(clipAssetIds.length > 0 && { clipAssetIds }),
+    ...(typeof b.musicUrl === "string" && b.musicUrl.trim() ? { musicUrl: b.musicUrl } : {}),
+    ...(typeof b.enableSubtitles === "boolean" && { enableSubtitles: b.enableSubtitles }),
+    ...(typeof b.priceOrOffer === "string" && b.priceOrOffer.trim()
+      ? { priceOrOffer: b.priceOrOffer }
+      : {}),
   });
   if (!result.ok) return NextResponse.json(result, { status: 400 });
   return NextResponse.json(result);

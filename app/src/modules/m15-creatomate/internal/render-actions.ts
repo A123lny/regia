@@ -514,6 +514,12 @@ export async function startCreatomateDefaultRender(input: {
   shortTitle: string;
   body: string;
   ctaText?: string;
+  // Reel 15s multi-clip: assetId Libreria (2-4). Il server risolve ciascuno
+  // in signedUrl + contentType per determinare image vs video.
+  clipAssetIds?: string[];
+  musicUrl?: string;
+  enableSubtitles?: boolean;
+  priceOrOffer?: string;
 }): Promise<StartRenderResult> {
   const session = await getSessionOrRedirect();
   try {
@@ -525,7 +531,8 @@ export async function startCreatomateDefaultRender(input: {
   if (
     input.variant !== "square_post" &&
     input.variant !== "story_reel" &&
-    input.variant !== "poster_a4"
+    input.variant !== "poster_a4" &&
+    input.variant !== "reel_15s_multi"
   ) {
     return { ok: false, error: "Variante non valida." };
   }
@@ -558,8 +565,14 @@ export async function startCreatomateDefaultRender(input: {
 
   // Preset test: dimensioni ridotte in test, full in final. Per i default
   // inline usiamo sempre dimensioni "final" perché le risoluzioni sono
-  // fisse per convenzione variant; stimiamo 3 crediti per mp4, 1 per jpg.
-  const estimatedCredits = input.variant === "story_reel" ? 3 : 1;
+  // fisse per convenzione variant; stimiamo 3 crediti per mp4, 1 per jpg,
+  // 6 per reel multi-clip 15s.
+  const estimatedCredits =
+    input.variant === "story_reel"
+      ? 3
+      : input.variant === "reel_15s_multi"
+        ? 6
+        : 1;
   const estimatedUsd = estimatedCredits * CREATOMATE_USD_PER_CREDIT;
 
   const pre = await preflight(session.organizationId, estimatedUsd);
@@ -579,6 +592,25 @@ export async function startCreatomateDefaultRender(input: {
   const webhookToken = randomBytes(24).toString("hex");
   const webhookUrl = `${appUrl}/api/creatomate/webhook?t=${webhookToken}`;
 
+  // Reel multi-clip: risolvi i clipAssetIds in { url, type }.
+  const resolvedClips: Array<{ url: string; type: "image" | "video" }> = [];
+  if (input.variant === "reel_15s_multi") {
+    if (!input.clipAssetIds || input.clipAssetIds.length < 2) {
+      return { ok: false, error: "Reel 15s multi-clip richiede almeno 2 media dalla Libreria." };
+    }
+    const { getMediaAssetById } = await import("@/modules/m04-media/public");
+    for (const assetId of input.clipAssetIds.slice(0, 4)) {
+      const asset = await getMediaAssetById(session.organizationId, assetId);
+      if (!asset) {
+        return { ok: false, error: `Media ${assetId} non trovato nella Libreria.` };
+      }
+      resolvedClips.push({
+        url: asset.signedUrl,
+        type: asset.contentType.startsWith("video/") ? "video" : "image",
+      });
+    }
+  }
+
   const source = sourceForVariant(
     input.variant,
     {
@@ -591,7 +623,11 @@ export async function startCreatomateDefaultRender(input: {
       body: (input.body || "").slice(0, 400),
       ...(input.ctaText ? { ctaText: input.ctaText.slice(0, 40) } : {}),
       ...(bgImageUrl ? { backgroundImageUrl: bgImageUrl } : {}),
-    },
+      ...(resolvedClips.length > 0 && { clips: resolvedClips }),
+      ...(input.musicUrl ? { musicUrl: input.musicUrl } : {}),
+      ...(input.enableSubtitles !== undefined && { enableSubtitles: input.enableSubtitles }),
+      ...(input.priceOrOffer ? { priceOrOffer: input.priceOrOffer.slice(0, 40) } : {}),
+    } as Parameters<typeof sourceForVariant>[2],
   );
 
   let r;

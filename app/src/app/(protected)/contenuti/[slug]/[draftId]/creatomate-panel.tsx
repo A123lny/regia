@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Clapperboard, Loader2, Check, X, AlertCircle, Wand2 } from "lucide-react";
 import type { BrandCreatomateTemplate, DefaultVariant } from "@/modules/m15-creatomate/public";
-import { DEFAULT_VARIANT_LABELS } from "@/modules/m15-creatomate/public";
+import { DEFAULT_VARIANT_LABELS, REEL_MUSIC_PRESETS } from "@/modules/m15-creatomate/public";
 import { splitDraftText, extractVisualTitlesAction } from "@/modules/m15-creatomate/public";
 
 type DraftContext = {
@@ -25,11 +25,20 @@ type DraftContext = {
   generatedText: string;
 };
 
+type LibraryAsset = {
+  id: string;
+  signedUrl: string;
+  contentType: string;
+  caption: string;
+};
+
 type Props = {
   brandId: string;
   draftId: string;
   templates: BrandCreatomateTemplate[];
   draftContext: DraftContext;
+  // Libreria media per il variant reel_15s_multi (passati dal parent).
+  libraryAssets?: LibraryAsset[];
   onClose: () => void;
 };
 
@@ -44,7 +53,12 @@ type SelectedKind =
 function parseSelected(value: string): SelectedKind | null {
   if (value.startsWith("default:")) {
     const v = value.slice(8) as DefaultVariant;
-    if (v === "square_post" || v === "story_reel" || v === "poster_a4") {
+    if (
+      v === "square_post" ||
+      v === "story_reel" ||
+      v === "poster_a4" ||
+      v === "reel_15s_multi"
+    ) {
       return { kind: "default", variant: v };
     }
   }
@@ -54,7 +68,14 @@ function parseSelected(value: string): SelectedKind | null {
   return null;
 }
 
-export function CreatomatePanel({ brandId, draftId, templates, draftContext, onClose }: Props) {
+export function CreatomatePanel({
+  brandId,
+  draftId,
+  templates,
+  draftContext,
+  libraryAssets = [],
+  onClose,
+}: Props) {
   const router = useRouter();
   // Pre-fill valori dal testo bozza
   const { shortTitle, longBody } = splitDraftText(
@@ -64,7 +85,12 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
   const [title, setTitle] = useState(shortTitle);
   const [body, setBody] = useState(longBody);
   const [ctaText, setCtaText] = useState("Scopri di più");
+  const [priceOrOffer, setPriceOrOffer] = useState("");
   const [selected, setSelected] = useState<string>("default:square_post");
+  // Reel multi-clip: assetId selezionati (max 4), musica, sottotitoli.
+  const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
+  const [musicKey, setMusicKey] = useState<string>("none");
+  const [enableSubtitles, setEnableSubtitles] = useState(false);
   const [status, setStatus] = useState<RenderStatus | null>(null);
   const [renderId, setRenderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -148,6 +174,11 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
         let payload: Record<string, unknown>;
         if (parsed.kind === "default") {
           endpoint = "/api/creatomate/renders/default";
+          if (parsed.variant === "reel_15s_multi" && selectedClipIds.length < 2) {
+            setError("Seleziona almeno 2 media dalla Libreria per il Reel 15s multi-clip.");
+            return;
+          }
+          const music = REEL_MUSIC_PRESETS.find((p) => p.id === musicKey) ?? null;
           payload = {
             brandId,
             draftId,
@@ -155,6 +186,12 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
             shortTitle: title.trim(),
             body: body.trim(),
             ctaText: ctaText.trim() || undefined,
+            ...(parsed.variant === "reel_15s_multi" && {
+              clipAssetIds: selectedClipIds,
+              ...(music?.url && { musicUrl: music.url }),
+              enableSubtitles,
+              ...(priceOrOffer.trim() && { priceOrOffer: priceOrOffer.trim() }),
+            }),
           };
         } else {
           payload = {
@@ -246,6 +283,9 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
               <option value="default:poster_a4">
                 {DEFAULT_VARIANT_LABELS.poster_a4} · ~1 credito
               </option>
+              <option value="default:reel_15s_multi">
+                {DEFAULT_VARIANT_LABELS.reel_15s_multi} · ~6 crediti
+              </option>
             </optgroup>
             {templates.length > 0 && (
               <optgroup label="Template del marchio">
@@ -264,6 +304,117 @@ export function CreatomatePanel({ brandId, draftId, templates, draftContext, onC
             </p>
           )}
         </label>
+
+        {/* Pannello extra per Reel 15s multi-clip: media picker dalla
+            Libreria + musica + sottotitoli + prezzo/offerta. */}
+        {selected === "default:reel_15s_multi" && (
+          <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
+            <div className="mb-2 font-medium text-primary">Reel 15s multi-clip</div>
+            <p className="mb-2 text-text-muted">
+              Seleziona 2-4 media dalla Libreria del marchio. 3 clip da 5s con transizioni
+              morbide + Ken Burns sulle foto + logo brand finale.
+            </p>
+            {libraryAssets.length === 0 ? (
+              <div className="rounded-md bg-surface-muted p-2 text-text-muted">
+                Nessun media nella Libreria del marchio. Carica immagini o video in Marchio →
+                Media per abilitare il Reel multi-clip.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                {libraryAssets.slice(0, 24).map((a) => {
+                  const picked = selectedClipIds.indexOf(a.id);
+                  const isVideo = a.contentType.startsWith("video/");
+                  return (
+                    <button
+                      type="button"
+                      key={a.id}
+                      disabled={pending || !!renderId}
+                      onClick={() => {
+                        if (picked >= 0) {
+                          setSelectedClipIds((prev) => prev.filter((id) => id !== a.id));
+                        } else if (selectedClipIds.length < 4) {
+                          setSelectedClipIds((prev) => [...prev, a.id]);
+                        }
+                      }}
+                      className={`relative overflow-hidden rounded-md border-2 ${
+                        picked >= 0 ? "border-primary" : "border-border"
+                      } hover:border-primary/60 disabled:opacity-50`}
+                      title={a.caption}
+                    >
+                      {isVideo ? (
+                        <video
+                          src={a.signedUrl}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="h-16 w-full object-cover"
+                        />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={a.signedUrl}
+                          alt={a.caption}
+                          className="h-16 w-full object-cover"
+                        />
+                      )}
+                      {picked >= 0 && (
+                        <span className="absolute top-0.5 right-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          {picked + 1}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="mt-2 text-[11px] text-text-muted">
+              Selezionati: {selectedClipIds.length}/4
+              {selectedClipIds.length < 2 && " (minimo 2)"}
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                  Prezzo / offerta (clip 2)
+                </span>
+                <input
+                  type="text"
+                  value={priceOrOffer}
+                  onChange={(e) => setPriceOrOffer(e.target.value)}
+                  disabled={pending || !!renderId}
+                  maxLength={40}
+                  placeholder="Es. 50 €"
+                  className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                  Musica di sottofondo
+                </span>
+                <select
+                  value={musicKey}
+                  onChange={(e) => setMusicKey(e.target.value)}
+                  disabled={pending || !!renderId}
+                  className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
+                >
+                  {REEL_MUSIC_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="mt-2 flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={enableSubtitles}
+                onChange={(e) => setEnableSubtitles(e.target.checked)}
+                disabled={pending || !!renderId}
+              />
+              <span>Sottotitoli dal testo della bozza</span>
+            </label>
+          </div>
+        )}
 
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-medium uppercase tracking-wide text-text-muted">

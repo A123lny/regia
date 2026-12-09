@@ -99,13 +99,94 @@ async function preflight(
   return { ok: true };
 }
 
+// ────────────────────────────────────────────────────────────────────────
+// Suggerisci prompt animazione via Gemini. Blocco AA.
+// Input: draftId. Il server legge testo bozza + (se presente) immagine
+// allegata e chiede a Gemini UNA scena semplice + UN movimento di camera.
+// Evita gesti tecnici delle mani con attrezzi (rendering pessimo di Kling).
+// ────────────────────────────────────────────────────────────────────────
+
+export type SuggestVideoPromptResult =
+  | { ok: true; prompt: string }
+  | { ok: false; error: string };
+
+export async function suggestFalVideoPromptAction(input: {
+  draftId: string;
+}): Promise<SuggestVideoPromptResult> {
+  const session = await getSessionOrRedirect();
+  try {
+    requireCapability(session, "content.generate");
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
+  }
+
+  const draft = await getContentDraft(input.draftId, session.organizationId);
+  if (!draft) return { ok: false, error: "Bozza non trovata." };
+  const brand = await getBrandById(session.organizationId, draft.brandId);
+  if (!brand) return { ok: false, error: "Marchio non trovato." };
+
+  try {
+    await assertBudgetOk(session.organizationId, "gemini", 0.0005);
+  } catch (err) {
+    if (err instanceof AiBudgetExceededError) return { ok: false, error: err.message };
+    return { ok: false, error: "Verifica budget fallita." };
+  }
+
+  const draftText = (draft.generatedText || draft.themeInput || "").replace(/\s+/g, " ").trim();
+  const brandHint =
+    /eni|carburant|stazione.*servizio|benzin|officina|meccanic|gommist/.test(
+      (brand.slug + " " + brand.displayName).toLowerCase(),
+    )
+      ? "Il marchio è una stazione di servizio carburante o officina meccanica: NON mostrare treni, binari, ferrovie."
+      : "";
+
+  try {
+    const { generateText } = await import("@/lib/ai/gemini");
+    const r = await generateText({
+      systemPrompt:
+        "Sei un video director che scrive prompt per Kling (image-to-video o text-to-video). " +
+        "Scrivi UNA scena semplice e leggibile in italiano, max 300 caratteri. Regole:\n" +
+        "- UN soggetto principale (oggetto o persona).\n" +
+        "- UN movimento di camera chiaro (orbita lenta, zoom in lento, carrello laterale, dolly).\n" +
+        "- UN'atmosfera (luce, mood). Niente tagli, niente multi-scena.\n" +
+        "- NIENTE gesti tecnici delle mani con attrezzi (Kling li rende male).\n" +
+        "- NIENTE testi sovrimpressi, loghi, scritte, insegne.\n" +
+        "- Se il brand è una stazione di servizio o officina: non inventare treni/binari/ferrovie.\n" +
+        "Rispondi SOLO col testo del prompt, senza virgolette, senza preamboli." +
+        (brandHint ? `\n\nContesto marchio: ${brandHint}` : ""),
+      userMessage: `Testo della bozza:\n${draftText.slice(0, 1200)}`,
+      maxTokens: 300,
+      responseMimeType: "text/plain",
+    });
+    const prompt = r.text
+      .trim()
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .slice(0, 500);
+    if (prompt.length < 10) {
+      return { ok: false, error: "Il modello non ha prodotto un prompt valido. Riprova." };
+    }
+    return { ok: true, prompt };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Suggerimento fallito: ${err instanceof Error ? err.message : "errore"}.`,
+    };
+  }
+}
+
 export async function startFalVideoAction(input: {
   brandId: string;
   draftId: string;
   prompt?: string;
   durationSeconds?: number;
-  /** Chiave UI: "default" | "kling-2.5-turbo-pro" | "kling-3-pro" */
+  /** Chiave UI: "default" | "kling-2.5-turbo-pro" | "kling-3-pro" | "kling-3-pro-text" */
   modelKey?: string;
+  /** Modalita' text-to-video: nessuna immagine di partenza, aspect ratio
+   * libero. Usato con modelKey "kling-3-pro-text". */
+  textOnly?: boolean;
+  /** Aspect ratio per text-to-video. Ignorato per image-to-video (ereditato
+   * dall'immagine). Valori: "9:16" | "1:1" | "16:9". */
+  aspectRatio?: "9:16" | "1:1" | "16:9";
 }): Promise<StartVideoResult> {
   const session = await getSessionOrRedirect();
   try {
@@ -122,15 +203,21 @@ export async function startFalVideoAction(input: {
   if (draft.brandId !== brand.id) {
     return { ok: false, error: "La bozza non appartiene a questo marchio." };
   }
-  if (!draft.mediaAssetId) {
-    return {
-      ok: false,
-      error: "Serve un'immagine allegata alla bozza. Genera o allega prima un'immagine.",
-    };
-  }
-  const asset = await getMediaAssetById(session.organizationId, draft.mediaAssetId);
-  if (!asset) {
-    return { ok: false, error: "Immagine della bozza non trovata nella libreria." };
+
+  // Branch text-to-video: non serve immagine allegata; aspect ratio dalla UI.
+  let asset: Awaited<ReturnType<typeof getMediaAssetById>> | null = null;
+  if (!input.textOnly) {
+    if (!draft.mediaAssetId) {
+      return {
+        ok: false,
+        error:
+          "Serve un'immagine allegata (o passa a modalita' 'Da testo' per generare un video senza immagine).",
+      };
+    }
+    asset = await getMediaAssetById(session.organizationId, draft.mediaAssetId);
+    if (!asset) {
+      return { ok: false, error: "Immagine della bozza non trovata nella libreria." };
+    }
   }
 
   // Allow-list durate accettate (5 o 10s): evita che un client malevolo
@@ -185,14 +272,18 @@ export async function startFalVideoAction(input: {
   }
   prompt = prompt.slice(0, 2000);
 
+  const aspectRatio = input.aspectRatio ?? "9:16";
   let submit;
   try {
     submit = await submitVideoJob({
-      imageUrl: asset.signedUrl,
+      // text-to-video: imageUrl non serve (il wrapper lo omette). Qui
+      // passiamo empty string e wrapper decide in base al modello.
+      imageUrl: asset?.signedUrl ?? "",
       prompt,
       durationSeconds: duration,
-      aspectRatio: "9:16",
+      aspectRatio,
       modelId: effectiveModel,
+      textOnly: !!input.textOnly,
     });
   } catch (err) {
     console.error("[fal-video] submit failed", {
@@ -232,7 +323,7 @@ export async function startFalVideoAction(input: {
     // che poi viene usato nella caption del media. Il prompt tradotto in
     // inglese serve solo per il submit a fal, non serve conservarlo.
     prompt: rawPrompt || "Animazione cinematografica dell'immagine",
-    imageUrl: asset.signedUrl,
+    imageUrl: asset?.signedUrl ?? "(nessuna immagine, text-to-video)",
     requestedBy: session.userId,
   });
 

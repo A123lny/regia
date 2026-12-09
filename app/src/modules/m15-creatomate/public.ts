@@ -38,7 +38,7 @@ export {
 } from "./internal/render-actions";
 export type { StartRenderResult, RenderStatusResult } from "./internal/render-actions";
 
-export { DEFAULT_VARIANT_LABELS } from "./internal/default-sources";
+export { DEFAULT_VARIANT_LABELS, REEL_MUSIC_PRESETS } from "./internal/default-sources";
 export type { DefaultVariant } from "./internal/default-sources";
 
 // applySucceededRenderByExternalId è server-only (import "server-only").

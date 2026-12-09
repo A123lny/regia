@@ -26,13 +26,16 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
   "fal-ai/flux-lora": 0.025,
 };
 
-// ─── Video (image-to-video) ───────────────────────────────────────────────
-// 3 modelli esposti all'Owner: default economico, Kling 2.5 Turbo Pro, Kling 3 Pro.
+// ─── Video (image-to-video + text-to-video) ─────────────────────────────
+// Modelli image-to-video esposti all'Owner: economico, Kling 2.5 Turbo Pro,
+// Kling 3 Pro (default consigliato per qualita').
 export type FalVideoModelId =
   | "fal-ai/kling-video/v2/master/image-to-video"
   | "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
-  | "fal-ai/kling-video/v3/pro/image-to-video";
+  | "fal-ai/kling-video/v3/pro/image-to-video"
+  | "fal-ai/kling-video/v3/pro/text-to-video";
 
+// Default retrocompat per codice legacy: resta kling v2 master image.
 export const FAL_VIDEO_MODEL: FalVideoModelId = "fal-ai/kling-video/v2/master/image-to-video";
 export const FAL_VIDEO_COST_USD = 0.1; // stima per 5s (default economico)
 
@@ -41,14 +44,18 @@ export const FAL_VIDEO_COST_PER_SECOND_USD: Record<FalVideoModelId, number> = {
   "fal-ai/kling-video/v2/master/image-to-video": 0.02,
   "fal-ai/kling-video/v2.5-turbo/pro/image-to-video": 0.07,
   "fal-ai/kling-video/v3/pro/image-to-video": 0.22,
+  "fal-ai/kling-video/v3/pro/text-to-video": 0.22,
 };
 
-// Mapping dai nomi UI ("default"/"kling-2.5-turbo-pro"/"kling-3-pro") ai
-// model id fal effettivi.
+// Mapping dai nomi UI ai model id fal effettivi.
+// NB: la chiave "default" NON e' il kling v2 piu' il DEFAULT CONSIGLIATO UI:
+// questa mappa e' solo per retrocompat. Il default UI = kling-3-pro (vedi
+// fal-video-panel.tsx state initial value).
 export const FAL_VIDEO_MODEL_BY_KEY: Record<string, FalVideoModelId> = {
   default: "fal-ai/kling-video/v2/master/image-to-video",
   "kling-2.5-turbo-pro": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
   "kling-3-pro": "fal-ai/kling-video/v3/pro/image-to-video",
+  "kling-3-pro-text": "fal-ai/kling-video/v3/pro/text-to-video",
 };
 // Timeout polling long-running: video sincrono può superare la finestra
 // Vercel (300s max). Qui usiamo queue.submit + status polling.
