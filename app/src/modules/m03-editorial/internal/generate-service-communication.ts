@@ -8,6 +8,7 @@ import { AiTimeoutError, AiRateLimitError, AiApiError } from "@/lib/ai/anthropic
 import { loadPromptTemplate, interpolate } from "./prompt-loader";
 import { insertDraft } from "./content-drafts-repo";
 import { stripMarkdown } from "./generate-social-post";
+import { dateHintsBlock, correctWeekdays } from "./date-helpers";
 import type { ContentDraft } from "./content-drafts-types";
 
 export const SERVICE_PROMPT_VERSION = "service-communication-v1";
@@ -29,9 +30,14 @@ export function composeServiceCommunicationPrompt(input: {
   todayLabel?: string;
 }): { systemPrompt: string; userMessage: string } {
   const template = loadPromptTemplate("service-communication");
+  // Giorni-della-settimana calcolati in codice per le date citate
+  // dall'owner (es. "24 dicembre" -> "giovedì"). Il modello spesso
+  // sbaglia l'accoppiata weekday + data: glieli passiamo gia' pronti.
+  const hints = dateHintsBlock(input.ownerInput);
+  const brandContext = hints ? `${input.brandContext}\n\n${hints}` : input.brandContext;
   const systemPrompt = interpolate(template, {
     brandDisplayName: input.brandDisplayName,
-    brandContext: input.brandContext,
+    brandContext,
     todayLabel: input.todayLabel ?? todayLabelIt(),
   });
   const userMessage =
@@ -98,12 +104,16 @@ export async function runGenerateServiceCommunication(
   // Utile per etichettatura futura (RF-12.3 equilibrio editoriale).
   const themeInput = `[SERVIZIO] ${input.ownerInput.slice(0, 180)}`;
 
+  // Post-check: se il modello ha scritto "martedì 24 dicembre" ma il 24/12
+  // e' giovedì, correggi in codice (vedi date-helpers.correctWeekdays).
+  const cleanText = correctWeekdays(stripMarkdown(result.text).trim());
+
   const draft = await insertDraft({
     organizationId: input.organizationId,
     brandId: input.brandId,
     channel: "social",
     themeInput,
-    generatedText: stripMarkdown(result.text).trim(),
+    generatedText: cleanText,
     promptVersion: SERVICE_PROMPT_VERSION,
     modelUsed: result.model,
     tokensIn: result.tokensIn,

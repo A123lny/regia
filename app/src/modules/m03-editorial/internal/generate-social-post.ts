@@ -17,6 +17,7 @@ import {
   fetchRecentApprovedByBrand,
   fetchSimilarRejectionsByBrand,
 } from "./content-drafts-repo";
+import { dateHintsBlock, correctWeekdays } from "./date-helpers";
 import type { ContentDraft } from "./content-drafts-types";
 
 export const PROMPT_VERSION = "social-post-v1";
@@ -79,9 +80,14 @@ export function composeSocialPostPrompt(input: ComposePromptInput): {
           .join("\n\n") +
         "\n</anti-pattern-recenti>";
 
+  // Giorni della settimana calcolati in codice per le date citate
+  // dall'owner. Il modello spesso sbaglia il weekday delle date numeriche.
+  const hints = dateHintsBlock(input.themeInput);
+  const brandContext = hints ? `${input.brandContext}\n\n${hints}` : input.brandContext;
+
   const systemPrompt = interpolate(template, {
     brandDisplayName: input.brandDisplayName,
-    brandContext: input.brandContext,
+    brandContext,
     recentApprovedExamples: approvedSection,
     recentRejectionsAntipatterns: rejectionsSection,
   });
@@ -227,7 +233,10 @@ export async function runGenerateSocialPost(
   // Strip residui di label tecniche vecchie [REVISIONE] + stripping markdown:
   // asterischi (**bold**, *italic*) e underscore (_italic_) non sono renderizzati
   // da Facebook/Instagram e aparirebbero letteralmente nel post.
-  const cleanedText = stripMarkdown(result.text.replace(/\[REVISIONE\]\s*/gi, "")).trim();
+  // Post-check: correggi weekday errati (es. "martedì 24 dicembre" se è giovedì).
+  const cleanedText = correctWeekdays(
+    stripMarkdown(result.text.replace(/\[REVISIONE\]\s*/gi, "")).trim(),
+  );
 
   // Guard: rifiuta bozze con placeholder non compilati tipo [NOME STAZIONE],
   // [INDIRIZZO], [NUMERO TELEFONO]. Questi indicano che il brand kit non

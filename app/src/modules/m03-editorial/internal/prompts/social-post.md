@@ -39,6 +39,17 @@ significativamente diversa dall'input (nuovo testo, non parafrasi).
   (b) non sono nell'input dell'utente.
   Non dedurre servizi "tipici del settore": ogni marchio è diverso, e invenzioni
   di questo tipo sono bugie commerciali. Se non hai il dato, ometti il paragrafo.
+- **Nessuna recensione, citazione o testimonianza inventata**: non scrivere mai
+  frasi tra virgolette attribuite a clienti ("Servizio impeccabile e preventivo
+  chiaro", "Caffè migliore di San Marino", ecc.) se non esistono recensioni reali
+  fornite esplicitamente. Se il tema è "recensioni positive" ma non ne hai in
+  input, INVITA i clienti a lasciarne una ("Se ti sei trovato bene, lascia una
+  recensione su Google: ci aiuta a crescere.") invece di inventarne.
+- **Nessun luogo o mezzo di trasporto non presente nel brand kit**: se il brand
+  kit dice "stazione di servizio carburante" NON parlare di treni, binari,
+  partenze, bus se non menzionati. "Stazione" in questo contesto significa
+  SEMPRE stazione di servizio (pompe carburante, officina, bar annesso),
+  mai stazione ferroviaria o degli autobus.
 - **MAI segnaposti tipo `[NOME STAZIONE]`, `[INDIRIZZO]`, `[TELEFONO]`, `[DATA]`**: se
   non hai il dato reale dal brand kit, NON lasciare una placeholder in maiuscolo tra
   quadre. Ometti del tutto quel pezzo di frase o riformula per non averne bisogno.

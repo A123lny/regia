@@ -61,16 +61,22 @@ async function renderTemplateToPngInner(
   if (!def) throw new Error(`Template "${templateId}" non trovato`);
 
   const dims = FORMAT_DIMENSIONS[def.format];
-  const start = Date.now();
+  const t0 = Date.now();
+  console.log("[renderer] START", { templateId, fmt: def.format, dims });
 
-  // Inizializza resvg-wasm in parallelo col caricamento font (entrambi gia'
-  // in memoria nei turni successivi al cold-start).
-  const [fonts] = await Promise.all([loadFonts(), ensureResvg()]);
-  console.log("[renderer] init ok", { templateId, ms: Date.now() - start });
+  // Step 1: font
+  const fonts = await withTimeout(loadFonts(), 8_000, "loadFonts");
+  const tFonts = Date.now();
+  console.log("[renderer] FONTS ok", { templateId, ms: tFonts - t0, count: fonts.length });
+
+  // Step 2: resvg wasm init (promise cached a modulo: solo 1a volta e' costoso)
+  await withTimeout(ensureResvg(), 10_000, "initWasm resvg");
+  const tWasm = Date.now();
+  console.log("[renderer] WASM ok", { templateId, ms: tWasm - tFonts });
 
   const jsx = renderTemplateJsx(templateId, input);
 
-  // JSX → SVG
+  // Step 3: JSX -> SVG via satori
   let svg: string;
   try {
     svg = await withTimeout(
@@ -85,12 +91,13 @@ async function renderTemplateToPngInner(
           style: f.style,
         })),
       }),
-      20_000,
+      15_000,
       "satori",
     );
   } catch (err) {
     console.error("[renderer] satori failed", {
       templateId,
+      msSinceWasm: Date.now() - tWasm,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
@@ -98,8 +105,10 @@ async function renderTemplateToPngInner(
         "Spesso significa che hb.wasm (harfbuzzjs) non è presente nel bundle serverless.",
     );
   }
+  const tSatori = Date.now();
+  console.log("[renderer] SATORI ok", { templateId, ms: tSatori - tWasm, svgBytes: svg.length });
 
-  // SVG → PNG via WASM (sincrono)
+  // Step 4: SVG -> PNG via resvg wasm (sincrono)
   let pngBytes: Uint8Array;
   try {
     const resvg = new Resvg(svg, {
@@ -111,17 +120,24 @@ async function renderTemplateToPngInner(
   } catch (err) {
     console.error("[renderer] resvg failed", {
       templateId,
+      msSinceSatori: Date.now() - tSatori,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
       `Conversione PNG (resvg) fallita: ${err instanceof Error ? err.message : "sconosciuto"}.`,
     );
   }
-
-  console.log("[renderer] ok", {
+  const tResvg = Date.now();
+  console.log("[renderer] DONE", {
     templateId,
-    bytes: pngBytes.byteLength,
-    totalMs: Date.now() - start,
+    totalMs: tResvg - t0,
+    breakdown: {
+      fonts: tFonts - t0,
+      wasm: tWasm - tFonts,
+      satori: tSatori - tWasm,
+      resvg: tResvg - tSatori,
+    },
+    pngBytes: pngBytes.byteLength,
   });
   return { pngBytes, width: dims.width, height: dims.height };
 }

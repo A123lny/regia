@@ -39,7 +39,7 @@ export function DraftTextEditor({ draftId, currentText, disabled }: Props) {
       />
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] text-text-muted">
-          Max 5000 caratteri. Il testo pubblicato in archivio sara&apos; quello salvato qui.
+          Max 5000 caratteri. Il testo pubblicato in archivio sarà quello salvato qui.
         </p>
         <button
           type="submit"

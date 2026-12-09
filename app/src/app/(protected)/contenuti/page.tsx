@@ -42,7 +42,7 @@ const STATUS_META: Record<
   published: {
     label: "Pubblicate",
     heading: "Pubblicate",
-    subtitle: "Contenuti già pubblicati. Le metriche di andamento arriveranno con M8.",
+    subtitle: "Contenuti già pubblicati. Le metriche di andamento arriveranno in un prossimo aggiornamento.",
   },
   rejected: {
     label: "Rifiutate",

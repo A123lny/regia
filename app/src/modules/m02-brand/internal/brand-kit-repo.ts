@@ -139,14 +139,42 @@ export async function formatBrandContextForAI(brandId: string): Promise<string> 
   const admin = getAdminClient();
   const { data: brandRow } = await admin
     .from("brands")
-    .select("display_name")
+    .select("display_name, slug")
     .eq("id", brandId)
     .single();
   const displayName = (brandRow as { display_name?: string } | null)?.display_name ?? "Marchio";
+  const slug = ((brandRow as { slug?: string } | null)?.slug ?? "").toLowerCase();
+
+  // Hint di sistema per marchi noti che il modello interpreta male:
+  // "stazione" fa pensare a treni/autobus, ma per Eni in San Marino e'
+  // una stazione di servizio carburante.
+  const kindHint = (() => {
+    if (/eni|carburant|stazione.*servizio|benzin/.test(slug + " " + displayName.toLowerCase())) {
+      return (
+        "Nota di sistema (NON modificabile dal modello): questo brand è una " +
+        "**stazione di servizio carburante** con pompe, officina meccanica, " +
+        "lavaggio e bar annesso. Non è una stazione ferroviaria o degli autobus. " +
+        "Non parlare mai di treni, binari, partenze, coincidenze, fermate bus."
+      );
+    }
+    if (/officina|meccanic|gommist/.test(slug + " " + displayName.toLowerCase())) {
+      return (
+        "Nota di sistema (NON modificabile dal modello): questo brand è un'" +
+        "**officina meccanica**. Non è un ristorante, non ha un menù, non ha " +
+        "consegne a domicilio. Parla di servizi auto, revisioni, tagliandi, " +
+        "gomme, meccanica."
+      );
+    }
+    return "";
+  })();
 
   const lines: string[] = [];
   lines.push(`# Contesto di marca — ${displayName}`);
   lines.push("");
+  if (kindHint) {
+    lines.push(kindHint);
+    lines.push("");
+  }
   lines.push("## Tono di voce");
   lines.push(bundle.kit.toneOfVoice || "_Non impostato._");
   lines.push("");

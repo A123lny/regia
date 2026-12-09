@@ -27,6 +27,17 @@ export function ReviewDrawer({
   const [err, setErr] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  // Sincronizza draftText con review.suggestedReply ogni volta che la
+  // bozza AI cambia (es. dopo Rigenera). Pattern "storing previous
+  // render info" di React: setState condizionato durante il render
+  // (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
+  const [syncKey, setSyncKey] = useState<string | null>(null);
+  const currentKey = `${review?.id ?? ""}::${review?.suggestedReply ?? ""}`;
+  if (syncKey !== currentKey) {
+    setSyncKey(currentKey);
+    setDraftText(review?.suggestedReply ?? "");
+  }
+
   if (!review || !brand) return null;
 
   function refresh() {
@@ -35,7 +46,13 @@ export function ReviewDrawer({
   }
 
   async function doApprove() {
-    const text = draftText.trim() || review!.suggestedReply?.trim() || "";
+    // Il testo APPROVATO e' SEMPRE quello mostrato in textarea (draftText),
+    // non piu' un fallback silenzioso a review.suggestedReply.
+    const text = draftText.trim();
+    if (!text) {
+      setErr("La risposta è vuota.");
+      return;
+    }
     const r = await approveReviewAction({ reviewId: review!.id, approvedReply: text });
     if (!r.ok) setErr(r.error);
     else refresh();
@@ -132,11 +149,11 @@ export function ReviewDrawer({
             <textarea
               className="mt-1 block w-full rounded border-slate-300"
               rows={6}
-              defaultValue={review.suggestedReply ?? ""}
+              value={draftText}
               onChange={(e) => setDraftText(e.target.value)}
             />
             <div className="mt-1 text-xs text-slate-500">
-              {(draftText || review.suggestedReply || "").length}/500
+              {draftText.length}/500
             </div>
             <div className="mt-3 flex gap-2">
               <button

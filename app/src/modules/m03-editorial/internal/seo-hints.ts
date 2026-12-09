@@ -206,7 +206,7 @@ export function analyzeSeoHints(text: string): SeoHint[] {
       key: "length-ok",
       severity: "good",
       label: "Lunghezza adeguata",
-      detail: `${trimmed.length} caratteri, range che regge bene su piu canali.`,
+      detail: `${trimmed.length} caratteri, range che regge bene su più canali.`,
     });
   }
 
@@ -249,7 +249,7 @@ export function analyzeSeoHints(text: string): SeoHint[] {
       key: "has-cta",
       severity: "good",
       label: "Call-to-action presente",
-      detail: "C'e' un verbo all'imperativo che indica cosa fare dopo.",
+      detail: "C'è un verbo all'imperativo che indica cosa fare dopo.",
     });
   }
 
@@ -262,14 +262,14 @@ export function analyzeSeoHints(text: string): SeoHint[] {
       severity: "info",
       label: "Nessun dato concreto",
       detail:
-        "Prezzi, date, orari, percentuali rendono il messaggio piu credibile. Se stai annunciando una promo o un servizio, un numero aiuta.",
+        "Prezzi, date, orari, percentuali rendono il messaggio più credibile. Se stai annunciando una promo o un servizio, un numero aiuta.",
     });
   } else {
     hints.push({
       key: "has-concrete-numbers",
       severity: "good",
       label: "Dati concreti presenti",
-      detail: "Prezzo, data, orario o percentuale rilevati: aumentano credibilita e intenzione.",
+      detail: "Prezzo, data, orario o percentuale rilevati: aumentano credibilità e intenzione.",
     });
   }
 

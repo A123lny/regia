@@ -11,7 +11,7 @@ const InputSchema = z.object({
     .optional()
     .default("scheduled"),
   brandSlug: z.string().optional(),
-  limit: z.number().int().min(1).max(200).optional().default(100),
+  limit: z.number().int().min(1).max(500).optional().default(500),
 });
 
 export const listScheduledContentTool: RobotTool = {
@@ -20,9 +20,14 @@ export const listScheduledContentTool: RobotTool = {
     "Lista i contenuti editoriali (post social, email, SMS) dell'organizzazione per stato. " +
     "Default: 'scheduled' = contenuti in coda per essere pubblicati. " +
     "Altri stati utili: 'draft' (bozze da approvare), 'approved' (approvati non ancora schedulati), 'published'. " +
-    "brandSlug opzionale: filtra per marchio (es. 'lenny-stazione'). Default: tutti i marchi dell'organizzazione. " +
-    "Il campo `total` nella risposta e' il NUMERO TOTALE di contenuti che soddisfano il filtro: usalo come fonte di verita' quando l'utente chiede quanti ce ne sono. " +
-    "Max 200 risultati (default 100). SOLO lettura — non pubblica nulla.",
+    "brandSlug opzionale: filtra per marchio (es. 'lenny-stazione'). Default: tutti i marchi. " +
+    "La risposta contiene: `total` (numero totale che soddisfa il filtro), " +
+    "`exactCount` (true se non troncato dal limit — se true, `total` è il conteggio reale), " +
+    "`oldest` (la bozza più vecchia per created_at), `newest` (la più recente). " +
+    "USA SEMPRE `total` come numero quando l'utente chiede quante ce ne sono, e " +
+    "`oldest.createdAt` quando chiede quale sia la più vecchia. " +
+    "Max 500 risultati (default 500, cosi' il conteggio e' sempre esatto per volumi F1). " +
+    "SOLO lettura — non pubblica nulla.",
   input_schema: {
     type: "object",
     properties: {
@@ -39,8 +44,8 @@ export const listScheduledContentTool: RobotTool = {
       limit: {
         type: "integer",
         minimum: 1,
-        maximum: 200,
-        description: "Numero massimo di risultati (default 100).",
+        maximum: 500,
+        description: "Numero massimo di risultati (default 500).",
       },
     },
     additionalProperties: false,
@@ -69,12 +74,37 @@ export const listScheduledContentTool: RobotTool = {
       parsed.data.limit,
       brandId,
     );
+    // Ordina per createdAt ASC (piu' vecchi prima): il repo gia' ritorna
+    // ordinato DESC, quindi riordiniamo lato tool per esporre oldest/newest
+    // deterministici.
+    const sorted = [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const oldest = sorted[0];
+    const newest = sorted[sorted.length - 1];
+    const exactCount = rows.length < parsed.data.limit;
     return {
       status: parsed.data.status,
       ...(parsed.data.brandSlug && { brandSlug: parsed.data.brandSlug }),
       total: rows.length,
-      drafts: rows.map((d) => ({
+      exactCount,
+      oldest: oldest
+        ? {
+            id: oldest.id,
+            createdAt: oldest.createdAt,
+            brand: oldest.brandDisplayName,
+            themeInput: oldest.themeInput,
+          }
+        : null,
+      newest: newest
+        ? {
+            id: newest.id,
+            createdAt: newest.createdAt,
+            brand: newest.brandDisplayName,
+            themeInput: newest.themeInput,
+          }
+        : null,
+      drafts: sorted.map((d) => ({
         id: d.id,
+        createdAt: d.createdAt,
         brand: d.brandDisplayName,
         channel: d.channel,
         scheduledAt: d.scheduledAt,

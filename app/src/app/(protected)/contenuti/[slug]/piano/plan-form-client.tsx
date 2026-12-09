@@ -81,7 +81,7 @@ export function PlanFormClient({ brandId, brandSlug, pillars, defaultStartDate }
               Generazione piano in corso
             </h3>
             <p className="text-sm text-text-muted">
-              {numDrafts} bozze in coda. Puo richiedere da 1 a 3 minuti.
+              {numDrafts} bozze in coda. Può richiedere da 1 a 3 minuti.
               <br />
               Non chiudere la pagina.
             </p>
@@ -184,7 +184,7 @@ export function PlanFormClient({ brandId, brandSlug, pillars, defaultStartDate }
           Pilastri disponibili ({usableCount}/{pillars.length} attivi)
         </label>
         <p className="mb-3 text-[11px] text-text-muted">
-          Deseleziona i pilastri che vuoi escludere da questo piano. Ognuno esce piu spesso in base
+          Deseleziona i pilastri che vuoi escludere da questo piano. Ognuno esce più spesso in base
           al suo peso.
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

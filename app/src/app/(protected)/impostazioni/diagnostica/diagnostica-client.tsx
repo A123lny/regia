@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2, Check, X as XIcon, PlayCircle } from "lucide-react";
 import {
   testGeminiAction,
@@ -60,49 +60,49 @@ export function DiagnosticaClient() {
     template: null,
   });
   const [running, setRunning] = useState<Set<TestKey>>(new Set());
-  const [pending, startTransition] = useTransition();
+  const pending = running.size > 0;
 
-  function runOne(key: TestKey) {
+  // Blocco X: rimosso useTransition — l'async callback dentro transition
+  // mi lasciava i bottoni disabilitati dopo il timeout del server. Ora
+  // uso lo Set `running` come sorgente di verita' del pending-state.
+  async function runOne(key: TestKey) {
     const def = TESTS.find((t) => t.key === key);
     if (!def) return;
     setRunning((prev) => new Set(prev).add(key));
-    startTransition(async () => {
-      try {
-        // Timeout di sicurezza lato client: il test template rendering
-        // puo' impantanarsi se la funzione serverless non torna (fonts
-        // mancanti, native lib crash). 40s lascia margine al timeout
-        // interno di 30s ma garantisce che l'UI non resti bloccata.
-        const r = await Promise.race([
-          def.action(),
-          new Promise<{ ok: boolean; message: string }>((_, reject) =>
-            setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    "Test non ha risposto entro 40s. La funzione serverless probabilmente è morta senza errore (font-loader o resvg nativo). Controlla i log Vercel per il dettaglio.",
-                  ),
+    try {
+      // Timeout di sicurezza lato client: 50s lascia respiro alla
+      // funzione serverless (maxDuration 60s) prima di dichiarare dead.
+      const r = await Promise.race([
+        def.action(),
+        new Promise<{ ok: boolean; message: string }>((_, reject) =>
+          setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "Test non ha risposto entro 50s. La funzione serverless è andata in timeout. Controlla i log Vercel.",
                 ),
-              40_000,
-            ),
+              ),
+            50_000,
           ),
-        ]);
-        setResults((prev) => ({ ...prev, [key]: r }));
-      } catch (err) {
-        setResults((prev) => ({
-          ...prev,
-          [key]: {
-            ok: false,
-            message: err instanceof Error ? err.message : "Errore sconosciuto.",
-          },
-        }));
-      } finally {
-        setRunning((prev) => {
-          const next = new Set(prev);
-          next.delete(key);
-          return next;
-        });
-      }
-    });
+        ),
+      ]);
+      setResults((prev) => ({ ...prev, [key]: r }));
+    } catch (err) {
+      setResults((prev) => ({
+        ...prev,
+        [key]: {
+          ok: false,
+          message: err instanceof Error ? err.message : "Errore sconosciuto.",
+        },
+      }));
+    } finally {
+      // Sempre: libera il bottone anche se il server ha fatto timeout.
+      setRunning((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
   }
 
   function runAll() {
@@ -141,7 +141,7 @@ export function DiagnosticaClient() {
                 <button
                   type="button"
                   onClick={() => runOne(t.key)}
-                  disabled={isRunning || pending}
+                  disabled={isRunning}
                   className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary/40 disabled:opacity-50"
                 >
                   {isRunning ? (

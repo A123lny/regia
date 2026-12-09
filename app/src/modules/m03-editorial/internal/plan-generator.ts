@@ -22,6 +22,7 @@ import {
 } from "@/modules/m11-admin/public";
 import { insertDraft } from "./content-drafts-repo";
 import { stripMarkdown } from "./generate-social-post";
+import { correctWeekdays } from "./date-helpers";
 import type { ContentDraft } from "./content-drafts-types";
 
 export const PLAN_PROMPT_VERSION = "editorial-plan-v1";
@@ -174,20 +175,70 @@ function parsePlanItemResponse(
     .replace(/^```(?:json)?\s*/, "")
     .replace(/\s*```$/, "")
     .trim();
-  try {
-    const parsed = JSON.parse(cleaned) as { theme?: string; post?: string };
-    if (typeof parsed.post === "string" && parsed.post.length > 0) {
+
+  function fromObj(obj: unknown): { theme: string; post: string } | null {
+    if (!obj || typeof obj !== "object") return null;
+    const o = obj as { theme?: unknown; post?: unknown };
+    if (typeof o.post === "string" && o.post.length > 0) {
       return {
         theme:
-          typeof parsed.theme === "string" && parsed.theme.length > 0
-            ? parsed.theme.slice(0, 100)
+          typeof o.theme === "string" && o.theme.length > 0
+            ? o.theme.slice(0, 100)
             : fallbackPillarName,
-        post: parsed.post,
+        post: o.post,
       };
     }
-  } catch {
-    // Fallback below
+    return null;
   }
+
+  // Tentativo 1: JSON object diretto
+  try {
+    const parsed = JSON.parse(cleaned);
+    // Caso array (es. [{ "theme": ..., "post": ... }]) - prendi il primo
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        const r = fromObj(item);
+        if (r) return r;
+      }
+    } else {
+      const r = fromObj(parsed);
+      if (r) return r;
+    }
+  } catch {
+    // continua coi fallback
+  }
+
+  // Tentativo 2: se il testo contiene un JSON object/array, estrailo con regex
+  // (a volte il modello mette testo prima o dopo).
+  const jsonMatch = cleaned.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          const r = fromObj(item);
+          if (r) return r;
+        }
+      } else {
+        const r = fromObj(parsed);
+        if (r) return r;
+      }
+    } catch {
+      // continua
+    }
+  }
+
+  // Tentativo 3: se inizia con { o [ ma non e' parsabile, e' JSON rotto:
+  // NON salvarlo come testo del post. Usa fallback con pillar name e un
+  // testo vuoto (il draft verra' marcato come "da rigenerare").
+  if (cleaned.startsWith("{") || cleaned.startsWith("[")) {
+    return {
+      theme: fallbackPillarName,
+      post: "(Generazione fallita: risposta AI malformata. Rigenera questa bozza.)",
+    };
+  }
+
+  // Tentativo 4: testo piano (il modello ha ignorato il formato JSON).
   return { theme: fallbackPillarName, post: cleaned };
 }
 
@@ -395,7 +446,7 @@ export async function runGenerateEditorialPlan(
         brandId: input.brandId,
         channel: "social",
         themeInput,
-        generatedText: stripMarkdown(parsed.post),
+        generatedText: correctWeekdays(stripMarkdown(parsed.post)),
         promptVersion: PLAN_PROMPT_VERSION,
         modelUsed: result.model,
         tokensIn: result.tokensIn,

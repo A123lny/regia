@@ -315,7 +315,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "abandonment.detect": "Ricalcolare i segnali di abbandono",
   "publishing.credentials.manage": "Configurare canali di invio (API keys)",
   "publishing.send": "Inviare un messaggio (test o singolo)",
-  "publishing.send_bulk": "Inviare a piu destinatari (bulk)",
+  "publishing.send_bulk": "Inviare a più destinatari (bulk)",
   "publishing.retry_dead": "Rilanciare invii falliti definitivamente",
   "advertising.read": "Vedere budget e campagne pubblicitarie",
   "advertising.budgets.manage": "Impostare tetti di spesa per marchio e categoria",

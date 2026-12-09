@@ -63,7 +63,7 @@ export function SeoHintsCard({ text }: { text: string }) {
       </div>
       <p className="mb-3 text-[11px] text-text-muted">
         {" "}
-        · analisi euristica (zero costo, zero AI). Checklist di qualita&apos;, non verdetto
+        · analisi euristica (zero costo, zero AI). Checklist di qualità, non verdetto
         automatico — l&apos;Owner decide.
       </p>
       <ul className="space-y-2">

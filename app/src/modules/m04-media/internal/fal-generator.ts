@@ -149,7 +149,6 @@ export async function composePromptFromDraft(input: {
   // Nessun strategicDirection o toneOfVoice: sono testi di posizionamento,
   // non istruzioni visive — l'immagine deve dipendere dal contenuto della
   // bozza, non dalla strategia commerciale.
-  const paletteBit = brand?.color ? `Dominant color palette: ${brand.color}.` : "";
 
   // Stile foto personalizzato del brand (imageStyle - richiesta utente
   // 2026-11-27). Sostituisce il baseline "Photorealistic photograph,
@@ -177,16 +176,23 @@ export async function composePromptFromDraft(input: {
     allForbidden.length > 0 ? `Avoid imagery suggesting: ${allForbidden.join(", ")}.` : "";
 
   const parts: string[] = [
-    `${styleBit}.`,
-    `Subject: ${subject}.`,
-    paletteBit,
-    `Composition suited to ${FAL_SIZE_BY_CHANNEL[input.channel].label}.`,
+    styleBit,
+    `Subject: ${subject}`,
+    brand?.color ? `Dominant color palette: ${brand.color}` : "",
+    `Composition suited to ${FAL_SIZE_BY_CHANNEL[input.channel].label}`,
     // Vincoli negativi forti - niente scritte né segnaletica né loghi finti.
-    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags.",
-    forbiddenBit,
+    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags",
+    forbiddenBit.replace(/\.$/, ""),
   ];
 
-  const prompt = parts.filter((p) => p.length > 0).join(" ");
+  // Normalizza: togli punti finali duplicati, aggiungi UN SOLO `.` per
+  // ciascun segmento. Prima otteneva "no text..", "qualita.." se styleBit
+  // o altri frammenti arrivavano gia' con un punto finale.
+  const prompt = parts
+    .map((p) => p.replace(/\.+\s*$/, "").trim())
+    .filter((p) => p.length > 0)
+    .map((p) => `${p}.`)
+    .join(" ");
   return {
     prompt,
     size: FAL_SIZE_BY_CHANNEL[input.channel],

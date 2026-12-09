@@ -77,7 +77,7 @@ export default async function TeamPage({
           className="mb-3 text-lg font-bold text-text"
           style={{ fontFamily: "var(--font-bricolage)" }}
         >
-          Cosa puo fare ogni ruolo
+          Cosa può fare ogni ruolo
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {(["owner", "editor"] as Role[]).map((r) => {
