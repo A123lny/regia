@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     ctaText?: unknown;
     // Reel multi-clip extras.
     clipAssetIds?: unknown;
-    musicUrl?: unknown;
+    musicKey?: unknown;
     enableSubtitles?: unknown;
     priceOrOffer?: unknown;
   };
@@ -67,7 +67,9 @@ export async function POST(req: Request) {
     body: txt,
     ...(typeof b.ctaText === "string" && b.ctaText.trim() ? { ctaText: b.ctaText } : {}),
     ...(clipAssetIds.length > 0 && { clipAssetIds }),
-    ...(typeof b.musicUrl === "string" && b.musicUrl.trim() ? { musicUrl: b.musicUrl } : {}),
+    // musicKey e' un preset id ("upbeat" | ...). URL NON accettati dal client:
+    // il server risolve l'URL dalla allowlist REEL_MUSIC_PRESETS (anti-SSRF).
+    ...(typeof b.musicKey === "string" && b.musicKey.trim() ? { musicKey: b.musicKey } : {}),
     ...(typeof b.enableSubtitles === "boolean" && { enableSubtitles: b.enableSubtitles }),
     ...(typeof b.priceOrOffer === "string" && b.priceOrOffer.trim()
       ? { priceOrOffer: b.priceOrOffer }

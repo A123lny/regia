@@ -178,7 +178,6 @@ export function CreatomatePanel({
             setError("Seleziona almeno 2 media dalla Libreria per il Reel 15s multi-clip.");
             return;
           }
-          const music = REEL_MUSIC_PRESETS.find((p) => p.id === musicKey) ?? null;
           payload = {
             brandId,
             draftId,
@@ -188,7 +187,8 @@ export function CreatomatePanel({
             ctaText: ctaText.trim() || undefined,
             ...(parsed.variant === "reel_15s_multi" && {
               clipAssetIds: selectedClipIds,
-              ...(music?.url && { musicUrl: music.url }),
+              // Il server risolve musicKey -> URL trusted (anti-SSRF).
+              musicKey,
               enableSubtitles,
               ...(priceOrOffer.trim() && { priceOrOffer: priceOrOffer.trim() }),
             }),

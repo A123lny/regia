@@ -33,7 +33,7 @@ import { getActiveProviderBySlug } from "@/modules/m04-media/internal/media-prov
 import { insertCreatomateRender, getRenderById } from "./creatomate-renders-repo";
 import { applySucceededRenderByExternalId } from "./apply-succeeded";
 import { listBrandTemplates } from "./brand-templates-repo";
-import { sourceForVariant, type DefaultVariant } from "./default-sources";
+import { sourceForVariant, REEL_MUSIC_PRESETS, type DefaultVariant } from "./default-sources";
 
 export type StartRenderResult =
   { ok: true; renderId: string; externalId: string; status: string } | { ok: false; error: string };
@@ -517,7 +517,10 @@ export async function startCreatomateDefaultRender(input: {
   // Reel 15s multi-clip: assetId Libreria (2-4). Il server risolve ciascuno
   // in signedUrl + contentType per determinare image vs video.
   clipAssetIds?: string[];
-  musicUrl?: string;
+  // musicKey: preset id ("none" | "upbeat" | "cinematic" | "corporate").
+  // Il server lo mappa a URL trusted lato REEL_MUSIC_PRESETS: previene
+  // SSRF via URL arbitrari passati al renderer esterno.
+  musicKey?: string;
   enableSubtitles?: boolean;
   priceOrOffer?: string;
 }): Promise<StartRenderResult> {
@@ -624,7 +627,13 @@ export async function startCreatomateDefaultRender(input: {
       ...(input.ctaText ? { ctaText: input.ctaText.slice(0, 40) } : {}),
       ...(bgImageUrl ? { backgroundImageUrl: bgImageUrl } : {}),
       ...(resolvedClips.length > 0 && { clips: resolvedClips }),
-      ...(input.musicUrl ? { musicUrl: input.musicUrl } : {}),
+      // Mappa musicKey -> URL preset trusted (no user-controlled URL anti-SSRF).
+      ...(input.musicKey
+        ? (() => {
+            const preset = REEL_MUSIC_PRESETS.find((p) => p.id === input.musicKey);
+            return preset?.url ? { musicUrl: preset.url } : {};
+          })()
+        : {}),
       ...(input.enableSubtitles !== undefined && { enableSubtitles: input.enableSubtitles }),
       ...(input.priceOrOffer ? { priceOrOffer: input.priceOrOffer.slice(0, 40) } : {}),
     } as Parameters<typeof sourceForVariant>[2],
