@@ -131,6 +131,9 @@ export type GenerateImagesResult = {
   // Costo in USD stimato dal listino (fal non espone sempre un costo per request).
   estimatedCostUsd: number;
   latencyMs: number;
+  // Seed effettivamente usato da fal (quando ritorna). Serve per rigenerare
+  // la STESSA immagine con un modello di qualita' maggiore ("Usa questa").
+  seed?: number;
 };
 
 const MAX_ATTEMPTS = 3;
@@ -214,6 +217,8 @@ export async function generateImages(input: GenerateImagesInput): Promise<Genera
         }
         throw new FalApiError(502, "fal.ai non ha restituito immagini.", totalCharged);
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const returnedSeed = typeof (data as any)?.seed === "number" ? ((data as any).seed as number) : undefined;
       return {
         images,
         modelId: input.modelId,
@@ -221,6 +226,7 @@ export async function generateImages(input: GenerateImagesInput): Promise<Genera
         // il successo finale non annulla gli addebiti dei retry.
         estimatedCostUsd: FAL_COST_USD[input.modelId] * images.length + accumulatedChargedCost,
         latencyMs: Date.now() - start,
+        ...(returnedSeed !== undefined && { seed: returnedSeed }),
       };
     } catch (err) {
       // Qualsiasi errore della nostra libreria (già enriched con accumulated

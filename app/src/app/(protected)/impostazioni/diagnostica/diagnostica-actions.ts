@@ -4,6 +4,7 @@
 // MINIMA (zero costo quando possibile) e ritorna { ok, message } leggibile IT.
 //
 // Nessuna chiave è esposta al client: le chiamate vivono tutte server-side.
+// Nota: maxDuration e' sul page.tsx di /impostazioni/diagnostica (gia' 60s).
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { getAdminClient } from "@/lib/db/admin";

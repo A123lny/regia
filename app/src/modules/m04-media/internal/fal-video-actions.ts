@@ -25,7 +25,14 @@ import { insertMediaAsset, setDraftMediaAsset } from "./media-assets-repo";
 import { getActiveProviderBySlug } from "./media-providers-repo";
 import { insertFalVideoJob, getFalVideoJobById, updateFalVideoJobStatus } from "./fal-video-repo";
 import { submitVideoJob, getVideoJobStatus } from "@/lib/ai/fal-video";
-import { FAL_VIDEO_MODEL, FAL_VIDEO_COST_USD, FAL_PROVIDER_SLUG } from "@/lib/ai/fal-config";
+import {
+  FAL_VIDEO_MODEL,
+  FAL_VIDEO_COST_USD,
+  FAL_VIDEO_COST_PER_SECOND_USD,
+  FAL_VIDEO_MODEL_BY_KEY,
+  FAL_PROVIDER_SLUG,
+  type FalVideoModelId,
+} from "@/lib/ai/fal-config";
 import { FalConfigError, FalApiError, FalRateLimitError, isFalKeyPresent } from "@/lib/ai/fal";
 
 const BUCKET = "content-media";
@@ -97,6 +104,8 @@ export async function startFalVideoAction(input: {
   draftId: string;
   prompt?: string;
   durationSeconds?: number;
+  /** Chiave UI: "default" | "kling-2.5-turbo-pro" | "kling-3-pro" */
+  modelKey?: string;
 }): Promise<StartVideoResult> {
   const session = await getSessionOrRedirect();
   try {
@@ -130,7 +139,11 @@ export async function startFalVideoAction(input: {
   const duration = ALLOWED_DURATIONS.includes(Number(input.durationSeconds))
     ? Number(input.durationSeconds)
     : 5;
-  const costForDuration = FAL_VIDEO_COST_USD * (duration / 5); // lineare su 5s base
+  // Modello: allowlist via FAL_VIDEO_MODEL_BY_KEY. Default = kling v2 master.
+  const effectiveModel: FalVideoModelId =
+    FAL_VIDEO_MODEL_BY_KEY[input.modelKey ?? "default"] ?? FAL_VIDEO_MODEL;
+  const costPerSec = FAL_VIDEO_COST_PER_SECOND_USD[effectiveModel] ?? FAL_VIDEO_COST_USD / 5;
+  const costForDuration = costPerSec * duration;
 
   const pre = await preflight(session.organizationId, costForDuration);
   if (!pre.ok) return pre;
@@ -179,6 +192,7 @@ export async function startFalVideoAction(input: {
       prompt,
       durationSeconds: duration,
       aspectRatio: "9:16",
+      modelId: effectiveModel,
     });
   } catch (err) {
     console.error("[fal-video] submit failed", {
@@ -213,8 +227,11 @@ export async function startFalVideoAction(input: {
     brandId: brand.id,
     draftId: input.draftId,
     requestId: submit.requestId,
-    modelId: FAL_VIDEO_MODEL,
-    prompt,
+    modelId: effectiveModel,
+    // Salviamo il testo ITALIANO dell'utente (o default italiano): e' quello
+    // che poi viene usato nella caption del media. Il prompt tradotto in
+    // inglese serve solo per il submit a fal, non serve conservarlo.
+    prompt: rawPrompt || "Animazione cinematografica dell'immagine",
     imageUrl: asset.signedUrl,
     requestedBy: session.userId,
   });
@@ -275,7 +292,7 @@ export async function getFalVideoJobStatusAction(input: {
         videoUrl: s.videoUrl,
         organizationId: job.organizationId,
         brandId: job.brandId,
-        caption: `[AI video] ${job.prompt.slice(0, 100)}`,
+        caption: `[Video AI] ${job.prompt.slice(0, 100)}`,
         tags: ["ai-generated", "fal-ai", "video"],
         uploadedBy: job.requestedBy,
       });

@@ -1,22 +1,19 @@
-// Renderer template: satori (JSX → SVG) + @resvg/resvg-js (SVG → PNG, nativo).
+// Renderer template: ImageResponse di next/og (satori+@vercel/og).
 //
-// Dopo 9 giri di debug, torno a resvg-js NATIVO (stesso che @vercel/og usa
-// internamente). Il WASM aveva init-time variabile su cold-start Vercel e
-// rallentava la prima chiamata >45s.
+// Dopo 10 giri di debug, passo a ImageResponse (next/og): e' la soluzione
+// ufficialmente supportata e ottimizzata per Vercel, con caching interno
+// dei font e del runtime wasm. Usa internamente @vercel/og ma con tutte
+// le ottimizzazioni Next.js integrate.
 //
-// serverExternalPackages: ['@resvg/resvg-js'] in next.config esclude il
-// nativo (.node) dal bundle: Node lo risolve da node_modules a runtime.
-//
-// Font letti via readFileSync (vedi font-loader.ts). public/render-assets/
-// contiene le copie referenziate.
+// serverExternalPackages: ['@resvg/resvg-js'] resta per altri usi
+// (al momento non chiamiamo piu' Resvg direttamente qui).
 
-import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
+import { ImageResponse } from "next/og";
 import { loadFonts } from "./font-loader";
 import { renderTemplateJsx, getTemplateDefinition } from "./template-registry";
 import { FORMAT_DIMENSIONS, type TemplateRenderInput } from "./template-types";
 
-const TOTAL_TIMEOUT_MS = 45_000;
+const TOTAL_TIMEOUT_MS = 50_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -49,19 +46,21 @@ async function renderTemplateToPngInner(
   const t0 = Date.now();
   console.log("[renderer] START", { templateId, fmt: def.format, dims });
 
-  // Step 1: font (cached dopo la prima call)
+  // Font (cached in memoria dopo la prima call)
   const fonts = await withTimeout(loadFonts(), 10_000, "loadFonts");
   const tFonts = Date.now();
   console.log("[renderer] FONTS ok", { templateId, ms: tFonts - t0, count: fonts.length });
 
   const jsx = renderTemplateJsx(templateId, input);
 
-  // Step 2: JSX -> SVG via satori
-  let svg: string;
+  // ImageResponse: satori -> PNG in un singolo step, con il runtime
+  // @vercel/og ottimizzato e cached a modulo da Next.js.
+  let img: ImageResponse;
   try {
-    svg = await withTimeout(
+    img = new ImageResponse(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      satori(jsx as any, {
+      jsx as any,
+      {
         width: dims.width,
         height: dims.height,
         fonts: fonts.map((f) => ({
@@ -70,50 +69,42 @@ async function renderTemplateToPngInner(
           weight: f.weight as 400 | 700 | 800,
           style: f.style,
         })),
-      }),
-      20_000,
-      "satori",
+        // Debug off per non inquinare logs.
+        debug: false,
+      },
     );
   } catch (err) {
-    console.error("[renderer] satori failed", {
+    console.error("[renderer] ImageResponse ctor failed", {
+      templateId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    throw new Error(
+      `Rendering fallito nella costruzione ImageResponse: ${err instanceof Error ? err.message : "sconosciuto"}.`,
+    );
+  }
+
+  // Estrai gli ArrayBuffer (ImageResponse e' un Response).
+  let pngBytes: Uint8Array;
+  try {
+    const arrayBuffer = await withTimeout(img.arrayBuffer(), 35_000, "ImageResponse.arrayBuffer");
+    pngBytes = new Uint8Array(arrayBuffer);
+  } catch (err) {
+    console.error("[renderer] ImageResponse arrayBuffer failed", {
       templateId,
       msSinceFonts: Date.now() - tFonts,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Rendering satori fallito: ${err instanceof Error ? err.message : "sconosciuto"}.`,
+      `Rendering immagine fallito: ${err instanceof Error ? err.message : "sconosciuto"}.`,
     );
   }
-  const tSatori = Date.now();
-  console.log("[renderer] SATORI ok", { templateId, ms: tSatori - tFonts, svgBytes: svg.length });
-
-  // Step 3: SVG -> PNG via resvg nativo (sincrono).
-  let pngBytes: Uint8Array;
-  try {
-    const resvg = new Resvg(svg, {
-      fitTo: { mode: "width", value: dims.width },
-      background: "rgba(255,255,255,0)",
-    });
-    const png = resvg.render();
-    pngBytes = new Uint8Array(png.asPng());
-  } catch (err) {
-    console.error("[renderer] resvg failed", {
-      templateId,
-      msSinceSatori: Date.now() - tSatori,
-      err: err instanceof Error ? err.message : String(err),
-    });
-    throw new Error(
-      `Conversione PNG (resvg) fallita: ${err instanceof Error ? err.message : "sconosciuto"}.`,
-    );
-  }
-  const tResvg = Date.now();
+  const tDone = Date.now();
   console.log("[renderer] DONE", {
     templateId,
-    totalMs: tResvg - t0,
+    totalMs: tDone - t0,
     breakdown: {
       fonts: tFonts - t0,
-      satori: tSatori - tFonts,
-      resvg: tResvg - tSatori,
+      render: tDone - tFonts,
     },
     pngBytes: pngBytes.byteLength,
   });

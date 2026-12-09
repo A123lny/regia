@@ -16,7 +16,34 @@ type Props = {
   brandFontFamily?: string;
   text: string;
   imageUrl: string | null;
+  isVideo?: boolean;
 };
+
+// Helper per renderizzare un media (img o video) nelle preview.
+function MediaOrVideo({
+  src,
+  isVideo,
+  className,
+}: {
+  src: string;
+  isVideo: boolean;
+  className: string;
+}) {
+  if (isVideo) {
+    return (
+      <video
+        src={src}
+        controls
+        muted
+        playsInline
+        preload="metadata"
+        className={className}
+      />
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  return <img src={src} alt="preview" className={className} />;
+}
 
 const CHANNELS: {
   id: Channel;
@@ -68,6 +95,7 @@ export function ChannelPreviews({
   brandFontFamily,
   text,
   imageUrl,
+  isVideo = false,
 }: Props) {
   const [active, setActive] = useState<Channel>("ig-post");
   // Applica il font del brand come CSS variable per l'anteprima
@@ -181,8 +209,11 @@ function IgPostMockup(props: Props) {
       <BrandHeaderRow {...props} />
       <div className="aspect-square bg-neutral-100">
         {props.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={props.imageUrl} alt="preview" className="h-full w-full object-cover" />
+          <MediaOrVideo
+            src={props.imageUrl}
+            isVideo={!!props.isVideo}
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-neutral-400">
             [nessuna immagine allegata]
@@ -206,10 +237,9 @@ function IgStoryMockup(props: Props) {
       style={{ aspectRatio: "9 / 16" }}
     >
       {props.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <MediaOrVideo
           src={props.imageUrl}
-          alt="preview"
+          isVideo={!!props.isVideo}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
@@ -248,8 +278,11 @@ function FbPostMockup(props: Props) {
       </div>
       {props.imageUrl ? (
         <div className="bg-neutral-100" style={{ aspectRatio: "1.91 / 1" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={props.imageUrl} alt="preview" className="h-full w-full object-cover" />
+          <MediaOrVideo
+            src={props.imageUrl}
+            isVideo={!!props.isVideo}
+            className="h-full w-full object-cover"
+          />
         </div>
       ) : (
         <div
@@ -289,8 +322,11 @@ function EmailMockup(props: Props) {
       </div>
       {props.imageUrl && (
         <div className="bg-neutral-100 p-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={props.imageUrl} alt="preview" className="mx-auto max-h-64 object-contain" />
+          <MediaOrVideo
+            src={props.imageUrl}
+            isVideo={!!props.isVideo}
+            className="mx-auto max-h-64 object-contain"
+          />
         </div>
       )}
       <div className="whitespace-pre-wrap p-4 text-[13px] leading-relaxed text-neutral-800">
@@ -313,8 +349,11 @@ function PrintA4Mockup(props: Props) {
       <div className="flex h-[92%] flex-col px-5 py-6">
         {props.imageUrl ? (
           <div className="mb-3 flex-1 overflow-hidden rounded-sm bg-neutral-100">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={props.imageUrl} alt="preview" className="h-full w-full object-cover" />
+            <MediaOrVideo
+              src={props.imageUrl}
+              isVideo={!!props.isVideo}
+              className="h-full w-full object-cover"
+            />
           </div>
         ) : (
           <div className="mb-3 flex flex-1 items-center justify-center rounded-sm bg-neutral-100 text-[10px] italic text-neutral-400">

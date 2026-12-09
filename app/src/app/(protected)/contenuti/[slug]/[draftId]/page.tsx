@@ -196,18 +196,30 @@ export default async function DraftDetailPage({
           brandFontFamily={brand.fontFamily}
           text={draft.generatedText}
           imageUrl={currentAsset?.signedUrl ?? null}
+          isVideo={currentAsset?.contentType?.startsWith("video/") ?? false}
         />
       )}
-      {/* Su published: mostra immagine ma read-only */}
+      {/* Su published: mostra media (img o video) read-only */}
       {draft.status === "published" && currentAsset && (
         <div className="rounded-lg border border-border bg-surface p-4">
-          <h3 className="mb-2 text-sm font-medium text-text">Immagine pubblicata</h3>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={currentAsset.signedUrl}
-            alt={currentAsset.caption || "media"}
-            className="max-h-64 rounded-md border border-border object-contain"
-          />
+          <h3 className="mb-2 text-sm font-medium text-text">Media pubblicato</h3>
+          {currentAsset.contentType?.startsWith("video/") ? (
+            <video
+              src={currentAsset.signedUrl}
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              className="max-h-64 rounded-md border border-border object-contain"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentAsset.signedUrl}
+              alt={currentAsset.caption || "media"}
+              className="max-h-64 rounded-md border border-border object-contain"
+            />
+          )}
         </div>
       )}
 

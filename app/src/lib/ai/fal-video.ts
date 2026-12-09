@@ -10,7 +10,7 @@
 
 import "server-only";
 import { fal } from "@fal-ai/client";
-import { FAL_VIDEO_MODEL, FAL_VIDEO_COST_USD, FAL_VIDEO_DEFAULT_DURATION_S } from "./fal-config";
+import { FAL_VIDEO_MODEL, FAL_VIDEO_COST_USD, FAL_VIDEO_DEFAULT_DURATION_S, type FalVideoModelId } from "./fal-config";
 import { FalConfigError, FalApiError, FalRateLimitError } from "./fal";
 
 let configured = false;
@@ -27,6 +27,7 @@ export type SubmitVideoInput = {
   prompt: string;
   durationSeconds?: number;
   aspectRatio?: "16:9" | "9:16" | "1:1";
+  modelId?: FalVideoModelId;
 };
 
 export type SubmitVideoResult = {
@@ -38,7 +39,8 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
   ensureConfigured();
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { request_id } = (await fal.queue.submit(FAL_VIDEO_MODEL, {
+    const modelId = input.modelId ?? FAL_VIDEO_MODEL;
+    const { request_id } = (await fal.queue.submit(modelId, {
       input: {
         prompt: input.prompt.slice(0, 2000),
         image_url: input.imageUrl,

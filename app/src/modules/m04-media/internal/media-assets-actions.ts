@@ -3,6 +3,9 @@
 // M04 — Server actions media asset (RF-4.1 + RF-4.2 template).
 // Owner + Editor: entrambi possono uploadare/editare/eliminare (brand.kit.edit capability).
 // Storage: bucket 'content-media' con path 'media/{org}/{brand}/{yyyy}/{mm}/{uuid}.{ext}'.
+// Nota: 'use server' NON permette export di const (solo async fn). Il
+// maxDuration e' impostato sui PAGE che invocano queste action (page.tsx
+// di /contenuti/[slug]/[draftId], /impostazioni/diagnostica, /marchi/[slug]/media).
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";

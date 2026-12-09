@@ -283,12 +283,25 @@ export function DraftMediaPicker({
 
       {currentAsset ? (
         <div className="flex items-start gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={currentAsset.signedUrl}
-            alt={currentAsset.caption || "immagine allegata"}
-            className="h-32 w-32 rounded-md border border-border object-cover"
-          />
+          {/* Se il media e' un video, usiamo <video> con poster, controls, muted
+              e playsinline. Prima renderizzava sempre con <img> -> icona rotta. */}
+          {currentAsset.contentType?.startsWith("video/") ? (
+            <video
+              src={currentAsset.signedUrl}
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              className="h-32 w-32 rounded-md border border-border object-cover"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentAsset.signedUrl}
+              alt={currentAsset.caption || "immagine allegata"}
+              className="h-32 w-32 rounded-md border border-border object-cover"
+            />
+          )}
           <div className="flex-1 text-xs text-text-muted">
             <div className="font-medium text-text">{currentAsset.caption || "senza caption"}</div>
             {currentAsset.tags.length > 0 && (
@@ -620,6 +633,7 @@ export function DraftMediaPicker({
             brandId={brandId}
             draftId={draftId}
             hasImage={!!currentAsset}
+            draftText={draftContext?.generatedText ?? draftContext?.themeInput ?? ""}
             onClose={() => setPickerOpen(null)}
           />
         </div>

@@ -52,9 +52,18 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
     setPreviews(null);
     setSelectedIdx(null);
     startTransition(async () => {
-      const r = await generateAiPreviews({ draftId, channel });
+      // Se l'utente ha scritto qualcosa nel prompt, lo passiamo come
+      // customPrompt al server: ha precedenza sul prompt auto-composto.
+      // Precompilazione solo se vuoto.
+      const userText = prompt.trim();
+      const r = await generateAiPreviews({
+        draftId,
+        channel,
+        ...(userText && { customPrompt: userText }),
+      });
       if (r.ok) {
         setPreviews(r.items);
+        // Mostra il prompt effettivamente usato (user o auto): utile per debug.
         setPrompt(r.prompt);
         setCost(r.costUsd);
       } else {
@@ -65,6 +74,8 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
 
   function saveSelected() {
     if (selectedIdx === null || !previews) return;
+    const selected = previews[selectedIdx];
+    if (!selected) return;
     setError(null);
     setSavingFinal(true);
     startTransition(async () => {
@@ -72,6 +83,9 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
         draftId,
         prompt: prompt.trim(),
         channel,
+        // Passa il seed della variante scelta: il quality model produce
+        // lo stesso frame a 1080x1920 invece di un'immagine nuova.
+        ...(selected.seed !== undefined && { seed: selected.seed }),
       });
       setSavingFinal(false);
       if (r.ok) {

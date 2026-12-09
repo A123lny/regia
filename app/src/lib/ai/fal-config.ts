@@ -27,12 +27,29 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
 };
 
 // ─── Video (image-to-video) ───────────────────────────────────────────────
-// Endpoint fal video image-to-video. Kling 2.0 e Veo-3 sono fra i più usati
-// (verifica listino aggiornato su fal.ai/models). Scelta operativa: kling
-// (più economico, ~$0.10 per 5s 9:16) per il primo roll-out.
-export type FalVideoModelId = "fal-ai/kling-video/v2/master/image-to-video";
+// 3 modelli esposti all'Owner: default economico, Kling 2.5 Turbo Pro, Kling 3 Pro.
+export type FalVideoModelId =
+  | "fal-ai/kling-video/v2/master/image-to-video"
+  | "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
+  | "fal-ai/kling-video/v3/pro/image-to-video";
+
 export const FAL_VIDEO_MODEL: FalVideoModelId = "fal-ai/kling-video/v2/master/image-to-video";
-export const FAL_VIDEO_COST_USD = 0.1; // stima per 5s
+export const FAL_VIDEO_COST_USD = 0.1; // stima per 5s (default economico)
+
+// Costo per secondo per ciascun modello (listino fal.ai al 2026-12).
+export const FAL_VIDEO_COST_PER_SECOND_USD: Record<FalVideoModelId, number> = {
+  "fal-ai/kling-video/v2/master/image-to-video": 0.02,
+  "fal-ai/kling-video/v2.5-turbo/pro/image-to-video": 0.07,
+  "fal-ai/kling-video/v3/pro/image-to-video": 0.22,
+};
+
+// Mapping dai nomi UI ("default"/"kling-2.5-turbo-pro"/"kling-3-pro") ai
+// model id fal effettivi.
+export const FAL_VIDEO_MODEL_BY_KEY: Record<string, FalVideoModelId> = {
+  default: "fal-ai/kling-video/v2/master/image-to-video",
+  "kling-2.5-turbo-pro": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+  "kling-3-pro": "fal-ai/kling-video/v3/pro/image-to-video",
+};
 // Timeout polling long-running: video sincrono può superare la finestra
 // Vercel (300s max). Qui usiamo queue.submit + status polling.
 export const FAL_VIDEO_DEFAULT_DURATION_S = 5;
@@ -47,11 +64,21 @@ export type FalImageSize = {
 
 export type DraftChannelHint = "instagram_post" | "instagram_story" | "facebook_link" | "generic";
 
+// Size per PREVIEW (bassa risoluzione = veloce, economico).
 export const FAL_SIZE_BY_CHANNEL: Record<DraftChannelHint, FalImageSize> = {
   instagram_post: { width: 1024, height: 1024, label: "Instagram post (1:1)" },
   instagram_story: { width: 768, height: 1344, label: "Story / Reel (9:16)" },
   facebook_link: { width: 1200, height: 628, label: "Facebook link (1.91:1)" },
   generic: { width: 1024, height: 1024, label: "Social generico (1:1)" },
+};
+
+// Size per FINALE (alta risoluzione, usata su "Usa questa alta qualita").
+// 9:16 -> 1080x1920 (standard IG Story/Reels).
+export const FAL_SIZE_FINAL_BY_CHANNEL: Record<DraftChannelHint, FalImageSize> = {
+  instagram_post: { width: 1440, height: 1440, label: "Instagram post (1:1) alta" },
+  instagram_story: { width: 1080, height: 1920, label: "Story / Reel (9:16) alta" },
+  facebook_link: { width: 1200, height: 628, label: "Facebook link (1.91:1)" },
+  generic: { width: 1440, height: 1440, label: "Social generico (1:1) alta" },
 };
 
 // Slug del provider media richiesto in media_providers per abilitare fal.

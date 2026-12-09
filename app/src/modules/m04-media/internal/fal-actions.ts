@@ -23,7 +23,6 @@ import {
   FAL_PREVIEW_MODEL,
   FAL_PROVIDER_SLUG,
   FAL_QUALITY_MODEL,
-  FAL_SIZE_BY_CHANNEL,
   type DraftChannelHint,
 } from "@/lib/ai/fal-config";
 import {
@@ -51,6 +50,11 @@ export type AiPreviewItem = {
   url: string;
   width: number;
   height: number;
+  // Seed effettivamente usato da fal: salvato per permettere "Usa questa
+  // alta qualita'" di RIGENERARE la stessa immagine a risoluzione maggiore
+  // senza drift (fal.flux-pro con stesso seed e prompt produce il medesimo
+  // frame scalato).
+  seed?: number;
 };
 
 export type AiPreviewsResult =
@@ -163,6 +167,9 @@ function possiblyChargedCost(err: unknown): number {
 export async function generateAiPreviews(input: {
   draftId: string;
   channel?: DraftChannelHint;
+  /** Prompt custom scritto dall'utente. Se presente e non vuoto, usiamo
+   * QUELLO (con aggiunta fissa di "no text/no logos"); se vuoto, auto-compose. */
+  customPrompt?: string;
 }): Promise<AiPreviewsResult> {
   const session = await getSessionOrRedirect();
   requireCapability(session, "content.generate");
@@ -182,13 +189,20 @@ export async function generateAiPreviews(input: {
   const pre = await preflight(session.organizationId, estimatedCost);
   if (!pre.ok) return pre;
 
-  const { prompt, size, loraUrl } = await composePromptFromDraft({
+  const auto = await composePromptFromDraft({
     organizationId: session.organizationId,
     brandId: brand.id,
     draftThemeInput: draft.themeInput,
     draftGeneratedText: draft.generatedText,
     channel,
   });
+  // Rispetta prompt utente se non vuoto: aggiunge solo i vincoli negativi
+  // fissi (no text / no logos) che fal.ai gradisce per evitare watermark.
+  const userPrompt = (input.customPrompt ?? "").trim();
+  const prompt = userPrompt
+    ? `${userPrompt}. No text, no letters, no words, no logos, no signage, no watermark.`
+    : auto.prompt;
+  const { size, loraUrl } = auto;
 
   // Se il brand ha un LoRA addestrato, usiamo fal-ai/flux-lora (accetta
   // loras[]) invece di flux/schnell. Latenza leggermente più alta, ma le
@@ -268,7 +282,15 @@ export async function generateAiPreviews(input: {
 
   return {
     ok: true,
-    items: result.images.map((im) => ({ url: im.url, width: im.width, height: im.height })),
+    // fal ritorna UN seed per request (non per immagine). Alla scelta
+    // "Usa questa" lo usiamo per rigenerare in alta risoluzione con stesso
+    // frame base. Se fal non lo ritorna, lascialo undefined.
+    items: result.images.map((im) => ({
+      url: im.url,
+      width: im.width,
+      height: im.height,
+      ...(result.seed !== undefined && { seed: result.seed }),
+    })),
     prompt,
     channel,
     costUsd: result.estimatedCostUsd,
@@ -301,10 +323,11 @@ export async function generateAndSaveAiVariant(input: {
   if (!pre.ok) return pre;
 
   // generateAndSaveAiVariant riceve GIÀ il prompt (quello della preview
-  // che l'utente ha scelto). Non serve ricomporlo da zero - sarebbe una
-  // chiamata Gemini sprecata ad ogni "usa questa variante" per ottenere
-  // un dato (size) derivabile deterministicamente dal canale.
-  const size = FAL_SIZE_BY_CHANNEL[input.channel];
+  // che l'utente ha scelto). Usa la size FINAL (es. 1080x1920 per story)
+  // invece di quella PREVIEW (768x1344): l'immagine salvata e' alta
+  // risoluzione, adatta a post / print leggibile.
+  const { FAL_SIZE_FINAL_BY_CHANNEL } = await import("@/lib/ai/fal-config");
+  const size = FAL_SIZE_FINAL_BY_CHANNEL[input.channel];
 
   // Se il brand ha un LoRA addestrato, la variante finale deve usarlo
   // (le anteprime l'hanno già usato se presente). Leggiamo direttamente
@@ -324,6 +347,10 @@ export async function generateAndSaveAiVariant(input: {
       prompt: input.prompt.slice(0, 2000),
       size,
       numImages: 1,
+      // Seed della variante scelta: produce lo stesso frame a risoluzione
+      // maggiore. Se non c'e' (fal non ritorno' seed sulla preview), generera'
+      // un'immagine coerente ma non identica.
+      ...(input.seed !== undefined && { seed: input.seed }),
       ...(loraUrl ? { loraUrl } : {}),
     });
   } catch (err) {
