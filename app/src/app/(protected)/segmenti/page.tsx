@@ -49,7 +49,7 @@ export default async function SegmentiPage({
         </div>
         <p className="mt-1 text-sm text-text-muted">
           Insiemi di contatti per marchio, definiti da criteri. Recency, frequenza, valore speso,
-          consensi, tag. Il conteggio è ricalcolato al salvataggio; puoi rifresharlo dal drawer.
+          consensi, tag. Il conteggio è ricalcolato al salvataggio; puoi aggiornarlo dal pannello del gruppo.
         </p>
       </header>
 

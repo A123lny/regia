@@ -575,7 +575,11 @@ export async function editMediaAssetWithKontextAction(input: {
       imageUrl,
       organizationId: session.organizationId,
       brandId: asset.brandId,
-      caption: `[FLUX Kontext] ${prompt.slice(0, 100)}`,
+      // Caption usa SEMPRE il prompt ITALIANO scritto dall'utente, non
+      // la traduzione inglese inviata al modello. Prima si vedeva
+      // "[FLUX Kontext] Remove the snow..." quando l'utente aveva scritto
+      // "Rimuovi la neve...".
+      caption: `[Modifica AI] ${rawPrompt.slice(0, 100)}`,
       tags: [...asset.tags, "ai-edited"].slice(0, 20),
       uploadedBy: session.userId,
       contentType: out.images?.[0]?.content_type ?? "image/jpeg",

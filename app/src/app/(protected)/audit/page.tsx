@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { hasCapability } from "@/lib/auth/permissions";
 import { getRecentAuditEvents } from "@/modules/m11-admin/public";
+import { listBrands } from "@/modules/m02-brand/public";
 import {
   Table,
   TableBody,
@@ -157,15 +158,58 @@ const ACTION_LABELS: Record<string, string> = {
   "media.ai_video_submitted": "ha avviato un video AI",
   "media.ai_video_succeeded": "video AI completato",
   "media.ai_video_failed": "video AI fallito",
+  // Robot/tool read-only (azioni del robottino)
+  "robot.listscheduledcontent": "ha consultato i contenuti programmati",
+  "robot.listcontacts": "ha consultato i contatti",
+  "robot.searchcontacts": "ha cercato contatti",
+  "robot.getcontact": "ha aperto un contatto",
+  "robot.listbrands": "ha consultato i marchi",
+  "robot.listcampaigns": "ha consultato le campagne",
+  "robot.listreminders": "ha consultato i promemoria",
+  "robot.describepage": "ha chiesto una guida alla pagina",
+  "robot.explainfeature": "ha consultato la guida",
+  "robot.createcontact": "ha creato un contatto via assistente",
+  "robot.updatecontact": "ha aggiornato un contatto via assistente",
+  "robot.deletecontact": "ha eliminato un contatto via assistente",
+  "robot.createtask": "ha creato un task via assistente",
+  // Generazione contenuti (nomi di azione piu' comuni oltre a editorial.*)
+  "editorial.plan_generated": "ha generato un piano editoriale",
+  "editorial.service_generated": "ha generato un avviso di servizio",
 };
 
 // Fallback per codici non tradotti: genera una frase italiana dal codice
-// invece di mostrare il raw (es. "supply.foo" -> "ha fatto qualcosa su foo").
+// SENZA mostrare tag tecnici. Esempi:
+//   "supply.partner_renamed" -> "ha svolto un'azione sul fornitore"
+//   "foo.bar_baz" -> "ha svolto un'azione"
+const AREA_LABELS: Record<string, string> = {
+  brand: "sul marchio",
+  brand_kit: "sul brand kit",
+  editorial: "sull'editoriale",
+  media: "sui media",
+  supply: "sul fornitore",
+  supplier: "sul fornitore",
+  partner: "sul partner",
+  catalog: "sul catalogo",
+  contacts: "sui contatti",
+  campaign: "sulla campagna",
+  outreach: "sulla campagna",
+  segment: "sui segmenti",
+  reviews: "sulle recensioni",
+  loyalty: "sulla fedeltà",
+  team: "sul team",
+  zones: "sulle zone consegna",
+  governance: "sulla governance",
+  creatomate: "su Creatomate",
+  signup: "sulle iscrizioni",
+  robot: "tramite l'assistente",
+  lora: "sullo stile immagini",
+  media_provider: "sui provider media",
+  advertising: "sull'advertising",
+};
 function fallbackLabel(action: string): string {
-  // Prendi l'ultimo segmento e trasformalo in italiano semi-leggibile.
-  const last = action.split(".").pop() ?? action;
-  const words = last.replace(/_/g, " ").toLowerCase();
-  return `ha eseguito un'azione (${words})`;
+  const area = action.split(".")[0] ?? "";
+  const bit = AREA_LABELS[area] ?? "";
+  return bit ? `ha svolto un'azione ${bit}` : "ha svolto un'azione";
 }
 
 const UUID_RE_AUDIT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -174,26 +218,31 @@ function describeAction(
   action: string,
   details: Record<string, unknown> | null,
   target: string | null,
+  brandsBySlug: Map<string, string>,
 ): string {
   const label = ACTION_LABELS[action] ?? fallbackLabel(action);
   // Prova a ricavare un nome significativo dai details. Niente UUID: se
   // l'unica cosa che abbiamo e' un uuid, meglio nessun suffisso che il
   // "— ad8a5d20-..." (tecnico, non utile all'utente).
   const d = details ?? {};
-  const candidates = [
+  const resolveBrand = (s: string): string => brandsBySlug.get(s.toLowerCase()) ?? s;
+  const candidates: Array<string | null> = [
     typeof d["themeInput"] === "string" ? d["themeInput"] : null,
-    typeof d["brandSlug"] === "string" ? d["brandSlug"] : null,
+    typeof d["brandDisplayName"] === "string" ? d["brandDisplayName"] : null,
+    typeof d["displayName"] === "string" ? d["displayName"] : null,
+    typeof d["brandSlug"] === "string" ? resolveBrand(d["brandSlug"] as string) : null,
     typeof d["name"] === "string" ? d["name"] : null,
     typeof d["email"] === "string" ? d["email"] : null,
-    typeof d["displayName"] === "string" ? d["displayName"] : null,
-    typeof d["slug"] === "string" ? d["slug"] : null,
     typeof d["title"] === "string" ? d["title"] : null,
+    typeof d["slug"] === "string" ? resolveBrand(d["slug"] as string) : null,
   ];
   // Target fallback SOLO se la parte dopo il colon NON e' un UUID.
+  // Se target e' "brand:<slug>", risolvi al display name.
   if (target && target.includes(":")) {
+    const prefix = target.split(":")[0]!;
     const after = target.split(":").slice(1).join(":").trim();
     if (after && !UUID_RE_AUDIT.test(after)) {
-      candidates.push(after);
+      candidates.push(prefix === "brand" ? resolveBrand(after) : after);
     }
   }
   const named = candidates.find((v): v is string => typeof v === "string" && v.trim().length > 0);
@@ -225,7 +274,11 @@ export default async function AuditPage({
   const params = await searchParams;
   const actorFilter = params.actor;
 
-  const events = await getRecentAuditEvents(session.organizationId, 50);
+  const [events, brands] = await Promise.all([
+    getRecentAuditEvents(session.organizationId, 50),
+    listBrands(session.organizationId, "all").catch(() => []),
+  ]);
+  const brandsBySlug = new Map(brands.map((b) => [b.slug.toLowerCase(), b.displayName]));
   const filtered =
     actorFilter && ["user", "agent", "system"].includes(actorFilter)
       ? events.filter((e) => e.actor_kind === actorFilter)
@@ -309,6 +362,7 @@ export default async function AuditPage({
                         e.action,
                         (e.details ?? null) as Record<string, unknown> | null,
                         e.target,
+                        brandsBySlug,
                       )}
                     </span>
                   </TableCell>

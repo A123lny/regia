@@ -104,6 +104,10 @@ export function composePlanItemPrompt(input: {
   // Nomi gia' usati nel piano corrente: per rotazione deterministica, evita di
   // ripetere lo stesso ristorante prima di aver esaurito la lista.
   usedPartnerNames?: string[];
+  // Recensioni REALI positive del brand (rating >= 4). Unica fonte autorizzata
+  // per il pilastro "recensioni positive": zero recensioni -> il post invita
+  // a lasciarne una (niente citazioni inventate).
+  realReviews?: Array<{ authorName: string; textOriginal: string; rating: number }>;
 }): { systemPrompt: string; userMessage: string } {
   const dayLabel = formatDateItalian(input.slotDate);
 
@@ -113,6 +117,41 @@ export function composePlanItemPrompt(input: {
   const isRestaurantPillar =
     /ristorante|partner|locale|cucina|chef/.test(pillarName) &&
     (input.partnerRestaurants?.length ?? 0) > 0;
+  const isReviewPillar = /recensio|testimoni|feedback.*client/.test(pillarName);
+
+  // Sezione recensioni:
+  //   - pillar NON di recensioni: non parliamo di recensioni.
+  //   - pillar recensioni + recensioni reali: inietta SOLO quelle, vieta
+  //     altri nomi/citazioni.
+  //   - pillar recensioni + zero recensioni reali: cambia strategia ->
+  //     il post INVITA i clienti a lasciare una recensione.
+  const reviewsSection = (() => {
+    if (!isReviewPillar) return "";
+    const realReviews = input.realReviews ?? [];
+    if (realReviews.length === 0) {
+      return (
+        `\n<pillar-recensioni-senza-dati>\n` +
+        `IMPORTANTE: questo marchio non ha ancora recensioni positive salvate in piattaforma. ` +
+        `NON inventare recensioni, citazioni fra virgolette o nomi di clienti (es. "Marco R.", "[Nome Cliente]"). ` +
+        `Invece, scrivi un post che INVITA i clienti a lasciare una recensione (Google, social) senza citare recensioni finte. ` +
+        `Esempio di tono: "Ti sei trovato bene? Una recensione su Google ci aiuta a crescere — basta un minuto."\n` +
+        `</pillar-recensioni-senza-dati>`
+      );
+    }
+    const list = realReviews
+      .slice(0, 8)
+      .map(
+        (r, i) =>
+          `${i + 1}. ${r.authorName} (${r.rating}★): "${r.textOriginal.replace(/\s+/g, " ").slice(0, 200)}"`,
+      )
+      .join("\n");
+    return (
+      `\n<recensioni-reali-autorizzate>\n` +
+      `Queste sono le UNICHE recensioni che puoi citare per questo post. Non usare nomi o testi diversi. ` +
+      `Se citi una recensione, usa esattamente nome e testo di una di queste:\n${list}\n` +
+      `</recensioni-reali-autorizzate>`
+    );
+  })();
 
   const partnerSection = (() => {
     if (!isRestaurantPillar) return "";
@@ -135,12 +174,15 @@ export function composePlanItemPrompt(input: {
     `Genera UN post social per il giorno indicato, coerente col brand kit e con il pilastro richiesto.\n\n` +
     `<brand-kit>\n${input.brandContext}\n</brand-kit>` +
     partnerSection +
+    reviewsSection +
     `\n\nREGOLE:\n` +
     `- Rispetta rigorosamente il tono di voce e i vincoli del brand kit.\n` +
     `- Il post appartiene al pilastro "${input.pillar.name}".\n` +
-    `- Considera stagionalita e giorno della settimana.\n` +
+    `- Considera stagionalità e giorno della settimana.\n` +
     `- Non inventare dati concreti (prezzi, date, nomi): se mancano, tieni il post generico o lascia placeholder [DA COMPILARE].\n` +
-    `- Non ripetere temi gia usati nei giorni precedenti (elencati sotto).\n\n` +
+    `- Non ripetere temi già usati nei giorni precedenti (elencati sotto).\n` +
+    `- NON citare luoghi o mezzi di trasporto non presenti nel brand kit. Se il brand è una stazione di servizio carburante, non parlare mai di treni, binari, pendolari del treno, ferrovie.\n` +
+    `- NON inventare recensioni, citazioni fra virgolette, testimonianze o nomi di clienti. Se vuoi parlare di recensioni, usa SOLO quelle nella sezione <recensioni-reali-autorizzate> se presente, oppure invita i clienti a lasciarne una.\n\n` +
     `FORMATO DI RISPOSTA (JSON valido, senza altro testo):\n` +
     `{"theme": "descrizione breve del tema (max 100 caratteri)", "post": "testo completo del post social"}\n`;
 
@@ -284,6 +326,28 @@ export async function runGenerateEditorialPlan(
     console.warn("[plan-generator] listPartners non disponibile:", (err as Error).message);
   }
 
+  // 3c. Recensioni reali del brand con rating >= 4 (approved o published).
+  // Se un pilastro del piano e' "recensioni positive", passiamo QUESTE al
+  // modello come unica fonte autorizzata. Se sono zero, il tema del post
+  // diventa "invita a lasciare una recensione" (vedi applyRealReviews).
+  let realReviews: Array<{ authorName: string; textOriginal: string; rating: number }> = [];
+  try {
+    const { listReviews } = await import("@/modules/m08-reviews/public");
+    const rows = await listReviews(input.organizationId, {
+      brandIds: [input.brandId],
+      statuses: ["approved", "published_externally", "draft_ready"],
+    });
+    realReviews = rows
+      .filter((r) => r.rating >= 4 && r.textOriginal && r.textOriginal.trim().length > 0)
+      .map((r) => ({
+        authorName: (r.authorName ?? "Anonimo").trim(),
+        textOriginal: r.textOriginal!.trim(),
+        rating: r.rating,
+      }));
+  } catch (err) {
+    console.warn("[plan-generator] listReviews non disponibile:", (err as Error).message);
+  }
+
   // 4. Loop sequenziale: N chiamate AI con context accumulato
   const planBatchId = randomUUID();
   const drafts: ContentDraft[] = [];
@@ -366,6 +430,7 @@ export async function runGenerateEditorialPlan(
       previousItemsSummary: summary,
       partnerRestaurants: partnerNames,
       usedPartnerNames,
+      realReviews,
     });
 
     let result;
@@ -435,7 +500,70 @@ export async function runGenerateEditorialPlan(
       "editorial.plan_item",
     );
 
-    const parsed = parsePlanItemResponse(result.text, pillar.name);
+    let parsed = parsePlanItemResponse(result.text, pillar.name);
+
+    // Post-check: rigenerazione UNA volta se il testo contiene:
+    //  (a) "treno|binari|ferrovi|pendolari del treno" (il brand e' stazione di
+    //      servizio, non ferroviaria)
+    //  (b) virgolette di recensione « » o " " con nome "Nome L." non presente
+    //      nelle recensioni reali
+    const forbiddenRail = /\b(treno|treni|binari|binario|ferrovi\w*|pendolari del treno)\b/i;
+    const quotedReviewLike = /[«"»]([^«»"\n]{20,300})[«"»]/;
+    const madeUpName = /\b[A-Z][a-zà-ù]{2,15}\s+[A-Z]\./;
+    const realNames = new Set(
+      realReviews.map((r) => r.authorName.toLowerCase().trim()),
+    );
+    const needsRegen = (text: string): string | null => {
+      if (forbiddenRail.test(text)) return "treno_binari_ferrovia";
+      if (quotedReviewLike.test(text) && madeUpName.test(text)) {
+        const nameMatch = text.match(madeUpName);
+        if (nameMatch && !realNames.has(nameMatch[0].toLowerCase().trim())) {
+          return "recensione_inventata";
+        }
+      }
+      return null;
+    };
+    const regenReason = needsRegen(parsed.post);
+    if (regenReason) {
+      console.warn("[plan-generator] regen guard", {
+        regenReason,
+        pillar: pillar.name,
+        preview: parsed.post.slice(0, 120),
+      });
+      try {
+        const retry = await generateText({
+          systemPrompt:
+            systemPrompt +
+            `\n\nATTENZIONE: la generazione precedente conteneva un contenuto vietato (${regenReason}). ` +
+            `NON usare treni/binari/ferrovie, e NON inventare recensioni/citazioni. Riscrivi il post rispettando queste regole.`,
+          userMessage,
+          maxTokens: 2048,
+          responseMimeType: "application/json",
+        });
+        totalCostUsd += retry.costUsd;
+        await logDraftSpend(
+          retry.costUsd,
+          retry.tokensIn,
+          retry.tokensOut,
+          null,
+          "editorial.plan_item_regen",
+        );
+        const retryParsed = parsePlanItemResponse(retry.text, pillar.name);
+        // Se anche il retry e' sporco, usa fallback sicuro (no post sbagliato).
+        if (needsRegen(retryParsed.post)) {
+          parsed = {
+            theme: pillar.name,
+            post:
+              "(Generazione di questa bozza interrotta: il modello non è riuscito a rispettare i vincoli del brand su questo tema. Rigenera manualmente o cambia pilastro.)",
+          };
+        } else {
+          parsed = retryParsed;
+        }
+      } catch (err) {
+        console.warn("[plan-generator] regen fallita:", (err as Error).message);
+      }
+    }
+
     const dayLabel = formatDateItalian(slotDate);
     const themeInput = `[${pillar.name}] ${parsed.theme} — ${dayLabel}`;
 

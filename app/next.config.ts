@@ -16,8 +16,11 @@ const nextConfig: NextConfig = {
   // serverExternalPackages ottiene esattamente questo: external = non bundlato
   // = cartella intera presente nella deploy.
   serverExternalPackages: [
-    // @resvg/resvg-js RIMOSSO: sostituito da @resvg/resvg-wasm per eliminare
-    // dipendenza da binary nativo (crash silenzioso a cold-start su Vercel).
+    // Blocco Y: tornato a @resvg/resvg-js NATIVO (@vercel/og lo usa).
+    // Il wasm aveva init-time variabile sui cold-start Vercel (>45s).
+    // serverExternalPackages esclude dal bundle: Node risolve da
+    // node_modules a runtime, pacchetto con pre-built binary per platform.
+    "@resvg/resvg-js",
     "satori",
     "harfbuzzjs",
     "twilio",

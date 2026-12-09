@@ -1182,7 +1182,7 @@ function IssueVoucherForm({
         )}
       </div>
       <div>
-        <Label htmlFor="sourceDraftId">Attribuisci a un post (opzionale,)</Label>
+        <Label htmlFor="sourceDraftId">Attribuisci a un post (opzionale)</Label>
         <select
           id="sourceDraftId"
           name="sourceDraftId"

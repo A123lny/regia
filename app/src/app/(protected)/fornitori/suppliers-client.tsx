@@ -84,7 +84,7 @@ export function SuppliersClient({ partners, canCrud }: Props) {
                 <th className="w-40 p-3">Referente</th>
                 <th className="w-32 p-3">Categoria</th>
                 <th className="w-40 p-3">Coinvolgimento</th>
-                <th className="p-3">Consenso.19</th>
+                <th className="p-3">Consenso</th>
               </tr>
             </thead>
             <tbody>
@@ -189,7 +189,15 @@ function PartnerForm({ initial, onDone }: { initial: SupplyPartner | null; onDon
           const notes = String(fd.get("notes") ?? "").trim();
           if (notes) payload.notes = notes;
           const advDays = Number(fd.get("advanceNoticeDays") ?? 3);
-          if (Number.isFinite(advDays) && advDays >= 0) payload.advanceNoticeDays = advDays;
+          if (!Number.isFinite(advDays)) {
+            setError("Il preavviso deve essere un numero.");
+            return;
+          }
+          if (advDays < 0) {
+            setError("Il preavviso non può essere negativo.");
+            return;
+          }
+          payload.advanceNoticeDays = advDays;
           const veto = String(fd.get("vetoNotes") ?? "").trim();
           if (veto) payload.vetoNotes = veto;
           if (generalConsent) {

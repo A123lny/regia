@@ -1,37 +1,22 @@
-// Renderer template: satori (JSX → SVG) + resvg-WASM (SVG → PNG).
+// Renderer template: satori (JSX → SVG) + @resvg/resvg-js (SVG → PNG, nativo).
 //
-// Scelte architetturali dopo 4 cicli di debug su Vercel serverless:
+// Dopo 9 giri di debug, torno a resvg-js NATIVO (stesso che @vercel/og usa
+// internamente). Il WASM aveva init-time variabile su cold-start Vercel e
+// rallentava la prima chiamata >45s.
 //
-//   - FONT: letti con readFileSync a module-init (vedi font-loader.ts).
-//     @vercel/nft traccia staticamente le call con path literal.
+// serverExternalPackages: ['@resvg/resvg-js'] in next.config esclude il
+// nativo (.node) dal bundle: Node lo risolve da node_modules a runtime.
 //
-//   - RESVG: usiamo @resvg/resvg-wasm NON @resvg/resvg-js.
-//     Il nativo (.node) non e' affidabile sui runtime Vercel (crash
-//     silenzioso al load, nessuna rejection intercettabile). Il WASM
-//     e' deterministico: il .wasm e' un file dati come un font, e viene
-//     tracciato nel bundle allo stesso modo.
-//
-//   - TIMEOUT: 30s totali, 20s satori. Se un budget si sfora, fallimento
-//     esplicito in italiano invece di hang silenzioso lato UI.
+// Font letti via readFileSync (vedi font-loader.ts). public/render-assets/
+// contiene le copie referenziate.
 
 import satori from "satori";
-import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { loadFonts, readResvgWasm } from "./font-loader";
+import { Resvg } from "@resvg/resvg-js";
+import { loadFonts } from "./font-loader";
 import { renderTemplateJsx, getTemplateDefinition } from "./template-registry";
 import { FORMAT_DIMENSIONS, type TemplateRenderInput } from "./template-types";
 
-const TOTAL_TIMEOUT_MS = 30_000;
-
-// WASM resvg caricato LAZY alla prima call via multi-path lookup (vedi
-// font-loader.ts). Evitiamo module-init read per non rompere Next
-// "collect page data" (__dirname virtualizzato in C:\ROOT\...).
-let resvgReady: Promise<void> | null = null;
-function ensureResvg(): Promise<void> {
-  if (!resvgReady) {
-    resvgReady = initWasm(readResvgWasm());
-  }
-  return resvgReady;
-}
+const TOTAL_TIMEOUT_MS = 45_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -64,19 +49,14 @@ async function renderTemplateToPngInner(
   const t0 = Date.now();
   console.log("[renderer] START", { templateId, fmt: def.format, dims });
 
-  // Step 1: font
-  const fonts = await withTimeout(loadFonts(), 8_000, "loadFonts");
+  // Step 1: font (cached dopo la prima call)
+  const fonts = await withTimeout(loadFonts(), 10_000, "loadFonts");
   const tFonts = Date.now();
   console.log("[renderer] FONTS ok", { templateId, ms: tFonts - t0, count: fonts.length });
 
-  // Step 2: resvg wasm init (promise cached a modulo: solo 1a volta e' costoso)
-  await withTimeout(ensureResvg(), 10_000, "initWasm resvg");
-  const tWasm = Date.now();
-  console.log("[renderer] WASM ok", { templateId, ms: tWasm - tFonts });
-
   const jsx = renderTemplateJsx(templateId, input);
 
-  // Step 3: JSX -> SVG via satori
+  // Step 2: JSX -> SVG via satori
   let svg: string;
   try {
     svg = await withTimeout(
@@ -91,24 +71,23 @@ async function renderTemplateToPngInner(
           style: f.style,
         })),
       }),
-      15_000,
+      20_000,
       "satori",
     );
   } catch (err) {
     console.error("[renderer] satori failed", {
       templateId,
-      msSinceWasm: Date.now() - tWasm,
+      msSinceFonts: Date.now() - tFonts,
       err: err instanceof Error ? err.message : String(err),
     });
     throw new Error(
-      `Rendering satori fallito: ${err instanceof Error ? err.message : "sconosciuto"}. ` +
-        "Spesso significa che hb.wasm (harfbuzzjs) non è presente nel bundle serverless.",
+      `Rendering satori fallito: ${err instanceof Error ? err.message : "sconosciuto"}.`,
     );
   }
   const tSatori = Date.now();
-  console.log("[renderer] SATORI ok", { templateId, ms: tSatori - tWasm, svgBytes: svg.length });
+  console.log("[renderer] SATORI ok", { templateId, ms: tSatori - tFonts, svgBytes: svg.length });
 
-  // Step 4: SVG -> PNG via resvg wasm (sincrono)
+  // Step 3: SVG -> PNG via resvg nativo (sincrono).
   let pngBytes: Uint8Array;
   try {
     const resvg = new Resvg(svg, {
@@ -133,8 +112,7 @@ async function renderTemplateToPngInner(
     totalMs: tResvg - t0,
     breakdown: {
       fonts: tFonts - t0,
-      wasm: tWasm - tFonts,
-      satori: tSatori - tWasm,
+      satori: tSatori - tFonts,
       resvg: tResvg - tSatori,
     },
     pngBytes: pngBytes.byteLength,

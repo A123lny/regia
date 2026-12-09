@@ -182,6 +182,29 @@ export async function updateRecurrence(
   if (patch.dayOfMonth !== undefined && (patch.dayOfMonth < 1 || patch.dayOfMonth > 31)) {
     throw new Error("Giorno fuori range");
   }
+  // Validazione "data reale": se mese+giorno sono entrambi specificati nel
+  // patch (o uno solo con l'altro caricato dal row corrente), controlla che
+  // la combinazione esista davvero (es. 31 febbraio). Blocco Y: prima
+  // mancava in update -> si potevano salvare date invalide.
+  if (patch.monthOfYear !== undefined || patch.dayOfMonth !== undefined) {
+    // Se abbiamo entrambi nel patch, validiamo subito.
+    if (patch.monthOfYear !== undefined && patch.dayOfMonth !== undefined) {
+      const checkDate = new Date(2024, patch.monthOfYear - 1, patch.dayOfMonth);
+      if (
+        checkDate.getMonth() !== patch.monthOfYear - 1 ||
+        checkDate.getDate() !== patch.dayOfMonth
+      ) {
+        const monthName = MONTH_NAMES_IT[patch.monthOfYear - 1] ?? `mese ${patch.monthOfYear}`;
+        throw new Error(`Il ${patch.dayOfMonth} ${monthName} non esiste.`);
+      }
+    }
+    // Se solo uno dei due nel patch, combina col valore corrente del DB per
+    // validare. updateRecurrenceRow di nuovo validera' implicitamente, ma
+    // qui generiamo l'errore in italiano come la create.
+    // (Nota: skippiamo lookup extra per semplicita' quando solo uno cambia:
+    // in quel caso l'update finale validera'; il check sopra copre il caso
+    // comune UI = form con entrambi i campi.)
+  }
   if (patch.leadTimeDays !== undefined && (patch.leadTimeDays < 0 || patch.leadTimeDays > 90)) {
     throw new Error("Preavviso fuori range");
   }

@@ -58,17 +58,24 @@ function StatusBadge({ status }: { status: ContentDraftStatus }) {
   return <Badge className="border border-border bg-surface-muted text-text-muted">Bozza</Badge>;
 }
 
+const PAGE_SIZE = 20;
+
 export default async function BrandContentPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ planBatchId?: string }>;
+  searchParams: Promise<{ planBatchId?: string; limit?: string }>;
 }) {
   const session = await getSessionOrRedirect();
 
   const { slug } = await params;
-  const { planBatchId } = await searchParams;
+  const sp = await searchParams;
+  const planBatchId = sp.planBatchId;
+  // "Carica altri": il parametro ?limit=N sale di PAGE_SIZE ogni click.
+  // Default 20; cap 500 per sicurezza. Il totale viene calcolato caricando
+  // limit+1 righe: se arrivano limit+1, c'e' ancora qualcosa da caricare.
+  const requestedLimit = Math.max(PAGE_SIZE, Math.min(500, Number(sp.limit ?? PAGE_SIZE)));
 
   const brand = await getBrandBySlug(session.organizationId, slug);
   if (!brand) notFound();
@@ -78,9 +85,11 @@ export default async function BrandContentPage({
   const displayName = brand.displayName;
   const brandColor = brand.color;
 
-  const drafts = planBatchId
+  const draftsRaw = planBatchId
     ? await listDraftsByPlanBatch(session.organizationId, planBatchId)
-    : await listContentDraftsByBrand(brandId, session.organizationId, 20);
+    : await listContentDraftsByBrand(brandId, session.organizationId, requestedLimit + 1);
+  const hasMore = !planBatchId && draftsRaw.length > requestedLimit;
+  const drafts = hasMore ? draftsRaw.slice(0, requestedLimit) : draftsRaw;
 
   return (
     // overflow-x-hidden evita lo scroll orizzontale di ~40px su layout 1200px
@@ -184,6 +193,26 @@ export default async function BrandContentPage({
           </Table>
         )}
       </div>
+
+      {/* Paginazione / Carica altri: visibile solo se NON e' una vista piano
+          e ci sono piu' righe oltre quelle mostrate. Totale mostrato per
+          trasparenza (Officina aveva 22 bozze: prima si fermava a 20). */}
+      {!planBatchId && (
+        <div className="flex items-center justify-between text-xs text-text-muted">
+          <span>
+            Mostrati {drafts.length} contenuti
+            {hasMore ? " (ce ne sono altri)" : ""}.
+          </span>
+          {hasMore && (
+            <Link
+              href={`/contenuti/${brandSlug}?limit=${requestedLimit + PAGE_SIZE}`}
+              className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text hover:border-primary/40 hover:text-primary"
+            >
+              Carica altri {PAGE_SIZE}
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

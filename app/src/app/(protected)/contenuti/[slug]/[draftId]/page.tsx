@@ -78,6 +78,10 @@ export default async function DraftDetailPage({
   const session = await getSessionOrRedirect();
 
   const { slug, draftId } = await params;
+  // UUID gate: id non-UUID farebbe throw "invalid UUID syntax" dal DB
+  // -> error boundary con messaggio tecnico. Gestiamolo come notFound().
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!UUID_RE.test(draftId)) notFound();
   const draft = await getContentDraft(draftId, session.organizationId);
   if (!draft) notFound();
 
