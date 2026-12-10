@@ -86,18 +86,90 @@ export async function insertFalVideoJob(input: {
 
 export async function getFalVideoJobById(
   jobId: string,
+  // null = bypass tenant filter. SOLO server-side (webhook/cron), mai action user.
+  organizationId: string | null,
+): Promise<FalVideoJobRow | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  let q = admin.from("fal_video_jobs").select(SELECT_COLS).eq("id", jobId);
+  if (organizationId !== null) q = q.eq("organization_id", organizationId);
+  const { data, error } = await q.maybeSingle();
+  if (error) throw new Error(`getFalVideoJobById: ${error.message}`);
+  return data ? rowToJob(data) : null;
+}
+
+/** Ultimo job (qualsiasi stato) per una bozza. Serve alla pagina della
+ * bozza per mostrare lo stato del video AI in corso dopo un reload. */
+export async function getLatestFalVideoJobForDraft(
   organizationId: string,
+  draftId: string,
 ): Promise<FalVideoJobRow | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { data, error } = await admin
     .from("fal_video_jobs")
     .select(SELECT_COLS)
-    .eq("id", jobId)
     .eq("organization_id", organizationId)
+    .eq("draft_id", draftId)
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
-  if (error) throw new Error(`getFalVideoJobById: ${error.message}`);
+  if (error) throw new Error(`getLatestFalVideoJobForDraft: ${error.message}`);
   return data ? rowToJob(data) : null;
+}
+
+/** Trova job per requestId fal. Usato dal webhook fal. Nessun tenant filter. */
+export async function getFalVideoJobByRequestId(
+  requestId: string,
+): Promise<FalVideoJobRow | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const { data, error } = await admin
+    .from("fal_video_jobs")
+    .select(SELECT_COLS)
+    .eq("request_id", requestId)
+    .maybeSingle();
+  if (error) throw new Error(`getFalVideoJobByRequestId: ${error.message}`);
+  return data ? rowToJob(data) : null;
+}
+
+/** Lista job pending (queued/in_progress) piu' vecchi di `olderThanSec`.
+ * Usata dal cron di recovery (cross-tenant). */
+export async function listPendingFalVideoJobs(
+  olderThanSec: number = 0,
+): Promise<FalVideoJobRow[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const cutoff = new Date(Date.now() - olderThanSec * 1000).toISOString();
+  const { data, error } = await admin
+    .from("fal_video_jobs")
+    .select(SELECT_COLS)
+    .in("status", ["queued", "in_progress"])
+    .lte("created_at", cutoff)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`listPendingFalVideoJobs: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map(rowToJob);
+}
+
+/** Lista job pending per org (per Diagnostica orfani). */
+export async function listPendingFalVideoJobsByOrg(
+  organizationId: string,
+  olderThanMinutes: number = 5,
+): Promise<FalVideoJobRow[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000).toISOString();
+  const { data, error } = await admin
+    .from("fal_video_jobs")
+    .select(SELECT_COLS)
+    .eq("organization_id", organizationId)
+    .in("status", ["queued", "in_progress"])
+    .lte("created_at", cutoff)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`listPendingFalVideoJobsByOrg: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map(rowToJob);
 }
 
 export async function updateFalVideoJobStatus(input: {

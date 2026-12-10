@@ -31,6 +31,10 @@ export type SubmitVideoInput = {
   // Se true: endpoint text-to-video (es. Kling 3 pro text-to-video).
   // image_url viene omesso.
   textOnly?: boolean;
+  // URL public del nostro endpoint webhook. Se presente, fal.ai la invoca
+  // al completamento (POST con request_id). Lato nostro completiamo il
+  // job senza dipendere dal polling della pagina aperta dell'utente.
+  webhookUrl?: string;
 };
 
 export type SubmitVideoResult = {
@@ -52,9 +56,13 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
     if (!input.textOnly) {
       payload["image_url"] = input.imageUrl;
     }
-    const { request_id } = (await fal.queue.submit(modelId, {
-      input: payload,
-    })) as { request_id: string };
+    const submitOptions: Record<string, unknown> = { input: payload };
+    // webhookUrl: fal invia POST al completamento. Se omesso, serve polling.
+    if (input.webhookUrl) submitOptions["webhookUrl"] = input.webhookUrl;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { request_id } = (await fal.queue.submit(modelId, submitOptions as any)) as {
+      request_id: string;
+    };
     if (!request_id) {
       throw new FalApiError(502, "fal.ai video non ha restituito request_id.");
     }

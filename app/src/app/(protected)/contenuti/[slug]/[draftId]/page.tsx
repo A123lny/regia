@@ -26,6 +26,7 @@ import {
   listMediaAssetsByBrand,
   listTemplatesForBrand,
 } from "@/modules/m04-media/public";
+import { getLatestFalVideoJobForDraft } from "@/modules/m04-media/server";
 import { getBrandBySlug } from "@/modules/m02-brand/public";
 import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";
@@ -85,13 +86,24 @@ export default async function DraftDetailPage({
   const draft = await getContentDraft(draftId, session.organizationId);
   if (!draft) notFound();
 
-  // Immagine allegata + libreria disponibile per il picker
-  const [currentAsset, brand] = await Promise.all([
+  // Immagine allegata + libreria disponibile per il picker.
+  // Plus: ultimo job video fal (per mostrare lo stato "in elaborazione"
+  // anche dopo reload — Blocco AB fix async flow).
+  const [currentAsset, brand, pendingVideoJob] = await Promise.all([
     draft.mediaAssetId
       ? getMediaAssetById(session.organizationId, draft.mediaAssetId)
       : Promise.resolve(null),
     getBrandBySlug(session.organizationId, slug),
+    getLatestFalVideoJobForDraft(session.organizationId, draftId).catch(() => null),
   ]);
+  // Server component: Date.now() e' accettabile a render-time (il valore
+  // viene cristallizzato nel render SSR, l'utente vedra' lo stesso valore
+  // fino al prossimo page load).
+  // eslint-disable-next-line react-hooks/purity
+  const nowMs = Date.now();
+  const pendingVideoJobAgeMinutes = pendingVideoJob
+    ? Math.floor((nowMs - new Date(pendingVideoJob.createdAt).getTime()) / 60000)
+    : 0;
   const availableAssets = brand
     ? await listMediaAssetsByBrand(session.organizationId, brand.id, 200)
     : [];
@@ -169,6 +181,24 @@ export default async function DraftDetailPage({
 
       {/* Anteprima link tracciati (compare solo se il testo contiene URL) */}
       <UtmPreviewCard text={draft.generatedText} brandSlug={slug} draftId={draft.id} />
+
+      {/* Badge stato video AI in corso: visibile anche dopo reload. */}
+      {pendingVideoJob &&
+        (pendingVideoJob.status === "queued" || pendingVideoJob.status === "in_progress") && (
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">
+            <div className="flex items-center gap-2 font-medium">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
+              Video AI in elaborazione (da {pendingVideoJobAgeMinutes} min). Verrà allegato
+              automaticamente quando pronto; puoi chiudere la pagina.
+            </div>
+          </div>
+        )}
+      {pendingVideoJob && pendingVideoJob.status === "failed" && !currentAsset && (
+        <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+          Video AI fallito: {pendingVideoJob.errorMessage ?? "errore sconosciuto"}. Riprova dal
+          picker.
+        </div>
+      )}
 
       {/* +: media picker (non su rejected/published) */}
       {draft.status !== "rejected" && draft.status !== "published" && (

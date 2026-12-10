@@ -16,26 +16,35 @@ export const DEFAULT_VARIANT_LABELS: Record<DefaultVariant, string> = {
   reel_15s_multi: "Reel 15s multi-clip (2-4 media + musica)",
 };
 
-// Tracce musicali royalty-free preimpostate (volume basso 10%). Sostituire
-// con URL reali ospitati sul CDN / Supabase storage pubblico.
-// Per ora placeholder: la UI permette di scegliere ma puo' essere "nessuna".
+// Tracce musicali royalty-free preimpostate (volume basso 10%).
+//
+// NB Blocco AB: Mixkit.co ora blocca il download da scraper (403). Per rendere
+// il Reel multi-clip affidabile, le tracce vanno ospitate sul nostro bucket
+// Supabase pubblico "public-assets" (o equivalente). Finche' non sono
+// caricate, la musica viene "degradata gentilmente": render parte senza
+// musica invece di fallire (vedi reelMultiClipSource: musicUrl opzionale).
+//
+// TODO Owner: caricare 3 mp3 royalty-free (es. pixabay.com/music/) nel bucket
+// content-media/public/music/ e aggiornare REEL_MUSIC_PRESETS con le URL
+// firmate a lunga scadenza.
 export const REEL_MUSIC_PRESETS = [
-  { id: "none", label: "Nessuna", url: null as string | null },
+  { id: "none", label: "Nessuna (consigliato per ora)", url: null as string | null },
   {
     id: "upbeat",
-    label: "Upbeat (ritmo allegro)",
-    // Mixkit free track - royalty-free per uso commerciale senza attribuzione.
-    url: "https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3",
+    label: "Upbeat (ritmo allegro) — richiede upload bucket",
+    // Placeholder: URL sostituita da variabile env NEXT_PUBLIC_REEL_MUSIC_UPBEAT
+    // se configurata. Il server fa fallback a null se host non raggiungibile.
+    url: process.env["NEXT_PUBLIC_REEL_MUSIC_UPBEAT"] || null,
   },
   {
     id: "cinematic",
-    label: "Cinematica (atmosfera)",
-    url: "https://assets.mixkit.co/music/preview/mixkit-serene-view-443.mp3",
+    label: "Cinematica (atmosfera) — richiede upload bucket",
+    url: process.env["NEXT_PUBLIC_REEL_MUSIC_CINEMATIC"] || null,
   },
   {
     id: "corporate",
-    label: "Corporate (energico)",
-    url: "https://assets.mixkit.co/music/preview/mixkit-driving-ambition-32.mp3",
+    label: "Corporate (energico) — richiede upload bucket",
+    url: process.env["NEXT_PUBLIC_REEL_MUSIC_CORPORATE"] || null,
   },
 ];
 
@@ -567,19 +576,21 @@ export function reelMultiClipSource(
         trim_duration: CLIP_DURATION,
       });
     } else {
-      // Foto con Ken Burns: zoom lento su scale animata.
+      // Foto con Ken Burns: immagine a 100% + scale animation da 1.0 a 1.1
+      // (zoom lento). Blocco AB fix: prima avevo width/height 110% + anchor
+      // 50% che poteva uscire fuori dal canvas e apparire "nera".
       elements.push({
         name: `clip_${i + 1}`,
         type: "image",
         track: 1,
         time: startAt,
         duration: CLIP_DURATION,
-        x_anchor: "50%",
-        y_anchor: "50%",
-        x: "50%",
-        y: "50%",
-        width: "110%",
-        height: "110%",
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
+        width: "100%",
+        height: "100%",
         fit: "cover",
         source: clip.url,
         animations: [
@@ -587,7 +598,7 @@ export function reelMultiClipSource(
             type: "scale",
             scope: "element",
             start_scale: 1.0,
-            end_scale: 1.12,
+            end_scale: 1.08,
             duration: CLIP_DURATION,
             easing: "linear",
           },

@@ -273,6 +273,17 @@ export async function startFalVideoAction(input: {
   prompt = prompt.slice(0, 2000);
 
   const aspectRatio = input.aspectRatio ?? "9:16";
+  // Webhook URL: se configurato, fal invoca il nostro endpoint al
+  // completamento. Senza webhook il video verrebbe salvato solo se
+  // l'utente ricarica la bozza (polling UI) o tramite cron recovery.
+  const appUrl =
+    process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
+    (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
+  const webhookSecret = process.env["FAL_WEBHOOK_SECRET"];
+  const webhookUrl =
+    appUrl && webhookSecret
+      ? `${appUrl}/api/fal/video-webhook?token=${encodeURIComponent(webhookSecret)}`
+      : undefined;
   let submit;
   try {
     submit = await submitVideoJob({
@@ -284,6 +295,7 @@ export async function startFalVideoAction(input: {
       aspectRatio,
       modelId: effectiveModel,
       textOnly: !!input.textOnly,
+      ...(webhookUrl && { webhookUrl }),
     });
   } catch (err) {
     console.error("[fal-video] submit failed", {
@@ -344,22 +356,25 @@ export async function startFalVideoAction(input: {
   return { ok: true, jobId: job.id, requestId: submit.requestId };
 }
 
-export async function getFalVideoJobStatusAction(input: {
-  jobId: string;
-}): Promise<VideoStatusResult> {
-  const session = await getSessionOrRedirect();
-  try {
-    requireCapability(session, "content.generate");
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
+/**
+ * Core: dato un job fal_video_jobs id, pulisce su fal, scarica, salva su
+ * bucket, attacca alla bozza. Idempotente: se gia' succeeded ritorna presto.
+ * Usata da: status action (polling UI), webhook fal, cron recovery.
+ */
+export async function completeFalVideoJob(jobId: string): Promise<{
+  ok: boolean;
+  status: "queued" | "in_progress" | "succeeded" | "failed";
+  outputUrl: string | null;
+  assetId: string | null;
+  errorMessage: string | null;
+}> {
+  const job = await getFalVideoJobById(jobId, null);
+  if (!job) {
+    return { ok: false, status: "failed", outputUrl: null, assetId: null, errorMessage: "Job non trovato" };
   }
-  const job = await getFalVideoJobById(input.jobId, session.organizationId);
-  if (!job) return { ok: false, error: "Job non trovato." };
-
   if (job.status === "succeeded" || job.status === "failed") {
     return {
       ok: true,
-      jobId: job.id,
       status: job.status,
       outputUrl: job.outputUrl,
       assetId: job.assetId,
@@ -367,16 +382,18 @@ export async function getFalVideoJobStatusAction(input: {
     };
   }
 
-  // Poll fal
+  console.log("[fal-video] complete poll", { jobId, requestId: job.requestId, model: job.modelId });
+
   let s;
   try {
     s = await getVideoJobStatus(job.requestId);
   } catch (err) {
-    return { ok: false, error: mapErr(err) };
+    const msg = err instanceof Error ? err.message : "Errore polling fal.";
+    console.error("[fal-video] poll error", { jobId, msg });
+    return { ok: false, status: "in_progress", outputUrl: null, assetId: null, errorMessage: msg };
   }
 
   if (s.status === "succeeded") {
-    // Download + save
     let asset;
     try {
       asset = await downloadAndSaveVideo({
@@ -389,23 +406,13 @@ export async function getFalVideoJobStatusAction(input: {
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Errore salvataggio video.";
-      await updateFalVideoJobStatus({
-        jobId: job.id,
-        status: "failed",
-        errorMessage: msg,
-      });
-      return {
-        ok: true,
-        jobId: job.id,
-        status: "failed",
-        outputUrl: null,
-        assetId: null,
-        errorMessage: msg,
-      };
+      console.error("[fal-video] save error", { jobId, msg });
+      await updateFalVideoJobStatus({ jobId: job.id, status: "failed", errorMessage: msg });
+      return { ok: false, status: "failed", outputUrl: null, assetId: null, errorMessage: msg };
     }
     if (job.draftId) {
       try {
-        await setDraftMediaAsset(session.organizationId, job.draftId, asset.id);
+        await setDraftMediaAsset(job.organizationId, job.draftId, asset.id);
       } catch {
         // non blocca
       }
@@ -417,10 +424,10 @@ export async function getFalVideoJobStatusAction(input: {
       durationSeconds: s.durationSeconds ?? null,
       assetId: asset.id,
     });
+    console.log("[fal-video] succeeded", { jobId, assetId: asset.id });
     if (job.draftId) revalidatePath(`/contenuti`);
     return {
       ok: true,
-      jobId: job.id,
       status: "succeeded",
       outputUrl: s.videoUrl,
       assetId: asset.id,
@@ -433,26 +440,37 @@ export async function getFalVideoJobStatusAction(input: {
       status: "failed",
       errorMessage: s.errorMessage,
     });
-    return {
-      ok: true,
-      jobId: job.id,
-      status: "failed",
-      outputUrl: null,
-      assetId: null,
-      errorMessage: s.errorMessage,
-    };
+    console.warn("[fal-video] failed", { jobId, err: s.errorMessage });
+    return { ok: true, status: "failed", outputUrl: null, assetId: null, errorMessage: s.errorMessage };
   }
   // in_progress o queued
   if (s.status !== job.status) {
     await updateFalVideoJobStatus({ jobId: job.id, status: s.status });
   }
+  return { ok: true, status: s.status, outputUrl: null, assetId: null, errorMessage: null };
+}
+
+export async function getFalVideoJobStatusAction(input: {
+  jobId: string;
+}): Promise<VideoStatusResult> {
+  const session = await getSessionOrRedirect();
+  try {
+    requireCapability(session, "content.generate");
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
+  }
+  const job = await getFalVideoJobById(input.jobId, session.organizationId);
+  if (!job) return { ok: false, error: "Job non trovato." };
+
+  const r = await completeFalVideoJob(input.jobId);
+  if (!r.ok && r.errorMessage) return { ok: false, error: r.errorMessage };
   return {
     ok: true,
-    jobId: job.id,
-    status: s.status,
-    outputUrl: null,
-    assetId: null,
-    errorMessage: null,
+    jobId: input.jobId,
+    status: r.status,
+    outputUrl: r.outputUrl,
+    assetId: r.assetId,
+    errorMessage: r.errorMessage,
   };
 }
 

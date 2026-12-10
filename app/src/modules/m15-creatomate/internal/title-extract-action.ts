@@ -72,6 +72,19 @@ export async function extractVisualTitlesAction(input: {
     };
   }
 
+  // Rileva se la bozza riguarda un brand "stazione servizio/officina" per
+  // iniettare il divieto di treni/ferrovie.
+  const lower = (draft.themeInput + " " + text).toLowerCase();
+  const isFuelStation = /eni|carburant|stazione.*servizio|benzin|pompa|gasolio/.test(lower);
+  const isMechanic = /officina|meccanic|gommist|tagliando|revision|freni/.test(lower);
+  const brandHint =
+    isFuelStation
+      ? "\n- VIETATO: parole treno, treni, binari, ferrovia, pendolari del treno. " +
+        "'Stazione' in questo contesto significa stazione di servizio carburante, mai ferroviaria."
+      : isMechanic
+        ? "\n- CONTESTO: questo e' un'officina meccanica. Non menu, non ristorazione, non delivery."
+        : "";
+
   let result;
   try {
     result = await generateText({
@@ -79,17 +92,20 @@ export async function extractVisualTitlesAction(input: {
         "Dato un testo marketing italiano, rispondi SOLO con JSON valido con tre chiavi:\n" +
         '  { "title": "...", "subtitle": "...", "cta": "..." }\n\n' +
         "Regole:\n" +
-        "- title: MAX 6 parole, titolo d'effetto, niente puntini di sospensione,\n" +
-        "  niente punteggiatura finale, niente asterischi o markdown.\n" +
-        "- subtitle: UNA frase completa italiana, MAX 120 caratteri. Niente\n" +
-        '  troncamenti, niente "...", niente ellissi. No asterischi/markdown.\n' +
-        '- cta: max 4 parole, imperativa ("Scopri", "Prenota", "Vieni a",\n' +
-        '  "Ordina ora"). No punteggiatura, no markdown. Se il testo e\' un\n' +
-        '  avviso neutro, usa "Scopri di piu\'".\n' +
+        "- title: MAX 6 parole, titolo d'effetto in italiano corretto. USA gli\n" +
+        "  apostrofi italiani (l'inverno, l'auto, l'estate, dell'officina). Niente\n" +
+        "  puntini di sospensione, niente punteggiatura finale, niente asterischi\n" +
+        "  o markdown.\n" +
+        "- subtitle: UNA frase completa italiana, MAX 120 caratteri. USA gli\n" +
+        '  apostrofi italiani. Niente troncamenti, niente "...", niente ellissi.\n' +
+        "- cta: max 4 parole, imperativa italiana corretta (\"Scopri\", \"Prenota\",\n" +
+        "  \"Vieni a\", \"Ordina ora\"). No punteggiatura, no markdown. Se il testo\n" +
+        '  è un avviso neutro, usa "Scopri di più".\n' +
         '- PREZZI E NUMERI: sempre in CIFRE, mai in lettere. Scrivi "15 €",\n' +
         '  "20%", "3", non "quindici euro", "venti per cento", "tre".\n' +
-        "- Non inventare dati (nomi, orari, prezzi, luoghi) che non sono nel testo.\n" +
-        "- NIENTE preambolo, NIENTE code fence, NIENTE testo extra: solo il JSON.",
+        "- Non inventare dati (nomi, orari, prezzi, luoghi) che non sono nel testo." +
+        brandHint +
+        "\n- NIENTE preambolo, NIENTE code fence, NIENTE testo extra: solo il JSON.",
       userMessage: `<testo>\n${text.slice(0, 1500)}\n</testo>`,
       maxTokens: 500,
       responseMimeType: "application/json",
@@ -152,15 +168,26 @@ export async function extractVisualTitlesAction(input: {
     };
   }
 
-  // Clamp finale: asterischi/markdown rimossi, max N parole.
-  const cleanTitle = titleRaw
+  // Post-check: reinserisci apostrofi italiani dove il modello li ha omessi.
+  // Pattern comune: "l inverno" -> "l'inverno", "dell auto" -> "dell'auto".
+  function fixApostrophes(s: string): string {
+    return s
+      // l / un / dell / nell / sull / all + spazio + vocale -> con apostrofo
+      .replace(/\b(l|un|dell|nell|sull|all|dall|quell|tutt)\s+([aeiouAEIOUàèéìòóù])/g, "$1'$2")
+      // Normalizza apostrofi typografici in apostrofi semplici per i render.
+      .replace(/[‘’ʼʻ]/g, "'");
+  }
+
+  // Clamp finale: asterischi/markdown rimossi, max N parole. Apostrofi
+  // PRESERVATI (il regex precedente non li tocca).
+  const cleanTitle = fixApostrophes(titleRaw)
     .replace(/[*_`"]/g, "")
     .replace(/[.!?,;:]+$/, "")
     .split(/\s+/)
     .slice(0, 6)
     .join(" ");
-  const cleanSubtitle = subtitleRaw.replace(/[*_`]/g, "").slice(0, 120);
-  const cleanCta = (ctaRaw || "Scopri di più")
+  const cleanSubtitle = fixApostrophes(subtitleRaw).replace(/[*_`]/g, "").slice(0, 120);
+  const cleanCta = fixApostrophes(ctaRaw || "Scopri di più")
     .replace(/[*_`"]/g, "")
     .replace(/[.!?,;:]+$/, "")
     .split(/\s+/)

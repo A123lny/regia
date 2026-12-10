@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { DiagnosticaClient } from "./diagnostica-client";
 import { OrphansPanel } from "./orphans-panel";
+import { FalVideoOrphansPanel } from "./fal-video-orphans-panel";
 
 export const metadata: Metadata = { title: "Diagnostica" };
 
@@ -33,6 +34,7 @@ export default async function DiagnosticaPage() {
       </header>
       <DiagnosticaClient />
       <OrphansPanel />
+      <FalVideoOrphansPanel />
     </div>
   );
 }

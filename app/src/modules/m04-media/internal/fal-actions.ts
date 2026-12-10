@@ -199,8 +199,10 @@ export async function generateAiPreviews(input: {
   // Rispetta prompt utente se non vuoto: aggiunge solo i vincoli negativi
   // fissi (no text / no logos) che fal.ai gradisce per evitare watermark.
   const userPrompt = (input.customPrompt ?? "").trim();
-  const prompt = userPrompt
-    ? `${userPrompt}. No text, no letters, no words, no logos, no signage, no watermark.`
+  // Strip punteggiatura finale per evitare "logos.. No text" doppio punto.
+  const userPromptNoFinalPunct = userPrompt.replace(/[.!?;:,\s]+$/u, "");
+  const prompt = userPromptNoFinalPunct
+    ? `${userPromptNoFinalPunct}. No text, no letters, no words, no logos, no signage, no watermark.`
     : auto.prompt;
   const { size, loraUrl } = auto;
 
