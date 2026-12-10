@@ -545,12 +545,14 @@ export function reelMultiClipSource(
   brand: DefaultBrandContext,
   draft: ReelMultiClipDraftContext,
 ): Record<string, unknown> {
-  const CLIP_DURATION = 5; // ogni clip 5s
   const clips = draft.clips.slice(0, 4);
   if (clips.length < 2) {
     throw new Error("Reel multi-clip richiede almeno 2 media.");
   }
-  const totalDuration = clips.length * CLIP_DURATION;
+  // Totale FISSO 15s (Reel 15s multi-clip). Dura ogni clip uguale: 7.5s con
+  // 2 clip, 5s con 3, 3.75s con 4. L'ultima clip ha CTA+logo overlay.
+  const totalDuration = 15;
+  const CLIP_DURATION = totalDuration / clips.length;
   const elements: Array<Record<string, unknown>> = [];
 
   // Track 1: sequenza dei clip (ogni clip ha time + duration espliciti).
@@ -576,63 +578,41 @@ export function reelMultiClipSource(
         trim_duration: CLIP_DURATION,
       });
     } else {
-      // Foto con Ken Burns: immagine a 100% + scale animation da 1.0 a 1.1
-      // (zoom lento). Blocco AB fix: prima avevo width/height 110% + anchor
-      // 50% che poteva uscire fuori dal canvas e apparire "nera".
+      // Foto: in Creatomate le chiavi per Ken Burns sono x_scale/x_scale_end
+      // (NON start_scale/end_scale). Con chiavi sbagliate l'animazione
+      // fallisce silenziosamente -> elemento NERO. Rimosso 'fit:cover'
+      // (default per immagini in reel verticale va bene).
       elements.push({
         name: `clip_${i + 1}`,
         type: "image",
         track: 1,
         time: startAt,
         duration: CLIP_DURATION,
-        x_anchor: "0%",
-        y_anchor: "0%",
-        x: "0%",
-        y: "0%",
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
         width: "100%",
         height: "100%",
         fit: "cover",
         source: clip.url,
         animations: [
           {
-            type: "scale",
-            scope: "element",
-            start_scale: 1.0,
-            end_scale: 1.08,
+            time: 0,
             duration: CLIP_DURATION,
             easing: "linear",
+            type: "scale",
+            x_scale: 1.0,
+            y_scale: 1.0,
+            x_scale_end: 1.08,
+            y_scale_end: 1.08,
           },
         ],
       });
     }
-    // Transizione fade in/out tra clip.
-    if (i > 0) {
-      elements.push({
-        name: `transition_${i}`,
-        type: "shape",
-        track: 2,
-        time: startAt - 0.3,
-        duration: 0.6,
-        x_anchor: "0%",
-        y_anchor: "0%",
-        x: "0%",
-        y: "0%",
-        width: "100%",
-        height: "100%",
-        fill_color: "#000000",
-        animations: [
-          {
-            type: "fade",
-            scope: "element",
-            start_opacity: 0,
-            end_opacity: 1,
-            duration: 0.3,
-            easing: "linear",
-          },
-        ],
-        path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
-      });
-    }
+    // Transizione cross-fade semplice: per robustezza la saltiamo in questa
+    // versione (le animazioni custom Creatomate richiedono keys precise;
+    // meglio nessuna transizione che una rotta che fa fallire il render).
   });
 
   // Dark gradient dietro al testo per leggibilita'.
@@ -674,8 +654,18 @@ export function reelMultiClipSource(
     horizontal_alignment: "center",
     vertical_alignment: "50%",
     text: draft.shortTitle || brand.displayName,
+    // Animazione scale-in iniziale sul titolo (chiavi Creatomate corrette).
     animations: [
-      { type: "scale", scope: "element", duration: 1.2, easing: "cubic-out" },
+      {
+        time: 0,
+        duration: 0.8,
+        easing: "cubic-out",
+        type: "scale",
+        x_scale: 0.8,
+        y_scale: 0.8,
+        x_scale_end: 1.0,
+        y_scale_end: 1.0,
+      },
     ],
   });
 

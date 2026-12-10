@@ -152,9 +152,40 @@ export async function completeFalVideoJob(jobId: string): Promise<{
     }
     if (job.draftId) {
       try {
-        await setDraftMediaAsset(job.organizationId, job.draftId, asset.id);
-      } catch {
-        // non blocca
+        // No-overwrite guard: se la bozza ha gia' un media allegato (quello
+        // attualmente in media_asset_id) e quel media e' stato caricato
+        // DOPO la creazione del job, non sovrascrivere. Il nuovo video
+        // resta salvato solo in Libreria (asset.id gia' insertato sopra).
+        // L'utente puo' allegarlo manualmente dal picker.
+        const { getContentDraft } = await import("@/modules/m03-editorial/public");
+        const currentDraft = await getContentDraft(job.draftId, job.organizationId);
+        let shouldAttach = true;
+        if (currentDraft?.mediaAssetId) {
+          const { getMediaAssetById } = await import("./media-assets-repo");
+          const current = await getMediaAssetById(
+            job.organizationId,
+            currentDraft.mediaAssetId,
+          );
+          if (current && new Date(current.uploadedAt) > new Date(job.createdAt)) {
+            shouldAttach = false;
+            console.log("[fal-video] skip attach (newer media already on draft)", {
+              jobId: job.id,
+              draftId: job.draftId,
+              currentAssetId: current.id,
+              currentAssetUploadedAt: current.uploadedAt,
+              jobCreatedAt: job.createdAt,
+            });
+          }
+        }
+        if (shouldAttach) {
+          await setDraftMediaAsset(job.organizationId, job.draftId, asset.id);
+        }
+      } catch (err) {
+        console.warn("[fal-video] attach check failed, proceeding with no-attach", {
+          jobId: job.id,
+          err: err instanceof Error ? err.message : String(err),
+        });
+        // Non sovrascrivere di default in caso di dubbio: il video resta in Libreria.
       }
     }
     await updateFalVideoJobStatus({

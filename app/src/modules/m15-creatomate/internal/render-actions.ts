@@ -639,6 +639,18 @@ export async function startCreatomateDefaultRender(input: {
     } as Parameters<typeof sourceForVariant>[2],
   );
 
+  // Log diagnostico: il RenderScript inviato a Creatomate. Per Reel multi-clip
+  // in particolare: permette di verificare che foto siano type=image, che
+  // CTA+logo siano presenti, che le URL firmate siano complete.
+  if (input.variant === "reel_15s_multi") {
+    console.log("[creatomate] reel_15s_multi source JSON", {
+      brandSlug: brand.slug,
+      clips: resolvedClips.length,
+      hasMusic: Boolean(input.musicKey && input.musicKey !== "none"),
+      source: JSON.stringify(source).slice(0, 4000),
+    });
+  }
+
   let r;
   try {
     r = await createRender({

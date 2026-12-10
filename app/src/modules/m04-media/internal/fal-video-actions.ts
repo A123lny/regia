@@ -275,8 +275,9 @@ export async function startFalVideoAction(input: {
 
   const aspectRatio = input.aspectRatio ?? "9:16";
   // Webhook URL: se configurato, fal invoca il nostro endpoint al
-  // completamento. Senza webhook il video verrebbe salvato solo se
-  // l'utente ricarica la bozza (polling UI) o tramite cron recovery.
+  // completamento. Senza webhook il video viene salvato solo quando
+  // l'utente riapre la bozza (auto-recover on page load) o tramite
+  // Diagnostica orfani.
   const appUrl =
     process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
     (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
@@ -285,6 +286,14 @@ export async function startFalVideoAction(input: {
     appUrl && webhookSecret
       ? `${appUrl}/api/fal/video-webhook?token=${encodeURIComponent(webhookSecret)}`
       : undefined;
+  // Log DIAGNOSTICO: senza webhookUrl il job resta pending finche' l'utente
+  // non riapre la bozza o apre Diagnostica. L'Owner deve configurare le
+  // env NEXT_PUBLIC_APP_URL + FAL_WEBHOOK_SECRET su Vercel.
+  console.log("[fal-video] webhook config", {
+    appUrlConfigured: !!appUrl,
+    webhookSecretConfigured: !!webhookSecret,
+    webhookUrlPreview: webhookUrl ? webhookUrl.replace(/token=[^&]+/, "token=***") : null,
+  });
   let submit;
   try {
     submit = await submitVideoJob({

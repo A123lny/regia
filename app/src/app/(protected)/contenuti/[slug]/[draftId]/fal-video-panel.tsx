@@ -54,6 +54,10 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
   const [imageModelId, setImageModelId] = useState<ImageModelId>("kling-3-pro");
   const [durationSeconds, setDurationSeconds] = useState<5 | 10>(5);
   const [aspectRatio, setAspectRatio] = useState<"9:16" | "1:1" | "16:9">("9:16");
+  // Adatta a 9:16 anche in image-to-video: forza il modello a croppare
+  // l'immagine di partenza al formato Reel (rinuncia a parte della foto
+  // ma il video eredita 9:16 invece del 3:4 originale).
+  const [forceVertical, setForceVertical] = useState(true);
   const [suggesting, setSuggesting] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -124,7 +128,13 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
         durationSeconds,
         modelKey: mode === "text" ? "kling-3-pro-text" : imageModelId,
         textOnly: mode === "text",
-        ...(mode === "text" && { aspectRatio }),
+        // Image-to-video: se forceVertical -> aspectRatio 9:16 (Kling
+        // croppa l'immagine). Text-to-video: usa il picker.
+        ...(mode === "text"
+          ? { aspectRatio }
+          : forceVertical
+            ? { aspectRatio: "9:16" as const }
+            : {}),
       });
       if (!r.ok) {
         setError(r.error);
@@ -253,6 +263,23 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
             </select>
           </label>
         </div>
+
+        {/* Adatta a 9:16: valido solo in image-to-video. In text mode l'aspect
+            ratio e' gia' scelto nella select "Formato". */}
+        {mode === "image" && (
+          <label className="flex items-center gap-2 text-xs text-text">
+            <input
+              type="checkbox"
+              checked={forceVertical}
+              onChange={(e) => setForceVertical(e.target.checked)}
+              disabled={pending || !!jobId}
+            />
+            <span>
+              Adatta a 9:16 (Reel verticale). Se l&apos;immagine non e&apos; 9:16, il modello
+              la croppa automaticamente.
+            </span>
+          </label>
+        )}
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-medium uppercase tracking-wide text-text-muted">

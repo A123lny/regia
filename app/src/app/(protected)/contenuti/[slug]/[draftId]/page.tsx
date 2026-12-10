@@ -27,6 +27,7 @@ import {
   listTemplatesForBrand,
 } from "@/modules/m04-media/public";
 import { getLatestFalVideoJobForDraft } from "@/modules/m04-media/server";
+import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
 import { getBrandBySlug } from "@/modules/m02-brand/public";
 import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";
@@ -89,12 +90,44 @@ export default async function DraftDetailPage({
   // Immagine allegata + libreria disponibile per il picker.
   // Plus: ultimo job video fal (per mostrare lo stato "in elaborazione"
   // anche dopo reload — Blocco AB fix async flow).
-  const [currentAsset, brand, pendingVideoJob] = await Promise.all([
+  let pendingVideoJob = await getLatestFalVideoJobForDraft(
+    session.organizationId,
+    draftId,
+  ).catch(() => null);
+  // Auto-recover al caricamento: se il job e' ancora in "queued" o
+  // "in_progress" e ha piu' di 30s di vita, polla fal al volo. Serve
+  // perche' sul piano Hobby il cron gira solo 1 volta al giorno, e il
+  // webhook potrebbe non essere arrivato (env non configurate).
+  // completeFalVideoJob e' idempotente e carica il job con filtro tenant
+  // null MA il job appena letto appartiene gia' alla org della sessione.
+  if (
+    pendingVideoJob &&
+    (pendingVideoJob.status === "queued" || pendingVideoJob.status === "in_progress") &&
+    // eslint-disable-next-line react-hooks/purity
+    Date.now() - new Date(pendingVideoJob.createdAt).getTime() > 30_000
+  ) {
+    const pendingJobId = pendingVideoJob.id;
+    try {
+      await completeFalVideoJob(pendingJobId);
+      // Ri-fetch: status aggiornato (se e' passato a succeeded, la bozza
+      // potrebbe avere un nuovo media allegato). Idempotente.
+      pendingVideoJob = await getLatestFalVideoJobForDraft(
+        session.organizationId,
+        draftId,
+      ).catch(() => null);
+    } catch (err) {
+      console.warn("[draft] auto-recover fal video failed", {
+        jobId: pendingJobId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const [currentAsset, brand] = await Promise.all([
     draft.mediaAssetId
       ? getMediaAssetById(session.organizationId, draft.mediaAssetId)
       : Promise.resolve(null),
     getBrandBySlug(session.organizationId, slug),
-    getLatestFalVideoJobForDraft(session.organizationId, draftId).catch(() => null),
   ]);
   // Server component: Date.now() e' accettabile a render-time (il valore
   // viene cristallizzato nel render SSR, l'utente vedra' lo stesso valore
