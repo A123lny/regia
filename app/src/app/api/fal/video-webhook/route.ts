@@ -14,25 +14,35 @@
 //    forzabile da un attaccante che non abbia un request_id valido.
 
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { getFalVideoJobByRequestId } from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-actions";
+import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
 
 export const runtime = "nodejs";
 // Il completamento scarica il video (puo' essere 10-40MB) e lo salva su
 // storage. 60s bastano per video fino a ~50MB su rete Vercel.
 export const maxDuration = 60;
 
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
   const url = new URL(req.url);
-  const token = url.searchParams.get("token");
+  const token = url.searchParams.get("token") ?? "";
   const expected = process.env["FAL_WEBHOOK_SECRET"];
   if (!expected) {
     console.error("[fal-webhook] FAL_WEBHOOK_SECRET non configurato");
-    return NextResponse.json({ ok: false, error: "webhook_not_configured" }, { status: 500 });
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
-  if (!token || token !== expected) {
+  if (!safeEqual(token, expected)) {
     console.warn("[fal-webhook] token invalido");
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+    return NextResponse.json({ ok: false }, { status: 403 });
   }
 
   let body: unknown;

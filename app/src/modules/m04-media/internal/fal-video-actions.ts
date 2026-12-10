@@ -23,7 +23,8 @@ import { getAdminClient } from "@/lib/db/admin";
 import { getMediaAssetById } from "./media-assets-repo";
 import { insertMediaAsset, setDraftMediaAsset } from "./media-assets-repo";
 import { getActiveProviderBySlug } from "./media-providers-repo";
-import { insertFalVideoJob, getFalVideoJobById, updateFalVideoJobStatus } from "./fal-video-repo";
+import { insertFalVideoJob, getFalVideoJobById } from "./fal-video-repo";
+import { completeFalVideoJob } from "./fal-video-core";
 import { submitVideoJob, getVideoJobStatus } from "@/lib/ai/fal-video";
 import {
   FAL_VIDEO_MODEL,
@@ -354,100 +355,6 @@ export async function startFalVideoAction(input: {
   });
 
   return { ok: true, jobId: job.id, requestId: submit.requestId };
-}
-
-/**
- * Core: dato un job fal_video_jobs id, pulisce su fal, scarica, salva su
- * bucket, attacca alla bozza. Idempotente: se gia' succeeded ritorna presto.
- * Usata da: status action (polling UI), webhook fal, cron recovery.
- */
-export async function completeFalVideoJob(jobId: string): Promise<{
-  ok: boolean;
-  status: "queued" | "in_progress" | "succeeded" | "failed";
-  outputUrl: string | null;
-  assetId: string | null;
-  errorMessage: string | null;
-}> {
-  const job = await getFalVideoJobById(jobId, null);
-  if (!job) {
-    return { ok: false, status: "failed", outputUrl: null, assetId: null, errorMessage: "Job non trovato" };
-  }
-  if (job.status === "succeeded" || job.status === "failed") {
-    return {
-      ok: true,
-      status: job.status,
-      outputUrl: job.outputUrl,
-      assetId: job.assetId,
-      errorMessage: job.errorMessage,
-    };
-  }
-
-  console.log("[fal-video] complete poll", { jobId, requestId: job.requestId, model: job.modelId });
-
-  let s;
-  try {
-    s = await getVideoJobStatus(job.requestId);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Errore polling fal.";
-    console.error("[fal-video] poll error", { jobId, msg });
-    return { ok: false, status: "in_progress", outputUrl: null, assetId: null, errorMessage: msg };
-  }
-
-  if (s.status === "succeeded") {
-    let asset;
-    try {
-      asset = await downloadAndSaveVideo({
-        videoUrl: s.videoUrl,
-        organizationId: job.organizationId,
-        brandId: job.brandId,
-        caption: `[Video AI] ${job.prompt.slice(0, 100)}`,
-        tags: ["ai-generated", "fal-ai", "video"],
-        uploadedBy: job.requestedBy,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Errore salvataggio video.";
-      console.error("[fal-video] save error", { jobId, msg });
-      await updateFalVideoJobStatus({ jobId: job.id, status: "failed", errorMessage: msg });
-      return { ok: false, status: "failed", outputUrl: null, assetId: null, errorMessage: msg };
-    }
-    if (job.draftId) {
-      try {
-        await setDraftMediaAsset(job.organizationId, job.draftId, asset.id);
-      } catch {
-        // non blocca
-      }
-    }
-    await updateFalVideoJobStatus({
-      jobId: job.id,
-      status: "succeeded",
-      outputUrl: s.videoUrl,
-      durationSeconds: s.durationSeconds ?? null,
-      assetId: asset.id,
-    });
-    console.log("[fal-video] succeeded", { jobId, assetId: asset.id });
-    if (job.draftId) revalidatePath(`/contenuti`);
-    return {
-      ok: true,
-      status: "succeeded",
-      outputUrl: s.videoUrl,
-      assetId: asset.id,
-      errorMessage: null,
-    };
-  }
-  if (s.status === "failed") {
-    await updateFalVideoJobStatus({
-      jobId: job.id,
-      status: "failed",
-      errorMessage: s.errorMessage,
-    });
-    console.warn("[fal-video] failed", { jobId, err: s.errorMessage });
-    return { ok: true, status: "failed", outputUrl: null, assetId: null, errorMessage: s.errorMessage };
-  }
-  // in_progress o queued
-  if (s.status !== job.status) {
-    await updateFalVideoJobStatus({ jobId: job.id, status: s.status });
-  }
-  return { ok: true, status: s.status, outputUrl: null, assetId: null, errorMessage: null };
 }
 
 export async function getFalVideoJobStatusAction(input: {

@@ -12,38 +12,70 @@
 // Verifichiamo quello: se manca, 403.
 
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { listPendingFalVideoJobs } from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-actions";
+import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+/** Confronto constant-time: previene timing attack sulla comparazione del
+ * secret. Entrambe le stringhe devono avere la stessa lunghezza; se no,
+ * ritorna false subito. */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   const cronSecret = process.env["CRON_SECRET"];
-  // Se CRON_SECRET e' settato, richiedi header Authorization: Bearer <secret>.
-  // Senza secret (ambienti di sviluppo), permettiamo call manuale.
-  if (cronSecret && auth !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+  const isProd = process.env["NODE_ENV"] === "production";
+  // Fail-closed: in produzione il secret DEVE esistere ed essere matchato
+  // (constant-time compare). In dev senza secret permettiamo call manuale
+  // per facilitare i test locali.
+  const expected = cronSecret ? `Bearer ${cronSecret}` : null;
+  if (isProd) {
+    if (!expected || !safeEqual(auth, expected)) {
+      return NextResponse.json({ ok: false }, { status: 403 });
+    }
+  } else if (expected && !safeEqual(auth, expected)) {
+    return NextResponse.json({ ok: false }, { status: 403 });
   }
 
   // Processa job pending >= 120s (2 min): abbastanza perche' il webhook
   // sia partito prima della nostra interferenza, e perche' job appena
   // creati non vengano pollati prima del tempo.
   const jobs = await listPendingFalVideoJobs(120);
-  const results: Array<{ jobId: string; status: string; error?: string }> = [];
+  let succeeded = 0;
+  let failed = 0;
+  let errors = 0;
   for (const job of jobs.slice(0, 20)) {
     try {
       const r = await completeFalVideoJob(job.id);
-      results.push({ jobId: job.id, status: r.status });
-    } catch (err) {
-      results.push({
-        jobId: job.id,
-        status: "error",
-        error: err instanceof Error ? err.message : "unknown",
-      });
+      if (r.status === "succeeded") succeeded++;
+      else if (r.status === "failed") failed++;
+    } catch {
+      errors++;
     }
   }
-  console.log("[cron/fal-video-recovery] done", { total: jobs.length, processed: results.length });
-  return NextResponse.json({ ok: true, totalPending: jobs.length, processed: results });
+  // Non esporre jobId o message nella risposta pubblica (possibile exposure
+  // di tenant data se l'auth venisse aggirata). I dettagli vanno nei logs.
+  console.log("[cron/fal-video-recovery] done", {
+    totalPending: jobs.length,
+    succeeded,
+    failed,
+    errors,
+  });
+  return NextResponse.json({
+    ok: true,
+    totalPending: jobs.length,
+    succeeded,
+    failed,
+    errors,
+  });
 }

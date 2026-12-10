@@ -13,7 +13,7 @@
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
 import { listPendingFalVideoJobsByOrg } from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-actions";
+import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
 
 export type PendingVideoJobRow = {
   jobId: string;
