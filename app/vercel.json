@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/fal-video-recovery",
-      "schedule": "*/2 * * * *"
+      "schedule": "0 */6 * * *"
     }
   ]
 }

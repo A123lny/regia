@@ -12,7 +12,10 @@
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
-import { listPendingFalVideoJobsByOrg } from "@/modules/m04-media/internal/fal-video-repo";
+import {
+  listPendingFalVideoJobsByOrg,
+  getFalVideoJobById,
+} from "@/modules/m04-media/internal/fal-video-repo";
 import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
 
 export type PendingVideoJobRow = {
@@ -59,7 +62,6 @@ export async function recoverFalVideoJobAction(jobId: string): Promise<RecoverRe
   requireCapability(session, "team.manage");
   // completeFalVideoJob carica il job con il filtro tenant=null (bypass),
   // ma controlliamo manualmente la tenancy qui prima di invocarlo.
-  const { getFalVideoJobById } = await import("@/modules/m04-media/internal/fal-video-repo");
   const job = await getFalVideoJobById(jobId, session.organizationId);
   if (!job) return { ok: false, error: "Job non trovato o non appartiene alla tua org." };
   try {
