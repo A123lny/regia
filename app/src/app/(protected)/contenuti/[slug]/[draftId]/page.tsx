@@ -267,10 +267,10 @@ export default async function DraftDetailPage({
         <div className="rounded-lg border border-border bg-surface p-4">
           <h3 className="mb-2 text-sm font-medium text-text">Media pubblicato</h3>
           {currentAsset.contentType?.startsWith("video/") ? (
+            // Video allegato pubblicato: audio attivo (Veo 3.1 lo produce nativamente).
             <video
               src={currentAsset.signedUrl}
               controls
-              muted
               playsInline
               preload="metadata"
               className="max-h-64 rounded-md border border-border object-contain"

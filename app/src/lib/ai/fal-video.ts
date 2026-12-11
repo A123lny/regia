@@ -47,12 +47,25 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const modelId = input.modelId ?? FAL_VIDEO_MODEL;
+    // Veo 3.1: endpoint ha parametri leggermente diversi da Kling.
+    //  - duration fissa 8s (il modello la gestisce internamente, non va passata)
+    //  - resolution: "1080p" (consigliato) o "720p" fallback
+    //  - enable_audio: true per audio ambiente nativo
+    //  - aspect_ratio supportato (9:16, 1:1, 16:9)
+    const isVeo = modelId.startsWith("fal-ai/veo3");
     // Text-to-video: NIENTE image_url. Image-to-video: image_url obbligatorio.
     const payload: Record<string, unknown> = {
       prompt: input.prompt.slice(0, 2000),
-      duration: input.durationSeconds ?? FAL_VIDEO_DEFAULT_DURATION_S,
       aspect_ratio: input.aspectRatio ?? "9:16",
     };
+    if (isVeo) {
+      payload["resolution"] = "1080p";
+      payload["enable_audio"] = true;
+      // Veo non accetta un parametro duration arbitrario: la durata e'
+      // fissata dal modello (8s). Non lo passiamo.
+    } else {
+      payload["duration"] = input.durationSeconds ?? FAL_VIDEO_DEFAULT_DURATION_S;
+    }
     if (!input.textOnly) {
       payload["image_url"] = input.imageUrl;
     }

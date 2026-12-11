@@ -27,31 +27,54 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
 };
 
 // ─── Video (image-to-video + text-to-video) ─────────────────────────────
-// Modelli image-to-video esposti all'Owner: economico, Kling 2.5 Turbo Pro,
-// Kling 3 Pro (default consigliato per qualita').
+// Modelli esposti all'Owner:
+//  - Veo 3.1 con audio: DEFAULT consigliato (Google Veo via fal.ai, audio
+//    nativo). Prima scelta per qualita' + audio ambiente.
+//  - Kling 3 Pro: seconda scelta (no audio, ottima qualita' video).
+//  - Kling 2.5 Turbo Pro: economico medio.
+//  - Kling v2 master "Economico": test, costo minimo.
 export type FalVideoModelId =
+  | "fal-ai/veo3.1/image-to-video"
+  | "fal-ai/veo3.1/text-to-video"
   | "fal-ai/kling-video/v2/master/image-to-video"
   | "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
   | "fal-ai/kling-video/v3/pro/image-to-video"
   | "fal-ai/kling-video/v3/pro/text-to-video";
 
-// Default retrocompat per codice legacy: resta kling v2 master image.
+// Default retrocompat per codice legacy.
 export const FAL_VIDEO_MODEL: FalVideoModelId = "fal-ai/kling-video/v2/master/image-to-video";
-export const FAL_VIDEO_COST_USD = 0.1; // stima per 5s (default economico)
+export const FAL_VIDEO_COST_USD = 0.1;
 
 // Costo per secondo per ciascun modello (listino fal.ai al 2026-12).
+// Veo 3.1 con audio: ~$0.40/s (8s = $3.20). Kling 3 Pro ~$0.22/s.
 export const FAL_VIDEO_COST_PER_SECOND_USD: Record<FalVideoModelId, number> = {
+  "fal-ai/veo3.1/image-to-video": 0.4,
+  "fal-ai/veo3.1/text-to-video": 0.4,
   "fal-ai/kling-video/v2/master/image-to-video": 0.02,
   "fal-ai/kling-video/v2.5-turbo/pro/image-to-video": 0.07,
   "fal-ai/kling-video/v3/pro/image-to-video": 0.22,
   "fal-ai/kling-video/v3/pro/text-to-video": 0.22,
 };
 
+// Modelli che PRODUCONO AUDIO nativamente. L'UI mostra "con audio" e il
+// video player della bozza NON applica muted di default per questi.
+export const FAL_VIDEO_MODELS_WITH_AUDIO: ReadonlySet<FalVideoModelId> = new Set<FalVideoModelId>([
+  "fal-ai/veo3.1/image-to-video",
+  "fal-ai/veo3.1/text-to-video",
+]);
+
+// Modelli che richiedono / supportano duration fissa (Veo: 8s).
+// Kling: 5 o 10. Veo: solo 8.
+export const FAL_VIDEO_FIXED_DURATION: Partial<Record<FalVideoModelId, number>> = {
+  "fal-ai/veo3.1/image-to-video": 8,
+  "fal-ai/veo3.1/text-to-video": 8,
+};
+
 // Mapping dai nomi UI ai model id fal effettivi.
-// NB: la chiave "default" NON e' il kling v2 piu' il DEFAULT CONSIGLIATO UI:
-// questa mappa e' solo per retrocompat. Il default UI = kling-3-pro (vedi
-// fal-video-panel.tsx state initial value).
+// Default UI veo-3.1 (vedi fal-video-panel.tsx stato iniziale).
 export const FAL_VIDEO_MODEL_BY_KEY: Record<string, FalVideoModelId> = {
+  "veo-3.1": "fal-ai/veo3.1/image-to-video",
+  "veo-3.1-text": "fal-ai/veo3.1/text-to-video",
   default: "fal-ai/kling-video/v2/master/image-to-video",
   "kling-2.5-turbo-pro": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
   "kling-3-pro": "fal-ai/kling-video/v3/pro/image-to-video",

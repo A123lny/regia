@@ -286,10 +286,12 @@ export function DraftMediaPicker({
           {/* Se il media e' un video, usiamo <video> con poster, controls, muted
               e playsinline. Prima renderizzava sempre con <img> -> icona rotta. */}
           {currentAsset.contentType?.startsWith("video/") ? (
+            // Video allegato: controls + audio attivo (no muted). Veo 3.1
+            // produce video con audio nativo; l'utente puo' silenziarlo
+            // dal player se vuole.
             <video
               src={currentAsset.signedUrl}
               controls
-              muted
               playsInline
               preload="metadata"
               className="h-32 w-32 rounded-md border border-border object-cover"

@@ -24,19 +24,29 @@ type JobStatus = "queued" | "in_progress" | "succeeded" | "failed";
 
 const IMAGE_MODELS = [
   {
-    id: "default",
-    label: "Economico (Kling v2, ~$0.10 per 5s)",
-    costPerSecondUsd: 0.02,
-  },
-  {
-    id: "kling-2.5-turbo-pro",
-    label: "Kling 2.5 Turbo Pro (~$0.07/s)",
-    costPerSecondUsd: 0.07,
+    id: "veo-3.1",
+    label: "Veo 3.1 con audio (consigliato)",
+    costPerSecondUsd: 0.4,
+    hasAudio: true,
+    fixedDuration: 8,
   },
   {
     id: "kling-3-pro",
-    label: "Kling 3 Pro (consigliato, ~$0.22/s)",
+    label: "Kling 3 Pro (qualità, senza audio)",
     costPerSecondUsd: 0.22,
+    hasAudio: false,
+  },
+  {
+    id: "kling-2.5-turbo-pro",
+    label: "Kling 2.5 Turbo Pro",
+    costPerSecondUsd: 0.07,
+    hasAudio: false,
+  },
+  {
+    id: "default",
+    label: "Economico (Kling v2) — per test",
+    costPerSecondUsd: 0.02,
+    hasAudio: false,
   },
 ] as const;
 
@@ -50,9 +60,9 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
-  // Kling 3 Pro come DEFAULT consigliato.
-  const [imageModelId, setImageModelId] = useState<ImageModelId>("kling-3-pro");
-  const [durationSeconds, setDurationSeconds] = useState<5 | 10>(5);
+  // Veo 3.1 con audio come DEFAULT consigliato (sia image che text).
+  const [imageModelId, setImageModelId] = useState<ImageModelId>("veo-3.1");
+  const [durationSeconds, setDurationSeconds] = useState<5 | 8 | 10>(8);
   const [aspectRatio, setAspectRatio] = useState<"9:16" | "1:1" | "16:9">("9:16");
   // Adatta a 9:16 anche in image-to-video: forza il modello a croppare
   // l'immagine di partenza al formato Reel (rinuncia a parte della foto
@@ -120,15 +130,19 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
     setStartedAt(now);
     setElapsedSec(0);
     startElapsedTicker(now);
+    // Modello effettivo per text-mode: se l'utente ha scelto Veo e sta in
+    // text mode, usa veo-3.1-text; altrimenti kling-3-pro-text come fallback.
+    const textModelKey = imageModelId === "veo-3.1" ? "veo-3.1-text" : "kling-3-pro-text";
+    const effectiveModelKey = mode === "text" ? textModelKey : imageModelId;
     startTransition(async () => {
       const r = await startFalVideoAction({
         brandId,
         draftId,
         ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
         durationSeconds,
-        modelKey: mode === "text" ? "kling-3-pro-text" : imageModelId,
+        modelKey: effectiveModelKey,
         textOnly: mode === "text",
-        // Image-to-video: se forceVertical -> aspectRatio 9:16 (Kling
+        // Image-to-video: se forceVertical -> aspectRatio 9:16 (Kling/Veo
         // croppa l'immagine). Text-to-video: usa il picker.
         ...(mode === "text"
           ? { aspectRatio }
@@ -149,14 +163,22 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
 
   const inProgress = status === "queued" || status === "in_progress";
 
-  const selectedCostPerSec =
-    mode === "text"
-      ? 0.22 // Kling 3 Pro text-to-video
-      : (IMAGE_MODELS.find((m) => m.id === imageModelId) ?? IMAGE_MODELS[0]!).costPerSecondUsd;
-  const estimatedCost = (selectedCostPerSec * durationSeconds).toFixed(2);
-
-  const minutesEstimate =
-    mode === "text" ? "~3-5 min" : imageModelId === "default" ? "~2-4 min" : "~3-6 min";
+  const selectedModel = IMAGE_MODELS.find((m) => m.id === imageModelId) ?? IMAGE_MODELS[0]!;
+  const isVeoSelected = imageModelId === "veo-3.1";
+  // Veo: durata fissa 8s. Auto-correggi la select quando l'utente passa a Veo.
+  useEffect(() => {
+    if (isVeoSelected && durationSeconds !== 8) setDurationSeconds(8);
+  }, [isVeoSelected, durationSeconds]);
+  const effectiveDuration = isVeoSelected ? 8 : durationSeconds;
+  const selectedCostPerSec = selectedModel.costPerSecondUsd;
+  const estimatedCost = (selectedCostPerSec * effectiveDuration).toFixed(2);
+  const minutesEstimate = isVeoSelected
+    ? "~2-4 min"
+    : mode === "text"
+      ? "~3-5 min"
+      : imageModelId === "default"
+        ? "~2-4 min"
+        : "~3-6 min";
 
   return (
     <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
@@ -254,12 +276,18 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
             </span>
             <select
               value={durationSeconds}
-              onChange={(e) => setDurationSeconds(Number(e.target.value) as 5 | 10)}
-              disabled={pending || !!jobId}
+              onChange={(e) => setDurationSeconds(Number(e.target.value) as 5 | 8 | 10)}
+              disabled={pending || !!jobId || isVeoSelected}
               className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs disabled:opacity-50"
             >
-              <option value={5}>5 secondi</option>
-              <option value={10}>10 secondi</option>
+              {isVeoSelected ? (
+                <option value={8}>8 secondi (fisso per Veo)</option>
+              ) : (
+                <>
+                  <option value={5}>5 secondi</option>
+                  <option value={10}>10 secondi</option>
+                </>
+              )}
             </select>
           </label>
         </div>
@@ -332,7 +360,8 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
               </>
             ) : (
               <>
-                <Film className="h-4 w-4" /> Genera video (~${estimatedCost})
+                <Film className="h-4 w-4" /> Genera video (~${estimatedCost}
+                {selectedModel.hasAudio ? ", audio incluso" : ""})
               </>
             )}
           </button>

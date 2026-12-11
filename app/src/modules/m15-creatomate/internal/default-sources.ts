@@ -317,7 +317,9 @@ export function storyReelSource(
       height: "100%",
       fit: "cover",
       source: draft.backgroundImageUrl ?? "",
-      volume: 0,
+      // Audio video preservato (Veo ambient sound). Volume 0.7: alto
+      // ma non overlord gli overlay testo.
+      volume: 0.7,
       trim_start: 0,
       trim_duration: STORY_DURATION,
     });
@@ -585,6 +587,12 @@ export function reelMultiClipSource(
   const CLIP_DURATION = totalDuration / clips.length;
   const elements: Array<Record<string, unknown>> = [];
 
+  // Audio clip video: PRESERVIAMO l'audio ambiente (Veo 3.1 lo include).
+  // Se c'e' musica, abbassiamo il volume clip a 0.2 per lasciare respiro
+  // alla traccia. Senza musica, volume 0.7 (clip chiaro, non troppo forte).
+  const hasMusic = Boolean(draft.musicUrl);
+  const clipVideoVolume = hasMusic ? 0.2 : 0.7;
+
   // Track 1: sequenza dei clip (ogni clip ha time + duration espliciti).
   clips.forEach((clip, i) => {
     const startAt = i * CLIP_DURATION;
@@ -603,7 +611,7 @@ export function reelMultiClipSource(
         height: "100%",
         fit: "cover",
         source: clip.url,
-        volume: 0, // musica separata su altro track
+        volume: clipVideoVolume,
         trim_start: 0,
         trim_duration: CLIP_DURATION,
       });

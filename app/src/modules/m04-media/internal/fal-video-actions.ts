@@ -146,18 +146,23 @@ export async function suggestFalVideoPromptAction(input: {
     const { generateText } = await import("@/lib/ai/gemini");
     const r = await generateText({
       systemPrompt:
-        "Sei un video director che scrive prompt per Kling (image-to-video o text-to-video). " +
-        "Scrivi UNA scena semplice e leggibile in italiano, max 300 caratteri. Regole:\n" +
+        "Sei un video director che scrive prompt per Google Veo 3.1 (image-to-video o " +
+        "text-to-video, 8 secondi, AUDIO INCLUSO). " +
+        "Scrivi UNA scena unica e leggibile in italiano, max 400 caratteri. Regole:\n" +
+        "- UNA scena di 8 secondi, non multi-scena.\n" +
         "- UN soggetto principale (oggetto o persona).\n" +
         "- UN movimento di camera chiaro (orbita lenta, zoom in lento, carrello laterale, dolly).\n" +
-        "- UN'atmosfera (luce, mood). Niente tagli, niente multi-scena.\n" +
-        "- NIENTE gesti tecnici delle mani con attrezzi (Kling li rende male).\n" +
-        "- NIENTE testi sovrimpressi, loghi, scritte, insegne.\n" +
+        "- UN'atmosfera (luce, mood).\n" +
+        "- DESCRIVI il SUONO AMBIENTALE con UNA frase breve (es. \"rumore dell'avvitatore in lontananza\", " +
+        "\"pioggia leggera sul tetto\", \"gocce sul metallo\", \"motore che si accende piano\", \"chiacchiericcio di bar\"). " +
+        "Niente dialoghi, niente musica.\n" +
+        "- NIENTE gesti tecnici delle mani con attrezzi (i modelli li rendono male).\n" +
+        "- NIENTE testi sovrimpressi, loghi, scritte, insegne, dettagli inventati (orari, prezzi, nomi).\n" +
         "- Se il brand è una stazione di servizio o officina: non inventare treni/binari/ferrovie.\n" +
         "Rispondi SOLO col testo del prompt, senza virgolette, senza preamboli." +
         (brandHint ? `\n\nContesto marchio: ${brandHint}` : ""),
       userMessage: `Testo della bozza:\n${draftText.slice(0, 1200)}`,
-      maxTokens: 300,
+      maxTokens: 400,
       responseMimeType: "text/plain",
     });
     const prompt = r.text
@@ -222,15 +227,18 @@ export async function startFalVideoAction(input: {
     }
   }
 
-  // Allow-list durate accettate (5 o 10s): evita che un client malevolo
-  // imposti durata 60s pagando come 5s nel preflight.
-  const ALLOWED_DURATIONS = [5, 10];
-  const duration = ALLOWED_DURATIONS.includes(Number(input.durationSeconds))
-    ? Number(input.durationSeconds)
-    : 5;
-  // Modello: allowlist via FAL_VIDEO_MODEL_BY_KEY. Default = kling v2 master.
+  // Modello: allowlist via FAL_VIDEO_MODEL_BY_KEY.
   const effectiveModel: FalVideoModelId =
     FAL_VIDEO_MODEL_BY_KEY[input.modelKey ?? "default"] ?? FAL_VIDEO_MODEL;
+  // Durata: Veo 3.1 e' fissa 8s (vincolo modello). Kling: 5 o 10.
+  // Allow-list server-side anti-abuse.
+  const { FAL_VIDEO_FIXED_DURATION } = await import("@/lib/ai/fal-config");
+  const fixedForModel = FAL_VIDEO_FIXED_DURATION[effectiveModel];
+  const ALLOWED_DURATIONS = fixedForModel ? [fixedForModel] : [5, 10];
+  const requestedDuration = fixedForModel ?? Number(input.durationSeconds);
+  const duration = ALLOWED_DURATIONS.includes(requestedDuration)
+    ? requestedDuration
+    : (ALLOWED_DURATIONS[0] ?? 5);
   const costPerSec = FAL_VIDEO_COST_PER_SECOND_USD[effectiveModel] ?? FAL_VIDEO_COST_USD / 5;
   const costForDuration = costPerSec * duration;
 
