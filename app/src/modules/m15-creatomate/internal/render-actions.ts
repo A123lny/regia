@@ -639,15 +639,33 @@ export async function startCreatomateDefaultRender(input: {
     } as Parameters<typeof sourceForVariant>[2],
   );
 
-  // Log diagnostico: il RenderScript inviato a Creatomate. Per Reel multi-clip
-  // in particolare: permette di verificare che foto siano type=image, che
-  // CTA+logo siano presenti, che le URL firmate siano complete.
+  // Log diagnostico STRUTTURALE (no URL firmati, no token). Verifica che
+  // foto siano type=image, CTA+logo presenti, numero clip, musica.
   if (input.variant === "reel_15s_multi") {
-    console.log("[creatomate] reel_15s_multi source JSON", {
+    const els = (source["elements"] ?? []) as Array<Record<string, unknown>>;
+    const summary = els.map((e) => ({
+      name: String(e["name"] ?? ""),
+      type: String(e["type"] ?? ""),
+      track: Number(e["track"] ?? 0),
+      time: typeof e["time"] === "number" ? e["time"] : undefined,
+      duration: typeof e["duration"] === "number" ? e["duration"] : undefined,
+      hasSource: Boolean(e["source"]),
+      sourceHost: typeof e["source"] === "string"
+        ? (() => {
+            try {
+              return new URL(e["source"] as string).host;
+            } catch {
+              return "invalid";
+            }
+          })()
+        : null,
+    }));
+    console.log("[creatomate] reel_15s_multi structure", {
       brandSlug: brand.slug,
       clips: resolvedClips.length,
+      clipTypes: resolvedClips.map((c) => c.type),
       hasMusic: Boolean(input.musicKey && input.musicKey !== "none"),
-      source: JSON.stringify(source).slice(0, 4000),
+      elements: summary,
     });
   }
 
