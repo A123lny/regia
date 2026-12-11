@@ -152,6 +152,26 @@ export async function listPendingFalVideoJobs(
   return ((data ?? []) as any[]).map(rowToJob);
 }
 
+/** Lista job pending per org SENZA soglia temporale: usata dagli
+ * auto-recover al page load (Home / Libreria) per completare appena
+ * possibile tutto cio' che non e' stato completato da webhook / after(). */
+export async function listAllPendingFalVideoJobsByOrg(
+  organizationId: string,
+): Promise<FalVideoJobRow[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const { data, error } = await admin
+    .from("fal_video_jobs")
+    .select(SELECT_COLS)
+    .eq("organization_id", organizationId)
+    .in("status", ["queued", "in_progress"])
+    .order("created_at", { ascending: true })
+    .limit(10);
+  if (error) throw new Error(`listAllPendingFalVideoJobsByOrg: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map(rowToJob);
+}
+
 /** Lista job pending per org (per Diagnostica orfani). */
 export async function listPendingFalVideoJobsByOrg(
   organizationId: string,

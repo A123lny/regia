@@ -60,9 +60,11 @@ export type DefaultDraftContext = {
   ctaText?: string; // es. "Prenota ora"
   /** URL dell'immagine gia' allegata alla bozza. Se presente, viene usata
    * come sfondo (con overlay per leggibilita' del testo) invece del colore
-   * solido del brand. L'utente puo' aspettarsi che il visual integri la
-   * sua foto invece di cancellarla. */
+   * solido del brand. */
   backgroundImageUrl?: string;
+  /** Se true: il backgroundImageUrl e' in realta' un VIDEO (mp4). Il
+   * renderer usa type="video" con trim invece di image + Ken Burns. */
+  backgroundIsVideo?: boolean;
 };
 
 // IMPORTANTE: in Creatomate
@@ -294,8 +296,36 @@ export function storyReelSource(
   //   7  cta text
   //   8  logo
   const hasBg = !!draft.backgroundImageUrl;
+  const bgIsVideo = hasBg && !!draft.backgroundIsVideo;
+  const STORY_DURATION = 8;
   const elements: Array<Record<string, unknown>> = [];
-  if (hasBg) {
+  if (hasBg && bgIsVideo) {
+    // Allegato VIDEO: usalo come sfondo pieno, muto, trim 8s per matchare
+    // la durata del Reel. Blocco AD fix: prima usavamo sempre imageEl
+    // che falliva se l'URL era un mp4.
+    elements.push({
+      name: "bg_video",
+      type: "video",
+      track: 1,
+      time: 0,
+      duration: STORY_DURATION,
+      x_anchor: "0%",
+      y_anchor: "0%",
+      x: "0%",
+      y: "0%",
+      width: "100%",
+      height: "100%",
+      fit: "cover",
+      source: draft.backgroundImageUrl ?? "",
+      volume: 0,
+      trim_start: 0,
+      trim_duration: STORY_DURATION,
+    });
+    elements.push({
+      ...rectEl({ name: "overlay", color: "#000000", x: 0, y: 0, w: 100, h: 100, track: 2 }),
+      fill_color: "rgba(0,0,0,0.4)",
+    });
+  } else if (hasBg) {
     elements.push(
       imageEl({
         name: "bg_image",
@@ -578,20 +608,19 @@ export function reelMultiClipSource(
         trim_duration: CLIP_DURATION,
       });
     } else {
-      // Foto: in Creatomate le chiavi per Ken Burns sono x_scale/x_scale_end
-      // (NON start_scale/end_scale). Con chiavi sbagliate l'animazione
-      // fallisce silenziosamente -> elemento NERO. Rimosso 'fit:cover'
-      // (default per immagini in reel verticale va bene).
+      // Foto con Ken Burns: anchor top-left (0/0) come gli altri elementi
+      // + x/y 0% + width/height 100% = riempie il frame 1080x1920. fit
+      // "cover" ritaglia centralmente. Scale da 1.0 a 1.15 (Ken Burns).
       elements.push({
         name: `clip_${i + 1}`,
         type: "image",
         track: 1,
         time: startAt,
         duration: CLIP_DURATION,
-        x_anchor: "50%",
-        y_anchor: "50%",
-        x: "50%",
-        y: "50%",
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
         width: "100%",
         height: "100%",
         fit: "cover",
@@ -604,8 +633,8 @@ export function reelMultiClipSource(
             type: "scale",
             x_scale: 1.0,
             y_scale: 1.0,
-            x_scale_end: 1.08,
-            y_scale_end: 1.08,
+            x_scale_end: 1.15,
+            y_scale_end: 1.15,
           },
         ],
       });
@@ -680,24 +709,28 @@ export function reelMultiClipSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "72%",
+      // Prezzo in zona ALTA-CENTRALE del frame: lascia tutta la fascia
+      // bassa (70%-95%) libera per CTA + logo senza sovrapposizione.
+      y: "45%",
       width: "88%",
-      height: "25%",
+      height: "22%",
       fill_color: "#ffffff",
       font_family: "Bricolage",
       font_weight: "800",
-      font_size: "160px",
-      font_size_minimum: "60px",
-      font_size_maximum: "180px",
+      font_size: "140px",
+      font_size_minimum: "50px",
+      font_size_maximum: "160px",
       line_height: "110%",
       text_wrap: true,
+      text_clip: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
       text: draft.priceOrOffer || draft.body.slice(0, 40),
     });
   }
 
-  // Clip 3 (10-15s): CTA + logo + colore brand.
+  // Clip finale: CTA + logo + nome brand. L'ultima clip ha SEMPRE questo
+  // trattamento (clips.length puo' essere 2/3/4).
   const clip3Start = (clips.length - 1) * CLIP_DURATION;
   elements.push({
     name: "cta_bg",

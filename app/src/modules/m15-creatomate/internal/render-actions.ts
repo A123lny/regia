@@ -543,9 +543,11 @@ export async function startCreatomateDefaultRender(input: {
   const brand = await getBrandById(session.organizationId, input.brandId);
   if (!brand) return { ok: false, error: "Marchio non trovato." };
 
-  // Immagine gia' allegata alla bozza: la usiamo come sfondo del visual
-  // Creatomate (invece di sostituirla). URL deve essere su host allowlist.
+  // Media gia' allegato alla bozza: usalo come sfondo del visual Creatomate.
+  // Accetta ANCHE video (Blocco AD fix: prima solo immagini, video venivano
+  // ignorati e il Reel 8s ricadeva su solid color brand).
   let bgImageUrl: string | null = null;
+  let bgIsVideo = false;
   if (input.draftId) {
     const draft = await getContentDraft(input.draftId, session.organizationId);
     if (!draft) return { ok: false, error: "Bozza non trovata." };
@@ -556,9 +558,13 @@ export async function startCreatomateDefaultRender(input: {
       try {
         const { getMediaAssetById } = await import("@/modules/m04-media/public");
         const asset = await getMediaAssetById(session.organizationId, draft.mediaAssetId);
-        // Solo immagini come sfondo (non video).
-        if (asset && asset.contentType.startsWith("image/")) {
-          bgImageUrl = asset.signedUrl;
+        if (asset) {
+          if (asset.contentType.startsWith("video/")) {
+            bgImageUrl = asset.signedUrl;
+            bgIsVideo = true;
+          } else if (asset.contentType.startsWith("image/")) {
+            bgImageUrl = asset.signedUrl;
+          }
         }
       } catch {
         // Best-effort: se non riusciamo a leggere l'asset, fallback a solid color.
@@ -625,7 +631,7 @@ export async function startCreatomateDefaultRender(input: {
       shortTitle: (input.shortTitle || "").slice(0, 120),
       body: (input.body || "").slice(0, 400),
       ...(input.ctaText ? { ctaText: input.ctaText.slice(0, 40) } : {}),
-      ...(bgImageUrl ? { backgroundImageUrl: bgImageUrl } : {}),
+      ...(bgImageUrl ? { backgroundImageUrl: bgImageUrl, backgroundIsVideo: bgIsVideo } : {}),
       ...(resolvedClips.length > 0 && { clips: resolvedClips }),
       // Mappa musicKey -> URL preset trusted (no user-controlled URL anti-SSRF).
       ...(input.musicKey

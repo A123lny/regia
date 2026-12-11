@@ -19,6 +19,10 @@ export default async function MediaLibraryPage({ params }: { params: Promise<{ s
   const session = await getSessionOrRedirect();
   if (!hasCapability(session.role, "brand.kit.edit")) notFound();
 
+  // Auto-recover video fal pending (fire-and-forget).
+  const { autoRecoverPendingVideosForOrg } = await import("@/modules/m04-media/server");
+  autoRecoverPendingVideosForOrg(session.organizationId);
+
   const { slug } = await params;
   const brand = await getBrandBySlug(session.organizationId, slug);
   if (!brand) notFound();

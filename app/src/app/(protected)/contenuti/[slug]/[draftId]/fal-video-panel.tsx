@@ -275,7 +275,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
               disabled={pending || !!jobId}
             />
             <span>
-              Adatta a 9:16 (Reel verticale). Se l&apos;immagine non e&apos; 9:16, il modello
+              Adatta a 9:16 (Reel verticale). Se l&apos;immagine non è 9:16, il modello
               la croppa automaticamente.
             </span>
           </label>

@@ -57,12 +57,42 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
       payload["image_url"] = input.imageUrl;
     }
     const submitOptions: Record<string, unknown> = { input: payload };
-    // webhookUrl: fal invia POST al completamento. Se omesso, serve polling.
+    // webhookUrl: fal invia POST al completamento. Il @fal-ai/client passa
+    // questo campo come "fal_webhook" nella richiesta a fal.ai.
     if (input.webhookUrl) submitOptions["webhookUrl"] = input.webhookUrl;
+    // Log diagnostico CRITICO: cosa stiamo davvero mandando a fal. Niente
+    // image_url (puo' essere signed URL con token): solo lunghezza + host.
+    console.log("[fal-video] queue.submit params", {
+      modelId,
+      textOnly: !!input.textOnly,
+      aspect_ratio: payload["aspect_ratio"],
+      duration: payload["duration"],
+      promptLength: String(payload["prompt"] ?? "").length,
+      imageUrlHost: input.textOnly
+        ? null
+        : (() => {
+            try {
+              return new URL(input.imageUrl).host;
+            } catch {
+              return "invalid";
+            }
+          })(),
+      webhookUrlSet: Boolean(input.webhookUrl),
+      webhookUrlHost: input.webhookUrl
+        ? (() => {
+            try {
+              return new URL(input.webhookUrl).host;
+            } catch {
+              return "invalid";
+            }
+          })()
+        : null,
+    });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { request_id } = (await fal.queue.submit(modelId, submitOptions as any)) as {
       request_id: string;
     };
+    console.log("[fal-video] queue.submit ok", { request_id, modelId });
     if (!request_id) {
       throw new FalApiError(502, "fal.ai video non ha restituito request_id.");
     }

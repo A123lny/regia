@@ -7,6 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
 import { logAuditEvent } from "@/lib/audit/log";
@@ -361,6 +362,43 @@ export async function startFalVideoAction(input: {
       requestId: submit.requestId,
       estimatedCostUsd: submit.estimatedCostUsd,
     },
+  });
+
+  // Background polling con `after()`: dopo che la server action risponde
+  // al client, continua a girare fino a ~55s sulla stessa invocazione
+  // Vercel (maxDuration del page = 60s), pollando fal ogni 10s. Se il
+  // video si completa entro il tempo, viene salvato SENZA bisogno del
+  // webhook o del cron. Se non si completa, resta per auto-recover al
+  // prossimo apri bozza / Home / Libreria / Diagnostica orfani.
+  const jobId = job.id;
+  after(async () => {
+    const start = Date.now();
+    const DEADLINE_MS = 55_000;
+    const POLL_INTERVAL_MS = 10_000;
+    console.log("[fal-video] after() polling start", { jobId });
+    try {
+      while (Date.now() - start < DEADLINE_MS) {
+        await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+        const r = await completeFalVideoJob(jobId);
+        if (r.status === "succeeded" || r.status === "failed") {
+          console.log("[fal-video] after() done", {
+            jobId,
+            status: r.status,
+            ms: Date.now() - start,
+          });
+          return;
+        }
+      }
+      console.log("[fal-video] after() deadline reached (job still pending)", {
+        jobId,
+        ms: Date.now() - start,
+      });
+    } catch (err) {
+      console.error("[fal-video] after() polling error", {
+        jobId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
   });
 
   return { ok: true, jobId: job.id, requestId: submit.requestId };

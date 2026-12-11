@@ -10,5 +10,42 @@ export { getTemplateDefinition } from "./internal/templates/template-registry";
 
 // Fal video jobs: query per bozza (usato da page.tsx bozza per mostrare
 // badge "video in elaborazione" dopo reload).
-export { getLatestFalVideoJobForDraft } from "./internal/fal-video-repo";
+export {
+  getLatestFalVideoJobForDraft,
+  listAllPendingFalVideoJobsByOrg,
+} from "./internal/fal-video-repo";
 export type { FalVideoJobRow, FalVideoJobStatus } from "./internal/fal-video-repo";
+
+// Auto-recover: chiamabile dalle page SSR per completare al volo i job
+// pending (fire-and-forget con after()). Non blocca il render.
+import { after } from "next/server";
+import { completeFalVideoJob } from "./internal/fal-video-core";
+import { listAllPendingFalVideoJobsByOrg as _listPending } from "./internal/fal-video-repo";
+
+export function autoRecoverPendingVideosForOrg(organizationId: string): void {
+  // In background: non attendere i risultati, non bloccare il page render.
+  after(async () => {
+    try {
+      const jobs = await _listPending(organizationId);
+      if (jobs.length === 0) return;
+      console.log("[auto-recover] pending videos", {
+        organizationId,
+        count: jobs.length,
+      });
+      for (const j of jobs) {
+        try {
+          await completeFalVideoJob(j.id);
+        } catch (err) {
+          console.warn("[auto-recover] single job failed", {
+            jobId: j.id,
+            err: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("[auto-recover] list pending failed", {
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+}

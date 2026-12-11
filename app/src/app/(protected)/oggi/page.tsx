@@ -52,6 +52,11 @@ function estimateMinutes(totalTasks: number): number {
 
 export default async function OggiPage() {
   const session = await getSessionOrRedirect();
+  // Auto-recover video fal pending: fire-and-forget via after(), non blocca
+  // il render. Catches job completati su fal ma non salvati (webhook non
+  // arrivato o after() post-submit scaduto).
+  const { autoRecoverPendingVideosForOrg } = await import("@/modules/m04-media/server");
+  autoRecoverPendingVideosForOrg(session.organizationId);
   // Email per il saluto (session espone solo userId UUID). Recuperiamo
   // dall'auth admin; fallback a stringa vuota (greeting senza nome).
   const admin = getAdminClient();
