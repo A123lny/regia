@@ -366,9 +366,15 @@ export async function startFalVideoAction(input: {
     target: `draft:${input.draftId}`,
     details: {
       provider: "fal.ai",
-      model: FAL_VIDEO_MODEL,
+      // FIX Blocco AF: usa il modello EFFETTIVO (Veo / Kling in base a
+      // modelKey scelto), non la costante legacy FAL_VIDEO_MODEL.
+      model: effectiveModel,
+      textOnly: !!input.textOnly,
+      aspectRatio,
+      durationSeconds: duration,
       requestId: submit.requestId,
-      estimatedCostUsd: submit.estimatedCostUsd,
+      // costForDuration = costPerSec * duration (es. 0.4 * 8 = 3.2 per Veo).
+      estimatedCostUsd: costForDuration,
     },
   });
 

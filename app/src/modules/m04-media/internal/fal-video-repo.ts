@@ -172,6 +172,28 @@ export async function listAllPendingFalVideoJobsByOrg(
   return ((data ?? []) as any[]).map(rowToJob);
 }
 
+/** Lista job FALLITI nelle ultime N ore (Diagnostica: mostra all'Owner
+ * cosa e' andato storto senza doverlo cercare nel Registro). */
+export async function listFailedFalVideoJobsByOrg(
+  organizationId: string,
+  withinHours: number = 24,
+): Promise<FalVideoJobRow[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const cutoff = new Date(Date.now() - withinHours * 60 * 60 * 1000).toISOString();
+  const { data, error } = await admin
+    .from("fal_video_jobs")
+    .select(SELECT_COLS)
+    .eq("organization_id", organizationId)
+    .eq("status", "failed")
+    .gte("updated_at", cutoff)
+    .order("updated_at", { ascending: false })
+    .limit(20);
+  if (error) throw new Error(`listFailedFalVideoJobsByOrg: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map(rowToJob);
+}
+
 /** Lista job pending per org (per Diagnostica orfani). */
 export async function listPendingFalVideoJobsByOrg(
   organizationId: string,

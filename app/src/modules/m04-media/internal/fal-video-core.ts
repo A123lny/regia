@@ -15,6 +15,7 @@ import { getAdminClient } from "@/lib/db/admin";
 import { getVideoJobStatus } from "@/lib/ai/fal-video";
 import { getFalVideoJobById, updateFalVideoJobStatus } from "./fal-video-repo";
 import { insertMediaAsset, setDraftMediaAsset } from "./media-assets-repo";
+import { logAuditEvent } from "@/lib/audit/log";
 
 const BUCKET = "content-media";
 
@@ -212,6 +213,28 @@ export async function completeFalVideoJob(jobId: string): Promise<{
       errorMessage: s.errorMessage,
     });
     console.warn("[fal-video] failed", { jobId, err: s.errorMessage });
+    // Audit event in Registro: Owner vede il fallimento senza dover
+    // andare in Diagnostica.
+    try {
+      await logAuditEvent({
+        organizationId: job.organizationId,
+        actorUserId: job.requestedBy,
+        actorKind: "system",
+        action: "media.ai_video_failed",
+        target: job.draftId ? `draft:${job.draftId}` : `brand:${job.brandId}`,
+        details: {
+          provider: "fal.ai",
+          model: job.modelId,
+          requestId: job.requestId,
+          errorMessage: s.errorMessage,
+        },
+      });
+    } catch (err) {
+      console.warn("[fal-video] audit fail event failed", {
+        jobId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
     return {
       ok: true,
       status: "failed",
@@ -220,7 +243,43 @@ export async function completeFalVideoJob(jobId: string): Promise<{
       errorMessage: s.errorMessage,
     };
   }
-  // in_progress o queued
+  // in_progress o queued: safety-net timeout 15 min.
+  // Veo 3.1 e Kling 3 Pro completano entro ~10 min; oltre i 15 e' palese
+  // che qualcosa e' andato storto (fal queue bloccata, endpoint sbagliato
+  // che fal non segnala, timeout implicito). Marca failed per evitare
+  // "sparizione silenziosa" segnalata dall'utente.
+  const ageMs = Date.now() - new Date(job.createdAt).getTime();
+  const MAX_PENDING_MS = 15 * 60 * 1000;
+  if (ageMs > MAX_PENDING_MS) {
+    const msg = `Timeout: il video fal non si e' completato entro 15 minuti (stato fal: ${s.status}). Nessun video salvato.`;
+    await updateFalVideoJobStatus({ jobId: job.id, status: "failed", errorMessage: msg });
+    try {
+      await logAuditEvent({
+        organizationId: job.organizationId,
+        actorUserId: job.requestedBy,
+        actorKind: "system",
+        action: "media.ai_video_failed",
+        target: job.draftId ? `draft:${job.draftId}` : `brand:${job.brandId}`,
+        details: {
+          provider: "fal.ai",
+          model: job.modelId,
+          requestId: job.requestId,
+          errorMessage: msg,
+          reason: "timeout_15min",
+          ageMinutes: Math.floor(ageMs / 60000),
+        },
+      });
+    } catch {
+      // best-effort
+    }
+    return {
+      ok: true,
+      status: "failed",
+      outputUrl: null,
+      assetId: null,
+      errorMessage: msg,
+    };
+  }
   if (s.status !== job.status) {
     await updateFalVideoJobStatus({ jobId: job.id, status: s.status });
   }

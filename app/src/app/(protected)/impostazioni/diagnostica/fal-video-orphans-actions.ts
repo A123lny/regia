@@ -14,6 +14,7 @@ import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
 import {
   listPendingFalVideoJobsByOrg,
+  listFailedFalVideoJobsByOrg,
   getFalVideoJobById,
 } from "@/modules/m04-media/internal/fal-video-repo";
 import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
@@ -27,29 +28,36 @@ export type PendingVideoJobRow = {
   createdAt: string;
   ageMinutes: number;
   prompt: string;
+  errorMessage: string | null;
 };
 
 export type FindPendingResult =
-  | { ok: true; items: PendingVideoJobRow[] }
+  | { ok: true; items: PendingVideoJobRow[]; failedItems: PendingVideoJobRow[] }
   | { ok: false; error: string };
 
 export async function findPendingFalVideoJobsAction(): Promise<FindPendingResult> {
   const session = await getSessionOrRedirect();
   requireCapability(session, "team.manage");
-  const jobs = await listPendingFalVideoJobsByOrg(session.organizationId, 5);
+  const [pending, failed] = await Promise.all([
+    listPendingFalVideoJobsByOrg(session.organizationId, 5),
+    listFailedFalVideoJobsByOrg(session.organizationId, 24),
+  ]);
   const now = Date.now();
+  const toRow = (j: Awaited<ReturnType<typeof listPendingFalVideoJobsByOrg>>[number]) => ({
+    jobId: j.id,
+    requestId: j.requestId,
+    modelId: j.modelId,
+    draftId: j.draftId,
+    status: j.status,
+    createdAt: j.createdAt,
+    ageMinutes: Math.floor((now - new Date(j.createdAt).getTime()) / 60_000),
+    prompt: j.prompt,
+    errorMessage: j.errorMessage,
+  });
   return {
     ok: true,
-    items: jobs.map((j) => ({
-      jobId: j.id,
-      requestId: j.requestId,
-      modelId: j.modelId,
-      draftId: j.draftId,
-      status: j.status,
-      createdAt: j.createdAt,
-      ageMinutes: Math.floor((now - new Date(j.createdAt).getTime()) / 60_000),
-      prompt: j.prompt,
-    })),
+    items: pending.map(toRow),
+    failedItems: failed.map(toRow),
   };
 }
 

@@ -16,6 +16,10 @@ type Props = {
   brandId: string;
   draftId: string;
   hasImage: boolean;
+  // Se true: la bozza ha un media ALLEGATO ma e' un video, non un'immagine.
+  // In questo caso "Dall'immagine allegata" e' disabilitata e il default
+  // passa automaticamente a "Da testo".
+  attachedIsVideo?: boolean;
   draftText?: string;
   onClose: () => void;
 };
@@ -52,8 +56,17 @@ const IMAGE_MODELS = [
 
 type ImageModelId = (typeof IMAGE_MODELS)[number]["id"];
 
-export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onClose }: Props) {
+export function FalVideoPanel({
+  brandId,
+  draftId,
+  hasImage,
+  attachedIsVideo = false,
+  draftText = "",
+  onClose,
+}: Props) {
   const router = useRouter();
+  // Default mode: image se c'e' davvero un'immagine; text altrimenti
+  // (incluso il caso in cui l'allegato esiste ma e' un video).
   const [mode, setMode] = useState<"image" | "text">(hasImage ? "image" : "text");
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
@@ -211,7 +224,11 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
           >
             <ImageIcon className="mr-1 inline h-3.5 w-3.5" />
             Dall&apos;immagine allegata
-            {!hasImage && " (serve un'immagine)"}
+            {attachedIsVideo
+              ? " (disabilitata: l'allegato è un video)"
+              : !hasImage
+                ? " (serve un'immagine)"
+                : ""}
           </button>
           <button
             type="button"
@@ -224,7 +241,7 @@ export function FalVideoPanel({ brandId, draftId, hasImage, draftText = "", onCl
             } disabled:opacity-50`}
           >
             <Type className="mr-1 inline h-3.5 w-3.5" />
-            Da testo (Kling 3 Pro)
+            Da testo ({imageModelId === "veo-3.1" ? "Veo 3.1 con audio" : "Kling 3 Pro"})
           </button>
         </div>
 

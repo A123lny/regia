@@ -14,6 +14,7 @@ import {
 
 export function FalVideoOrphansPanel() {
   const [items, setItems] = useState<PendingVideoJobRow[] | null>(null);
+  const [failedItems, setFailedItems] = useState<PendingVideoJobRow[] | null>(null);
   const [report, setReport] = useState<{ ok: number; fail: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [perJob, setPerJob] = useState<Record<string, string>>({});
@@ -27,8 +28,12 @@ export function FalVideoOrphansPanel() {
     setError(null);
     startTransition(async () => {
       const r = await findPendingFalVideoJobsAction();
-      if (r.ok) setItems(r.items);
-      else setError(r.error);
+      if (r.ok) {
+        setItems(r.items);
+        setFailedItems(r.failedItems);
+      } else {
+        setError(r.error);
+      }
     });
   }
 
@@ -140,6 +145,35 @@ export function FalVideoOrphansPanel() {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Sezione job FALLITI ultime 24h (solo informativa, no "Recupera") */}
+      {failedItems && failedItems.length > 0 && (
+        <div className="mt-4 border-t border-border pt-3">
+          <h4 className="mb-2 text-xs font-semibold text-danger">
+            Video falliti (ultime 24h) — {failedItems.length}
+          </h4>
+          <ul className="space-y-1">
+            {failedItems.map((j) => (
+              <li
+                key={j.jobId}
+                className="rounded-md border border-danger/20 bg-danger/5 p-2 text-[11px]"
+              >
+                <div className="font-medium text-text">
+                  {j.modelId.replace("fal-ai/", "")} · {j.ageMinutes}min fa
+                </div>
+                <div className="truncate text-text-muted">
+                  {j.errorMessage ?? "Errore sconosciuto"}
+                </div>
+                {j.draftId && (
+                  <div className="mt-0.5 text-[10px] text-text-muted/70">
+                    Bozza: {j.draftId}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

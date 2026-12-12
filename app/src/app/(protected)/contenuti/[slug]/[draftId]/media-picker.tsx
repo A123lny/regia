@@ -641,7 +641,8 @@ export function DraftMediaPicker({
           <FalVideoPanel
             brandId={brandId}
             draftId={draftId}
-            hasImage={!!currentAsset}
+            hasImage={!!currentAsset && !currentAsset.contentType?.startsWith("video/")}
+            attachedIsVideo={!!currentAsset?.contentType?.startsWith("video/")}
             draftText={draftContext?.generatedText ?? draftContext?.themeInput ?? ""}
             onClose={() => setPickerOpen(null)}
           />

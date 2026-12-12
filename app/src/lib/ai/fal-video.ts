@@ -60,9 +60,9 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
     };
     if (isVeo) {
       payload["resolution"] = "1080p";
-      payload["enable_audio"] = true;
-      // Veo non accetta un parametro duration arbitrario: la durata e'
-      // fissata dal modello (8s). Non lo passiamo.
+      // Blocco AF: fal.ai usa "generate_audio" per Veo (non "enable_audio").
+      payload["generate_audio"] = true;
+      // Veo: duration fissa 8s dal modello.
     } else {
       payload["duration"] = input.durationSeconds ?? FAL_VIDEO_DEFAULT_DURATION_S;
     }

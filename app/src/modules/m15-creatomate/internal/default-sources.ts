@@ -317,11 +317,13 @@ export function storyReelSource(
       height: "100%",
       fit: "cover",
       source: draft.backgroundImageUrl ?? "",
-      // Audio video preservato (Veo ambient sound). Volume 0.7: alto
-      // ma non overlord gli overlay testo.
+      // Audio video preservato (Veo ambient sound). Volume 0.7.
       volume: 0.7,
-      trim_start: 0,
-      trim_duration: STORY_DURATION,
+      // Loop: se il video sorgente e' piu' corto di STORY_DURATION,
+      // Creatomate ripete il clip per riempire la timeline. Evita i
+      // 3s "neri" segnalati dall'utente (video Veo 5s + Story 8s).
+      // Se piu' lungo, la "duration" tronca a 8s automaticamente.
+      loop: true,
     });
     elements.push({
       ...rectEl({ name: "overlay", color: "#000000", x: 0, y: 0, w: 100, h: 100, track: 2 }),
@@ -706,6 +708,36 @@ export function reelMultiClipSource(
     ],
   });
 
+  // Sottotitolo clip 1: estratto breve dal body della bozza, sotto il titolo.
+  // Visibile sempre in clip 1 (NON condizionato da enableSubtitles che invece
+  // regola i sottotitoli di ogni clip). Prima mancava totalmente.
+  if (draft.body && draft.body.trim().length > 0) {
+    elements.push({
+      name: "title_subtitle",
+      type: "text",
+      track: 4,
+      time: 0,
+      duration: CLIP_DURATION,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "92%",
+      width: "88%",
+      height: "6%",
+      fill_color: "#ffffff",
+      font_family: "Inter",
+      font_weight: "500",
+      font_size: "36px",
+      font_size_minimum: "20px",
+      font_size_maximum: "40px",
+      line_height: "110%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: draft.body.slice(0, 80),
+    });
+  }
+
   // Clip 2 (5-10s): prezzo / offerta in evidenza.
   if (clips.length >= 2) {
     elements.push({
@@ -719,21 +751,26 @@ export function reelMultiClipSource(
       x: "50%",
       // Prezzo in zona ALTA-CENTRALE del frame: lascia tutta la fascia
       // bassa (70%-95%) libera per CTA + logo senza sovrapposizione.
-      y: "45%",
+      // Auto-fit: font parte grande e Creatomate lo riduce fino al min
+      // se il testo e' lungo (max 3 righe prima di troncare).
+      y: "40%",
       width: "88%",
-      height: "22%",
+      height: "32%",
       fill_color: "#ffffff",
       font_family: "Bricolage",
       font_weight: "800",
       font_size: "140px",
-      font_size_minimum: "50px",
+      // Min PIU' basso cosi' testi lunghi si leggono comunque
+      // (prima 50px, ora 36px = 3 righe di prezzo lungo).
+      font_size_minimum: "36px",
       font_size_maximum: "160px",
-      line_height: "110%",
+      line_height: "105%",
       text_wrap: true,
-      text_clip: true,
+      // text_clip rimosso: lasciamo Creatomate ridurre il font invece di
+      // troncare con "...". Con height 32% cap massimo altezza piu' alto.
       horizontal_alignment: "center",
       vertical_alignment: "50%",
-      text: draft.priceOrOffer || draft.body.slice(0, 40),
+      text: draft.priceOrOffer || draft.body.slice(0, 80),
     });
   }
 
@@ -776,44 +813,51 @@ export function reelMultiClipSource(
     vertical_alignment: "50%",
     text: draft.ctaText || "Scopri di più",
   });
-  // Nome brand in alto durante clip 3.
+  // Outro: logo del brand (se presente) + nome brand centrato grande,
+  // NEL COLORE DEL BRAND, sopra la CTA. Durante l'ultima clip.
+  if (brand.logoUrl) {
+    // Logo grande centrato (contain per non deformarlo).
+    elements.push({
+      name: "logo_outro",
+      type: "image",
+      track: 7,
+      time: clip3Start,
+      duration: CLIP_DURATION,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "28%",
+      width: "40%",
+      height: "18%",
+      fit: "contain",
+      source: brand.logoUrl,
+    });
+  }
+  // Nome brand centrato grande nel colore brand. Posizione sopra CTA.
   elements.push({
     name: "brand_name_outro",
     type: "text",
-    track: 7,
+    track: 8,
     time: clip3Start,
     duration: CLIP_DURATION,
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
-    y: "12%",
-    width: "80%",
-    height: "8%",
-    fill_color: "#ffffff",
+    y: brand.logoUrl ? "50%" : "40%",
+    width: "88%",
+    height: "12%",
+    fill_color: brand.color,
     font_family: "Bricolage",
     font_weight: "800",
-    font_size: "72px",
+    font_size: "96px",
+    font_size_minimum: "48px",
+    font_size_maximum: "120px",
+    line_height: "100%",
+    text_wrap: true,
     horizontal_alignment: "center",
     vertical_alignment: "50%",
     text: brand.displayName,
   });
-
-  // Logo brand (se presente) in alto a destra, visibile per tutto.
-  if (brand.logoUrl) {
-    elements.push({
-      name: "logo",
-      type: "image",
-      track: 8,
-      x_anchor: "0%",
-      y_anchor: "0%",
-      x: "78%",
-      y: "4%",
-      width: "18%",
-      height: "8%",
-      fit: "contain",
-      source: brand.logoUrl,
-    });
-  }
 
   // Sottotitoli opzionali: 3 chunk del testo bozza, uno per clip.
   if (draft.enableSubtitles && draft.body) {
