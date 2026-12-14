@@ -26,8 +26,10 @@ import {
   listMediaAssetsByBrand,
   listTemplatesForBrand,
 } from "@/modules/m04-media/public";
-import { getLatestFalVideoJobForDraft } from "@/modules/m04-media/server";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
+import {
+  getLatestFalVideoJobForDraft,
+  completeFalVideoJob,
+} from "@/modules/m04-media/server";
 import { getBrandBySlug } from "@/modules/m02-brand/public";
 import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";

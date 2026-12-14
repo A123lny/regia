@@ -16,8 +16,8 @@ import {
   listPendingFalVideoJobsByOrg,
   listFailedFalVideoJobsByOrg,
   getFalVideoJobById,
-} from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
+  completeFalVideoJob,
+} from "@/modules/m04-media/server";
 
 export type PendingVideoJobRow = {
   jobId: string;
@@ -65,7 +65,10 @@ export type RecoverResult =
   | { ok: true; status: string; outputUrl: string | null; assetId: string | null }
   | { ok: false; error: string };
 
-export async function recoverFalVideoJobAction(jobId: string): Promise<RecoverResult> {
+export async function recoverFalVideoJobAction(
+  jobId: string,
+  options: { force?: boolean } = {},
+): Promise<RecoverResult> {
   const session = await getSessionOrRedirect();
   requireCapability(session, "team.manage");
   // completeFalVideoJob carica il job con il filtro tenant=null (bypass),
@@ -73,7 +76,7 @@ export async function recoverFalVideoJobAction(jobId: string): Promise<RecoverRe
   const job = await getFalVideoJobById(jobId, session.organizationId);
   if (!job) return { ok: false, error: "Job non trovato o non appartiene alla tua org." };
   try {
-    const r = await completeFalVideoJob(jobId);
+    const r = await completeFalVideoJob(jobId, options);
     return {
       ok: true,
       status: r.status,

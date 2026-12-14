@@ -26,7 +26,7 @@ import { insertMediaAsset, setDraftMediaAsset } from "./media-assets-repo";
 import { getActiveProviderBySlug } from "./media-providers-repo";
 import { insertFalVideoJob, getFalVideoJobById } from "./fal-video-repo";
 import { completeFalVideoJob } from "./fal-video-core";
-import { submitVideoJob, getVideoJobStatus } from "@/lib/ai/fal-video";
+import { submitVideoJob } from "@/lib/ai/fal-video";
 import {
   FAL_VIDEO_MODEL,
   FAL_VIDEO_COST_USD,
@@ -108,9 +108,7 @@ async function preflight(
 // Evita gesti tecnici delle mani con attrezzi (rendering pessimo di Kling).
 // ────────────────────────────────────────────────────────────────────────
 
-export type SuggestVideoPromptResult =
-  | { ok: true; prompt: string }
-  | { ok: false; error: string };
+export type SuggestVideoPromptResult = { ok: true; prompt: string } | { ok: false; error: string };
 
 export async function suggestFalVideoPromptAction(input: {
   draftId: string;
@@ -135,12 +133,11 @@ export async function suggestFalVideoPromptAction(input: {
   }
 
   const draftText = (draft.generatedText || draft.themeInput || "").replace(/\s+/g, " ").trim();
-  const brandHint =
-    /eni|carburant|stazione.*servizio|benzin|officina|meccanic|gommist/.test(
-      (brand.slug + " " + brand.displayName).toLowerCase(),
-    )
-      ? "Il marchio è una stazione di servizio carburante o officina meccanica: NON mostrare treni, binari, ferrovie."
-      : "";
+  const brandHint = /eni|carburant|stazione.*servizio|benzin|officina|meccanic|gommist/.test(
+    (brand.slug + " " + brand.displayName).toLowerCase(),
+  )
+    ? "Il marchio è una stazione di servizio carburante o officina meccanica: NON mostrare treni, binari, ferrovie."
+    : "";
 
   try {
     const { generateText } = await import("@/lib/ai/gemini");
@@ -153,8 +150,8 @@ export async function suggestFalVideoPromptAction(input: {
         "- UN soggetto principale (oggetto o persona).\n" +
         "- UN movimento di camera chiaro (orbita lenta, zoom in lento, carrello laterale, dolly).\n" +
         "- UN'atmosfera (luce, mood).\n" +
-        "- DESCRIVI il SUONO AMBIENTALE con UNA frase breve (es. \"rumore dell'avvitatore in lontananza\", " +
-        "\"pioggia leggera sul tetto\", \"gocce sul metallo\", \"motore che si accende piano\", \"chiacchiericcio di bar\"). " +
+        '- DESCRIVI il SUONO AMBIENTALE con UNA frase breve (es. "rumore dell\'avvitatore in lontananza", ' +
+        '"pioggia leggera sul tetto", "gocce sul metallo", "motore che si accende piano", "chiacchiericcio di bar"). ' +
         "Niente dialoghi, niente musica.\n" +
         "- NIENTE gesti tecnici delle mani con attrezzi (i modelli li rendono male).\n" +
         "- NIENTE testi sovrimpressi, loghi, scritte, insegne, dettagli inventati (orari, prezzi, nomi).\n" +

@@ -9,12 +9,22 @@ export { renderTemplateToPng } from "./internal/templates/renderer";
 export { getTemplateDefinition } from "./internal/templates/template-registry";
 
 // Fal video jobs: query per bozza (usato da page.tsx bozza per mostrare
-// badge "video in elaborazione" dopo reload).
+// badge "video in elaborazione" dopo reload) + endpoint server-only
+// (webhook, cron, diagnostica force-retry).
 export {
+  getFalVideoJobById,
+  getFalVideoJobByRequestId,
   getLatestFalVideoJobForDraft,
+  listPendingFalVideoJobs,
+  listPendingFalVideoJobsByOrg,
   listAllPendingFalVideoJobsByOrg,
+  listFailedFalVideoJobsByOrg,
 } from "./internal/fal-video-repo";
 export type { FalVideoJobRow, FalVideoJobStatus } from "./internal/fal-video-repo";
+
+// Core completamento job video: pollisce fal, scarica, salva, attacca al draft.
+// Usato da webhook, cron recovery, diagnostica retry, auto-recover.
+export { completeFalVideoJob } from "./internal/fal-video-core";
 
 // Auto-recover: chiamabile dalle page SSR per completare al volo i job
 // pending (fire-and-forget con after()). Non blocca il render.

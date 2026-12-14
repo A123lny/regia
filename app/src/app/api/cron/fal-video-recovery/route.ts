@@ -13,8 +13,7 @@
 
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { listPendingFalVideoJobs } from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
+import { listPendingFalVideoJobs, completeFalVideoJob } from "@/modules/m04-media/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

@@ -85,6 +85,10 @@ export type {
   SuggestVideoPromptResult,
 } from "./internal/fal-video-actions";
 
+// Nota: completeFalVideoJob + repo job video sono esportati da ./server.ts
+// (server-only). Non qui: public.ts puo' essere importato anche da client
+// e questi helper trascinano codice server-only (admin client, storage).
+
 // Training LoRA stile brand (fal-ai/flux-lora-fast-training).
 export {
   startLoraTrainingAction,

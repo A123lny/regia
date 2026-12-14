@@ -34,8 +34,10 @@ async function downloadAndSaveVideo(input: {
   });
   if (!res.ok) throw new Error(`Download video fal fallito (${res.status}).`);
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.byteLength > 100 * 1024 * 1024) {
-    throw new Error("Video troppo grande (>100MB).");
+  // Blocco AG: alzato a 200MB per Veo 3.1 1080p 8s con audio (regolarmente
+  // 30-150MB). Il vincolo DB media_size_check e' allineato a 200MB.
+  if (buf.byteLength > 200 * 1024 * 1024) {
+    throw new Error("Video troppo grande (>200MB).");
   }
   const assetId = randomUUID();
   const now = new Date();
@@ -80,7 +82,10 @@ async function downloadAndSaveVideo(input: {
  * tenancy PRIMA di chiamarla, oppure essere endpoint autenticati server-
  * level (webhook con token, cron con CRON_SECRET).
  */
-export async function completeFalVideoJob(jobId: string): Promise<{
+export async function completeFalVideoJob(
+  jobId: string,
+  options: { force?: boolean } = {},
+): Promise<{
   ok: boolean;
   status: "queued" | "in_progress" | "succeeded" | "failed";
   outputUrl: string | null;
@@ -97,7 +102,20 @@ export async function completeFalVideoJob(jobId: string): Promise<{
       errorMessage: "Job non trovato",
     };
   }
-  if (job.status === "succeeded" || job.status === "failed") {
+  // Succeeded: idempotenza totale, non riprovare mai (evita double-insert asset).
+  if (job.status === "succeeded") {
+    return {
+      ok: true,
+      status: job.status,
+      outputUrl: job.outputUrl,
+      assetId: job.assetId,
+      errorMessage: job.errorMessage,
+    };
+  }
+  // Failed: normalmente non riprovare. Con force:true riproviamo (il caller
+  // deve aver appurato che il video e' ancora recuperabile da fal — es.
+  // insert fallito per limite DB ora alzato, ma la queue fal ha il video).
+  if (job.status === "failed" && !options.force) {
     return {
       ok: true,
       status: job.status,
@@ -115,7 +133,10 @@ export async function completeFalVideoJob(jobId: string): Promise<{
 
   let s;
   try {
-    s = await getVideoJobStatus(job.requestId);
+    // Blocco AG: passiamo il modelId per interrogare la coda GIUSTA.
+    // Prima si usava la costante FAL_VIDEO_MODEL (kling-v2): per Veo o altri
+    // modelli diversi dal default il polling cadeva su 404 "Job non trovato".
+    s = await getVideoJobStatus(job.requestId, job.modelId);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Errore polling fal.";
     console.error("[fal-video] poll error", { jobId, msg });
@@ -163,10 +184,7 @@ export async function completeFalVideoJob(jobId: string): Promise<{
         let shouldAttach = true;
         if (currentDraft?.mediaAssetId) {
           const { getMediaAssetById } = await import("./media-assets-repo");
-          const current = await getMediaAssetById(
-            job.organizationId,
-            currentDraft.mediaAssetId,
-          );
+          const current = await getMediaAssetById(job.organizationId, currentDraft.mediaAssetId);
           if (current && new Date(current.uploadedAt) > new Date(job.createdAt)) {
             shouldAttach = false;
             console.log("[fal-video] skip attach (newer media already on draft)", {

@@ -5,7 +5,16 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Film, Loader2, X, Check, AlertCircle, Wand2, Image as ImageIcon, Type } from "lucide-react";
+import {
+  Film,
+  Loader2,
+  X,
+  Check,
+  AlertCircle,
+  Wand2,
+  Image as ImageIcon,
+  Type,
+} from "lucide-react";
 import {
   startFalVideoAction,
   getFalVideoJobStatusAction,
@@ -139,6 +148,10 @@ export function FalVideoPanel({
 
   function submit() {
     setError(null);
+    // submit() e' chiamato da onClick: Date.now qui non e' impuro durante
+    // il render (false positive react-hooks/purity sulle funzioni nested
+    // nel body del componente).
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
     setStartedAt(now);
     setElapsedSec(0);
@@ -152,7 +165,8 @@ export function FalVideoPanel({
         brandId,
         draftId,
         ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
-        durationSeconds,
+        // Veo: 8s forzato (deriva da effectiveDuration). Kling: picker utente.
+        durationSeconds: effectiveDuration,
         modelKey: effectiveModelKey,
         textOnly: mode === "text",
         // Image-to-video: se forceVertical -> aspectRatio 9:16 (Kling/Veo
@@ -178,11 +192,9 @@ export function FalVideoPanel({
 
   const selectedModel = IMAGE_MODELS.find((m) => m.id === imageModelId) ?? IMAGE_MODELS[0]!;
   const isVeoSelected = imageModelId === "veo-3.1";
-  // Veo: durata fissa 8s. Auto-correggi la select quando l'utente passa a Veo.
-  useEffect(() => {
-    if (isVeoSelected && durationSeconds !== 8) setDurationSeconds(8);
-  }, [isVeoSelected, durationSeconds]);
-  const effectiveDuration = isVeoSelected ? 8 : durationSeconds;
+  // Veo: durata fissa 8s (il modello non accetta duration). Derivata, non
+  // state: evita setState in effect e tiene coerente UI + submit.
+  const effectiveDuration: 5 | 8 | 10 = isVeoSelected ? 8 : durationSeconds;
   const selectedCostPerSec = selectedModel.costPerSecondUsd;
   const estimatedCost = (selectedCostPerSec * effectiveDuration).toFixed(2);
   const minutesEstimate = isVeoSelected
@@ -292,7 +304,7 @@ export function FalVideoPanel({
               Durata
             </span>
             <select
-              value={durationSeconds}
+              value={effectiveDuration}
               onChange={(e) => setDurationSeconds(Number(e.target.value) as 5 | 8 | 10)}
               disabled={pending || !!jobId || isVeoSelected}
               className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs disabled:opacity-50"
@@ -320,8 +332,8 @@ export function FalVideoPanel({
               disabled={pending || !!jobId}
             />
             <span>
-              Adatta a 9:16 (Reel verticale). Se l&apos;immagine non è 9:16, il modello
-              la croppa automaticamente.
+              Adatta a 9:16 (Reel verticale). Se l&apos;immagine non è 9:16, il modello la croppa
+              automaticamente.
             </span>
           </label>
         )}
@@ -400,8 +412,8 @@ export function FalVideoPanel({
               </div>
               {inProgress && startedAt && (
                 <span className="text-text-muted">
-                  {Math.floor(elapsedSec / 60)}:
-                  {(elapsedSec % 60).toString().padStart(2, "0")} trascorsi
+                  {Math.floor(elapsedSec / 60)}:{(elapsedSec % 60).toString().padStart(2, "0")}{" "}
+                  trascorsi
                 </span>
               )}
             </div>

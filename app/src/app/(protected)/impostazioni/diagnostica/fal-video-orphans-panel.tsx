@@ -47,10 +47,10 @@ export function FalVideoOrphansPanel() {
     });
   }
 
-  function recoverOne(jobId: string) {
+  function recoverOne(jobId: string, force = false) {
     setPerJob((p) => ({ ...p, [jobId]: "⏳ in corso…" }));
     startTransition(async () => {
-      const r = await recoverFalVideoJobAction(jobId);
+      const r = await recoverFalVideoJobAction(jobId, { force });
       setPerJob((p) => ({
         ...p,
         [jobId]: r.ok ? `✓ ${r.status}` : `✗ ${r.error.slice(0, 80)}`,
@@ -109,10 +109,7 @@ export function FalVideoOrphansPanel() {
       ) : (
         <ul className="space-y-2">
           {items.map((j) => (
-            <li
-              key={j.jobId}
-              className="rounded-md border border-border bg-bg p-2 text-xs"
-            >
+            <li key={j.jobId} className="rounded-md border border-border bg-bg p-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-text">
@@ -120,9 +117,7 @@ export function FalVideoOrphansPanel() {
                   </div>
                   <div className="truncate text-text-muted">{j.prompt.slice(0, 120)}</div>
                   {j.draftId && (
-                    <div className="mt-0.5 text-[10px] text-text-muted/70">
-                      Bozza: {j.draftId}
-                    </div>
+                    <div className="mt-0.5 text-[10px] text-text-muted/70">Bozza: {j.draftId}</div>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -147,7 +142,9 @@ export function FalVideoOrphansPanel() {
         </ul>
       )}
 
-      {/* Sezione job FALLITI ultime 24h (solo informativa, no "Recupera") */}
+      {/* Sezione job FALLITI ultime 24h — con "Riprova" force (es. insert
+          fallito per vincolo DB ora alzato: il video e' ancora recuperabile
+          dalla queue fal). */}
       {failedItems && failedItems.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <h4 className="mb-2 text-xs font-semibold text-danger">
@@ -159,17 +156,38 @@ export function FalVideoOrphansPanel() {
                 key={j.jobId}
                 className="rounded-md border border-danger/20 bg-danger/5 p-2 text-[11px]"
               >
-                <div className="font-medium text-text">
-                  {j.modelId.replace("fal-ai/", "")} · {j.ageMinutes}min fa
-                </div>
-                <div className="truncate text-text-muted">
-                  {j.errorMessage ?? "Errore sconosciuto"}
-                </div>
-                {j.draftId && (
-                  <div className="mt-0.5 text-[10px] text-text-muted/70">
-                    Bozza: {j.draftId}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-text">
+                      {j.modelId.replace("fal-ai/", "")} · {j.ageMinutes}min fa
+                    </div>
+                    <div className="truncate text-text-muted">
+                      {j.errorMessage ?? "Errore sconosciuto"}
+                    </div>
+                    {j.draftId && (
+                      <div className="mt-0.5 text-[10px] text-text-muted/70">
+                        Bozza: {j.draftId}
+                      </div>
+                    )}
                   </div>
-                )}
+                  <div className="flex items-center gap-2">
+                    {perJob[j.jobId] && <span className="text-[11px]">{perJob[j.jobId]}</span>}
+                    <button
+                      type="button"
+                      onClick={() => recoverOne(j.jobId, true)}
+                      disabled={pending}
+                      title="Interroga di nuovo fal e scarica il video (solo se ancora in coda su fal)."
+                      className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-danger/5 px-2 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                    >
+                      {pending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
+                      Riprova
+                    </button>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>

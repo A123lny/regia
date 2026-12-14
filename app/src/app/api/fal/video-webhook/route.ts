@@ -15,8 +15,7 @@
 
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { getFalVideoJobByRequestId } from "@/modules/m04-media/internal/fal-video-repo";
-import { completeFalVideoJob } from "@/modules/m04-media/internal/fal-video-core";
+import { getFalVideoJobByRequestId, completeFalVideoJob } from "@/modules/m04-media/server";
 
 export const runtime = "nodejs";
 // Il completamento scarica il video (puo' essere 10-40MB) e lo salva su

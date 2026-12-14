@@ -10,7 +10,12 @@
 
 import "server-only";
 import { fal } from "@fal-ai/client";
-import { FAL_VIDEO_MODEL, FAL_VIDEO_COST_USD, FAL_VIDEO_DEFAULT_DURATION_S, type FalVideoModelId } from "./fal-config";
+import {
+  FAL_VIDEO_MODEL,
+  FAL_VIDEO_COST_USD,
+  FAL_VIDEO_DEFAULT_DURATION_S,
+  type FalVideoModelId,
+} from "./fal-config";
 import { FalConfigError, FalApiError, FalRateLimitError } from "./fal";
 
 let configured = false;
@@ -129,15 +134,36 @@ export type VideoJobStatus =
   | { status: "succeeded"; videoUrl: string; durationSeconds?: number }
   | { status: "failed"; errorMessage: string };
 
-export async function getVideoJobStatus(requestId: string): Promise<VideoJobStatus> {
+/** Strippa il suffisso di endpoint (image/text-to-video) dal model id per
+ * ottenere la "base app id" accettata da fal.queue.status / fal.queue.result.
+ *
+ * Esempi:
+ *  - "fal-ai/veo3.1/text-to-video" -> "fal-ai/veo3.1"
+ *  - "fal-ai/veo3.1/image-to-video" -> "fal-ai/veo3.1"
+ *  - "fal-ai/kling-video/v3/pro/image-to-video" -> "fal-ai/kling-video/v3/pro"
+ *
+ * Senza questo, il polling partiva con "fal-ai/kling-video/v2/master/..."
+ * (costante legacy FAL_VIDEO_MODEL) e fal restituiva 404 "Job non trovato"
+ * perche' la coda del modello giusto non era interrogata. */
+function baseAppIdFromModel(modelId: string): string {
+  return modelId.replace(/\/(text-to-video|image-to-video)$/i, "");
+}
+
+export async function getVideoJobStatus(
+  requestId: string,
+  // Blocco AG: modelId obbligatorio per interrogare la coda GIUSTA.
+  // Backward-compat: se omesso, usa il default legacy.
+  modelId: string = FAL_VIDEO_MODEL,
+): Promise<VideoJobStatus> {
   ensureConfigured();
+  const appId = baseAppIdFromModel(modelId);
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s = (await fal.queue.status(FAL_VIDEO_MODEL, { requestId })) as any;
+    const s = (await fal.queue.status(appId, { requestId })) as any;
     const st = String(s?.status ?? "").toUpperCase();
     if (st === "COMPLETED" || st === "OK") {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const result = (await fal.queue.result(FAL_VIDEO_MODEL, { requestId })) as any;
+      const result = (await fal.queue.result(appId, { requestId })) as any;
       const data = result?.data ?? result;
       const videoUrl = data?.video?.url ?? data?.url;
       if (!videoUrl) {
@@ -160,9 +186,18 @@ export async function getVideoJobStatus(requestId: string): Promise<VideoJobStat
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const anyErr = err as any;
     const status = typeof anyErr?.status === "number" ? anyErr.status : 0;
+    console.warn("[fal-video] status poll error", {
+      requestId,
+      appId,
+      status,
+      msg: anyErr?.message,
+    });
     if (status === 401 || status === 403) throw new FalConfigError();
     if (status === 404) {
-      return { status: "failed", errorMessage: "Job fal.ai non trovato." };
+      return {
+        status: "failed",
+        errorMessage: `Job fal.ai non trovato (app id ${appId}, request ${requestId.slice(0, 8)}...). Verifica che l'endpoint esista.`,
+      };
     }
     return { status: "in_progress" };
   }
