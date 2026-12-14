@@ -12,12 +12,23 @@ import {
   type PendingVideoJobRow,
 } from "./fal-video-orphans-actions";
 
+type JobFeedback =
+  | { kind: "pending" }
+  | { kind: "error"; msg: string }
+  | {
+      kind: "ok";
+      status: string;
+      assetId: string | null;
+      draftId: string | null;
+      attached: boolean;
+    };
+
 export function FalVideoOrphansPanel() {
   const [items, setItems] = useState<PendingVideoJobRow[] | null>(null);
   const [failedItems, setFailedItems] = useState<PendingVideoJobRow[] | null>(null);
   const [report, setReport] = useState<{ ok: number; fail: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [perJob, setPerJob] = useState<Record<string, string>>({});
+  const [perJob, setPerJob] = useState<Record<string, JobFeedback>>({});
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -48,15 +59,73 @@ export function FalVideoOrphansPanel() {
   }
 
   function recoverOne(jobId: string, force = false) {
-    setPerJob((p) => ({ ...p, [jobId]: "⏳ in corso…" }));
+    setPerJob((p) => ({ ...p, [jobId]: { kind: "pending" } }));
     startTransition(async () => {
       const r = await recoverFalVideoJobAction(jobId, { force });
       setPerJob((p) => ({
         ...p,
-        [jobId]: r.ok ? `✓ ${r.status}` : `✗ ${r.error.slice(0, 80)}`,
+        [jobId]: r.ok
+          ? {
+              kind: "ok",
+              status: r.status,
+              assetId: r.assetId,
+              draftId: r.draftId,
+              attached: r.attachedToDraft,
+            }
+          : { kind: "error", msg: r.error.slice(0, 120) },
       }));
       if (r.ok && r.status === "succeeded") scan();
     });
+  }
+
+  // Renderizza feedback: "✓ allegato a bozza [link]" o "✓ solo in Libreria [link]"
+  function renderFeedback(fb: JobFeedback | undefined) {
+    if (!fb) return null;
+    if (fb.kind === "pending") return <span className="text-[11px]">⏳ in corso…</span>;
+    if (fb.kind === "error")
+      return <span className="text-[11px] text-danger">✗ {fb.msg}</span>;
+    if (fb.status !== "succeeded") {
+      return <span className="text-[11px]">✓ {fb.status}</span>;
+    }
+    // Success: link bozza (sempre, se esiste) + libreria (sempre, se assetId).
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] text-success">
+        ✓ Recuperato.
+        {fb.draftId && fb.attached && (
+          <>
+            {" "}
+            Allegato alla{" "}
+            <a
+              href={`/contenuti?draftId=${encodeURIComponent(fb.draftId)}`}
+              className="underline hover:text-text"
+            >
+              bozza
+            </a>
+            .
+          </>
+        )}
+        {fb.draftId && !fb.attached && (
+          <>
+            {" "}
+            Solo in{" "}
+            <a href="/libreria" className="underline hover:text-text">
+              Libreria
+            </a>{" "}
+            (bozza ha gi&agrave; media pi&ugrave; recente).
+          </>
+        )}
+        {!fb.draftId && (
+          <>
+            {" "}
+            Salvato in{" "}
+            <a href="/libreria" className="underline hover:text-text">
+              Libreria
+            </a>
+            .
+          </>
+        )}
+      </span>
+    );
   }
 
   return (
@@ -121,7 +190,7 @@ export function FalVideoOrphansPanel() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  {perJob[j.jobId] && <span className="text-[11px]">{perJob[j.jobId]}</span>}
+                  {renderFeedback(perJob[j.jobId])}
                   <button
                     type="button"
                     onClick={() => recoverOne(j.jobId)}
@@ -174,7 +243,7 @@ export function FalVideoOrphansPanel() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {perJob[j.jobId] && <span className="text-[11px]">{perJob[j.jobId]}</span>}
+                    {renderFeedback(perJob[j.jobId])}
                     {j.failureKind === "gen_side" && j.draftId ? (
                       <a
                         href={`/contenuti/piano?draftId=${encodeURIComponent(j.draftId)}`}

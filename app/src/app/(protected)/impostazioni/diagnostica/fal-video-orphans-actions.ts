@@ -12,6 +12,7 @@
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
+import { logAuditEvent } from "@/lib/audit/log";
 import {
   listPendingFalVideoJobsByOrg,
   listFailedFalVideoJobsByOrg,
@@ -116,7 +117,14 @@ export async function findPendingFalVideoJobsAction(): Promise<FindPendingResult
 }
 
 export type RecoverResult =
-  | { ok: true; status: string; outputUrl: string | null; assetId: string | null }
+  | {
+      ok: true;
+      status: string;
+      outputUrl: string | null;
+      assetId: string | null;
+      draftId: string | null;
+      attachedToDraft: boolean;
+    }
   | { ok: false; error: string };
 
 export async function recoverFalVideoJobAction(
@@ -131,11 +139,54 @@ export async function recoverFalVideoJobAction(
   if (!job) return { ok: false, error: "Job non trovato o non appartiene alla tua org." };
   try {
     const r = await completeFalVideoJob(jobId, options);
+
+    // Blocco AG round 3: audit event "video AI recuperato". Il recupero
+    // non addebita nulla (il video era gia' nella queue fal, abbiamo solo
+    // scaricato e salvato). Chiaro nel Registro attivita'.
+    if (r.status === "succeeded" && r.assetId) {
+      try {
+        await logAuditEvent({
+          organizationId: session.organizationId,
+          actorUserId: session.userId,
+          actorKind: "user",
+          action: "media.ai_video_recovered",
+          target: job.draftId ? `draft:${job.draftId}` : `brand:${job.brandId}`,
+          details: {
+            provider: "fal.ai",
+            model: job.modelId,
+            requestId: job.requestId,
+            assetId: r.assetId,
+            newCharge: false,
+            note: "Nessun nuovo addebito: il video era gia' prodotto da fal (recupero post-salvataggio).",
+          },
+        });
+      } catch {
+        // best-effort
+      }
+    }
+
+    // Blocco AG round 3: verifica se il nuovo asset e' stato effettivamente
+    // allegato alla bozza. completeFalVideoJob fa l'attach solo se la bozza
+    // non ha un media piu' recente del job. Se non attaccato, il video sta
+    // comunque in Libreria.
+    let attachedToDraft = false;
+    if (job.draftId && r.assetId) {
+      try {
+        const { getContentDraft } = await import("@/modules/m03-editorial/public");
+        const currentDraft = await getContentDraft(job.draftId, session.organizationId);
+        attachedToDraft = currentDraft?.mediaAssetId === r.assetId;
+      } catch {
+        attachedToDraft = false;
+      }
+    }
+
     return {
       ok: true,
       status: r.status,
       outputUrl: r.outputUrl,
       assetId: r.assetId,
+      draftId: job.draftId,
+      attachedToDraft,
     };
   } catch (err) {
     return {

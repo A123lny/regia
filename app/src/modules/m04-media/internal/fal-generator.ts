@@ -180,8 +180,10 @@ export async function composePromptFromDraft(input: {
     `Subject: ${subject}`,
     brand?.color ? `Dominant color palette: ${brand.color}` : "",
     `Composition suited to ${FAL_SIZE_BY_CHANNEL[input.channel].label}`,
-    // Vincoli negativi forti - niente scritte né segnaletica né loghi finti.
-    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags",
+    // Vincoli negativi forti - niente scritte né segnaletica né loghi finti,
+    // ne' marchi di auto/prodotti riconoscibili (Veo/FLUX tendono a
+    // "completare" con BMW/Mercedes/Coca-Cola se non glielo vietiamo).
+    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags, no license plates, generic unbranded vehicles and products only, no real car brand, no badges",
     forbiddenBit.replace(/\.$/, ""),
   ];
 

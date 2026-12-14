@@ -155,6 +155,9 @@ export async function suggestFalVideoPromptAction(input: {
         "Niente dialoghi, niente musica.\n" +
         "- NIENTE gesti tecnici delle mani con attrezzi (i modelli li rendono male).\n" +
         "- NIENTE testi sovrimpressi, loghi, scritte, insegne, dettagli inventati (orari, prezzi, nomi).\n" +
+        "- NIENTE marchi reali: auto, moto, elettrodomestici, prodotti devono essere GENERICI. " +
+        "Non scrivere ne' suggerire marchi noti (BMW, Mercedes, Coca-Cola, ...). " +
+        "Scrivi sempre 'generic' o 'unbranded' per qualsiasi oggetto riconoscibile.\n" +
         "- Se il brand è una stazione di servizio o officina: non inventare treni/binari/ferrovie.\n" +
         "Rispondi SOLO col testo del prompt, senza virgolette, senza preamboli." +
         (brandHint ? `\n\nContesto marchio: ${brandHint}` : ""),
@@ -276,6 +279,15 @@ export async function startFalVideoAction(input: {
     } else {
       prompt = rawPrompt;
     }
+  }
+  // Blocco AG round 3: Veo tende a renderizzare marchi reali (es. BMW,
+  // Mercedes) anche se nel prompt diciamo "no logos". Appendiamo esplicito
+  // un filtro anti-brand in inglese che il modello rispetta meglio della
+  // negazione generica. Idempotente: skip se gia' presente.
+  const ANTI_BRAND_SUFFIX =
+    "Generic unbranded objects. No real car brand, no logos, no badges, no license plates, no readable text, no brand names.";
+  if (!prompt.toLowerCase().includes("unbranded")) {
+    prompt = `${prompt.trim()} ${ANTI_BRAND_SUFFIX}`.trim();
   }
   prompt = prompt.slice(0, 2000);
 
