@@ -2,10 +2,7 @@
 // Il file è importabile sia server che client (non esporta la chiave).
 // La chiave FAL_KEY sta solo nelle env server; mai nel bundle browser.
 
-export type FalImageModelId =
-  | "fal-ai/flux/schnell"
-  | "fal-ai/flux-pro/v1.1"
-  | "fal-ai/flux-lora";
+export type FalImageModelId = "fal-ai/flux/schnell" | "fal-ai/flux-pro/v1.1" | "fal-ai/flux-lora";
 
 // Modello veloce per le 2–4 anteprime (Apache 2.0, ~2s, basso costo).
 export const FAL_PREVIEW_MODEL: FalImageModelId = "fal-ai/flux/schnell";
@@ -35,7 +32,7 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
 //  - Kling v2 master "Economico": test, costo minimo.
 export type FalVideoModelId =
   | "fal-ai/veo3.1/image-to-video"
-  | "fal-ai/veo3.1/text-to-video"
+  | "fal-ai/veo3.1"
   | "fal-ai/kling-video/v2/master/image-to-video"
   | "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
   | "fal-ai/kling-video/v3/pro/image-to-video"
@@ -49,7 +46,7 @@ export const FAL_VIDEO_COST_USD = 0.1;
 // Veo 3.1 con audio: ~$0.40/s (8s = $3.20). Kling 3 Pro ~$0.22/s.
 export const FAL_VIDEO_COST_PER_SECOND_USD: Record<FalVideoModelId, number> = {
   "fal-ai/veo3.1/image-to-video": 0.4,
-  "fal-ai/veo3.1/text-to-video": 0.4,
+  "fal-ai/veo3.1": 0.4,
   "fal-ai/kling-video/v2/master/image-to-video": 0.02,
   "fal-ai/kling-video/v2.5-turbo/pro/image-to-video": 0.07,
   "fal-ai/kling-video/v3/pro/image-to-video": 0.22,
@@ -60,21 +57,21 @@ export const FAL_VIDEO_COST_PER_SECOND_USD: Record<FalVideoModelId, number> = {
 // video player della bozza NON applica muted di default per questi.
 export const FAL_VIDEO_MODELS_WITH_AUDIO: ReadonlySet<FalVideoModelId> = new Set<FalVideoModelId>([
   "fal-ai/veo3.1/image-to-video",
-  "fal-ai/veo3.1/text-to-video",
+  "fal-ai/veo3.1",
 ]);
 
 // Modelli che richiedono / supportano duration fissa (Veo: 8s).
 // Kling: 5 o 10. Veo: solo 8.
 export const FAL_VIDEO_FIXED_DURATION: Partial<Record<FalVideoModelId, number>> = {
   "fal-ai/veo3.1/image-to-video": 8,
-  "fal-ai/veo3.1/text-to-video": 8,
+  "fal-ai/veo3.1": 8,
 };
 
 // Mapping dai nomi UI ai model id fal effettivi.
 // Default UI veo-3.1 (vedi fal-video-panel.tsx stato iniziale).
 export const FAL_VIDEO_MODEL_BY_KEY: Record<string, FalVideoModelId> = {
   "veo-3.1": "fal-ai/veo3.1/image-to-video",
-  "veo-3.1-text": "fal-ai/veo3.1/text-to-video",
+  "veo-3.1-text": "fal-ai/veo3.1",
   default: "fal-ai/kling-video/v2/master/image-to-video",
   "kling-2.5-turbo-pro": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
   "kling-3-pro": "fal-ai/kling-video/v3/pro/image-to-video",

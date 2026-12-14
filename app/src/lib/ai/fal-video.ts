@@ -45,6 +45,10 @@ export type SubmitVideoInput = {
 export type SubmitVideoResult = {
   requestId: string;
   estimatedCostUsd: number;
+  // URL complete restituite da fal: con queste il polling non dipende dal
+  // derivare l'app id dal modelId (fragile per modelli con/senza sotto-percorso).
+  statusUrl: string | null;
+  responseUrl: string | null;
 };
 
 export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVideoResult> {
@@ -107,14 +111,29 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
         : null,
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { request_id } = (await fal.queue.submit(modelId, submitOptions as any)) as {
+    const submitResp = (await fal.queue.submit(modelId, submitOptions as any)) as {
       request_id: string;
+      status_url?: string;
+      response_url?: string;
     };
-    console.log("[fal-video] queue.submit ok", { request_id, modelId });
+    const request_id = submitResp.request_id;
+    const status_url = submitResp.status_url ?? null;
+    const response_url = submitResp.response_url ?? null;
+    console.log("[fal-video] queue.submit ok", {
+      request_id,
+      modelId,
+      hasStatusUrl: !!status_url,
+      hasResponseUrl: !!response_url,
+    });
     if (!request_id) {
       throw new FalApiError(502, "fal.ai video non ha restituito request_id.");
     }
-    return { requestId: request_id, estimatedCostUsd: FAL_VIDEO_COST_USD };
+    return {
+      requestId: request_id,
+      estimatedCostUsd: FAL_VIDEO_COST_USD,
+      statusUrl: status_url,
+      responseUrl: response_url,
+    };
   } catch (err) {
     if (err instanceof FalConfigError || err instanceof FalApiError) throw err;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -131,6 +150,11 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
 
 export type VideoJobStatus =
   | { status: "queued" | "in_progress" }
+  // "not_found": fal.queue.status ha restituito 404. Non e' necessariamente
+  // fallito: la queue di fal e' eventually consistent, un 404 nei primi
+  // secondi dopo la submit e' normale. Il caller decide se marcare failed
+  // in base all'eta' del job.
+  | { status: "not_found" }
   | { status: "succeeded"; videoUrl: string; durationSeconds?: number }
   | { status: "failed"; errorMessage: string };
 
@@ -154,9 +178,82 @@ export async function getVideoJobStatus(
   // Blocco AG: modelId obbligatorio per interrogare la coda GIUSTA.
   // Backward-compat: se omesso, usa il default legacy.
   modelId: string = FAL_VIDEO_MODEL,
+  // Blocco AG round 2: URL complete restituite da fal.queue.submit. Se
+  // presenti, le usiamo direttamente (polling resiliente al model id).
+  statusUrl?: string | null,
+  responseUrl?: string | null,
 ): Promise<VideoJobStatus> {
   ensureConfigured();
   const appId = baseAppIdFromModel(modelId);
+  // Branch "status_url": chiamiamo direttamente la URL fornita da fal con
+  // l'header Authorization. Il client fal.ai usa lo stesso schema; questo
+  // percorso aggira la possibile mancata deduzione dell'app id.
+  if (statusUrl) {
+    try {
+      const key = process.env["FAL_KEY"];
+      const resp = await fetch(statusUrl, {
+        cache: "no-store",
+        headers: key ? { Authorization: `Key ${key}` } : {},
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (resp.status === 404) {
+        return { status: "not_found" };
+      }
+      if (resp.status === 401 || resp.status === 403) {
+        throw new FalConfigError();
+      }
+      if (!resp.ok) {
+        console.warn("[fal-video] statusUrl non-ok, fallback queue.status", {
+          status: resp.status,
+          statusUrl,
+        });
+        // Fallback sotto.
+      } else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const s = (await resp.json()) as any;
+        const st = String(s?.status ?? "").toUpperCase();
+        if (st === "COMPLETED" || st === "OK") {
+          const key2 = process.env["FAL_KEY"];
+          const rUrl = responseUrl ?? statusUrl.replace(/\/status(\?.*)?$/, "$1");
+          const r = await fetch(rUrl, {
+            cache: "no-store",
+            headers: key2 ? { Authorization: `Key ${key2}` } : {},
+            signal: AbortSignal.timeout(30_000),
+          });
+          if (!r.ok) {
+            return {
+              status: "failed",
+              errorMessage: `fal.ai result fetch fallito (${r.status}).`,
+            };
+          }
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const result = (await r.json()) as any;
+          const data = result?.data ?? result;
+          const videoUrl = data?.video?.url ?? data?.url;
+          if (!videoUrl) {
+            return { status: "failed", errorMessage: "fal.ai video: output url mancante." };
+          }
+          const duration = typeof data?.duration === "number" ? data.duration : undefined;
+          return duration !== undefined
+            ? { status: "succeeded", videoUrl, durationSeconds: duration }
+            : { status: "succeeded", videoUrl };
+        }
+        if (st === "FAILED" || st === "ERROR") {
+          const errMsg = String(s?.error?.message ?? s?.error ?? "Render video fallito");
+          return { status: "failed", errorMessage: errMsg };
+        }
+        if (st === "IN_PROGRESS") return { status: "in_progress" };
+        return { status: "queued" };
+      }
+    } catch (err) {
+      if (err instanceof FalConfigError) throw err;
+      console.warn("[fal-video] statusUrl error, fallback queue.status", {
+        statusUrl,
+        err: err instanceof Error ? err.message : String(err),
+      });
+      // Cade al percorso fallback sotto.
+    }
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const s = (await fal.queue.status(appId, { requestId })) as any;
@@ -194,10 +291,11 @@ export async function getVideoJobStatus(
     });
     if (status === 401 || status === 403) throw new FalConfigError();
     if (status === 404) {
-      return {
-        status: "failed",
-        errorMessage: `Job fal.ai non trovato (app id ${appId}, request ${requestId.slice(0, 8)}...). Verifica che l'endpoint esista.`,
-      };
+      // 404: non e' detto che sia fallito. La queue di fal e' eventually
+      // consistent nei primi secondi dopo la submit. Il caller decide in
+      // base all'eta' del job (es. age < 60s -> aspetta; age > 60s ->
+      // allora e' davvero introvabile).
+      return { status: "not_found" };
     }
     return { status: "in_progress" };
   }

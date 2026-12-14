@@ -142,9 +142,12 @@ export function FalVideoOrphansPanel() {
         </ul>
       )}
 
-      {/* Sezione job FALLITI ultime 24h — con "Riprova" force (es. insert
-          fallito per vincolo DB ora alzato: il video e' ancora recuperabile
-          dalla queue fal). */}
+      {/* Sezione job FALLITI ultime 24h.
+          - save_side (upload/size/download): bottone "Recupera video già pagato"
+            → force recover (nessun nuovo addebito).
+          - gen_side (fal ha fallito la generazione): link alla bozza per
+            rigenerare (nuovo addebito, con prezzo sul bottone).
+          - unknown: fallback con tentativo di recupero. */}
       {failedItems && failedItems.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <h4 className="mb-2 text-xs font-semibold text-danger">
@@ -172,20 +175,40 @@ export function FalVideoOrphansPanel() {
                   </div>
                   <div className="flex items-center gap-2">
                     {perJob[j.jobId] && <span className="text-[11px]">{perJob[j.jobId]}</span>}
-                    <button
-                      type="button"
-                      onClick={() => recoverOne(j.jobId, true)}
-                      disabled={pending}
-                      title="Interroga di nuovo fal e scarica il video (solo se ancora in coda su fal)."
-                      className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-danger/5 px-2 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
-                    >
-                      {pending ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3 w-3" />
-                      )}
-                      Riprova
-                    </button>
+                    {j.failureKind === "gen_side" && j.draftId ? (
+                      <a
+                        href={`/contenuti/piano?draftId=${encodeURIComponent(j.draftId)}`}
+                        onClick={(e) => {
+                          const ok = confirm(
+                            `Rigenerare questo video addebita $${(j.rerunCostUsd ?? 0).toFixed(2)}.\n\nConfermi di aprire la bozza per rigenerare?`,
+                          );
+                          if (!ok) e.preventDefault();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-danger/5 px-2 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/10"
+                      >
+                        <AlertCircle className="h-3 w-3" />
+                        Rigenera — ${(j.rerunCostUsd ?? 0).toFixed(2)}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => recoverOne(j.jobId, true)}
+                        disabled={pending}
+                        title={
+                          j.failureKind === "save_side"
+                            ? "fal ha prodotto il video (già pagato). Lo riscarichiamo dalla queue."
+                            : "Interroga di nuovo fal; se il video c'è lo scarica."
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+                      >
+                        {pending ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        {j.failureKind === "save_side" ? "Recupera video già pagato" : "Riprova"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </li>

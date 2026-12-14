@@ -30,18 +30,9 @@ function MediaOrVideo({
   className: string;
 }) {
   if (isVideo) {
-    return (
-      <video
-        src={src}
-        controls
-        muted
-        playsInline
-        preload="metadata"
-        className={className}
-      />
-    );
+    return <video src={src} controls muted playsInline preload="metadata" className={className} />;
   }
-  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt="preview" className={className} />;
 }
 
@@ -149,6 +140,7 @@ export function ChannelPreviews({
             brandLogoUrl={brandLogoUrl}
             text={text}
             imageUrl={imageUrl}
+            isVideo={isVideo}
           />
         )}
         {active === "ig-story" && (
@@ -157,6 +149,7 @@ export function ChannelPreviews({
             brandLogoUrl={brandLogoUrl}
             text={text}
             imageUrl={imageUrl}
+            isVideo={isVideo}
           />
         )}
         {active === "fb-post" && (
@@ -165,6 +158,7 @@ export function ChannelPreviews({
             brandLogoUrl={brandLogoUrl}
             text={text}
             imageUrl={imageUrl}
+            isVideo={isVideo}
           />
         )}
         {active === "print-a4" && (
@@ -173,6 +167,7 @@ export function ChannelPreviews({
             brandLogoUrl={brandLogoUrl}
             text={text}
             imageUrl={imageUrl}
+            isVideo={isVideo}
           />
         )}
         {active === "email" && (
@@ -181,6 +176,7 @@ export function ChannelPreviews({
             brandLogoUrl={brandLogoUrl}
             text={text}
             imageUrl={imageUrl}
+            isVideo={isVideo}
           />
         )}
       </div>

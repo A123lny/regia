@@ -353,6 +353,8 @@ export async function startFalVideoAction(input: {
     prompt: rawPrompt || "Animazione cinematografica dell'immagine",
     imageUrl: asset?.signedUrl ?? "(nessuna immagine, text-to-video)",
     requestedBy: session.userId,
+    statusUrl: submit.statusUrl,
+    responseUrl: submit.responseUrl,
   });
 
   await logAuditEvent({

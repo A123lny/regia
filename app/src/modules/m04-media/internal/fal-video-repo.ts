@@ -23,12 +23,15 @@ export type FalVideoJobRow = {
   updatedAt: string;
   succeededAt: string | null;
   failedAt: string | null;
+  // URL restituite da fal.queue.submit per polling resiliente al model id.
+  statusUrl: string | null;
+  responseUrl: string | null;
 };
 
 const SELECT_COLS =
   "id, organization_id, brand_id, draft_id, request_id, model_id, prompt, image_url, " +
   "status, output_url, duration_seconds, error_message, asset_id, requested_by, " +
-  "created_at, updated_at, succeeded_at, failed_at";
+  "created_at, updated_at, succeeded_at, failed_at, status_url, response_url";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function rowToJob(r: any): FalVideoJobRow {
@@ -51,6 +54,8 @@ function rowToJob(r: any): FalVideoJobRow {
     updatedAt: r.updated_at,
     succeededAt: r.succeeded_at ?? null,
     failedAt: r.failed_at ?? null,
+    statusUrl: r.status_url ?? null,
+    responseUrl: r.response_url ?? null,
   };
 }
 
@@ -63,6 +68,8 @@ export async function insertFalVideoJob(input: {
   prompt: string;
   imageUrl: string;
   requestedBy: string;
+  statusUrl?: string | null;
+  responseUrl?: string | null;
 }): Promise<FalVideoJobRow> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
@@ -77,6 +84,8 @@ export async function insertFalVideoJob(input: {
       prompt: input.prompt,
       image_url: input.imageUrl,
       requested_by: input.requestedBy,
+      status_url: input.statusUrl ?? null,
+      response_url: input.responseUrl ?? null,
     })
     .select(SELECT_COLS)
     .single();
@@ -119,9 +128,7 @@ export async function getLatestFalVideoJobForDraft(
 }
 
 /** Trova job per requestId fal. Usato dal webhook fal. Nessun tenant filter. */
-export async function getFalVideoJobByRequestId(
-  requestId: string,
-): Promise<FalVideoJobRow | null> {
+export async function getFalVideoJobByRequestId(requestId: string): Promise<FalVideoJobRow | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const { data, error } = await admin
@@ -135,9 +142,7 @@ export async function getFalVideoJobByRequestId(
 
 /** Lista job pending (queued/in_progress) piu' vecchi di `olderThanSec`.
  * Usata dal cron di recovery (cross-tenant). */
-export async function listPendingFalVideoJobs(
-  olderThanSec: number = 0,
-): Promise<FalVideoJobRow[]> {
+export async function listPendingFalVideoJobs(olderThanSec: number = 0): Promise<FalVideoJobRow[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
   const cutoff = new Date(Date.now() - olderThanSec * 1000).toISOString();

@@ -19,6 +19,8 @@ import {
   completeFalVideoJob,
 } from "@/modules/m04-media/server";
 
+export type FailureKind = "save_side" | "gen_side" | "unknown";
+
 export type PendingVideoJobRow = {
   jobId: string;
   requestId: string;
@@ -29,7 +31,40 @@ export type PendingVideoJobRow = {
   ageMinutes: number;
   prompt: string;
   errorMessage: string | null;
+  // Solo per job falliti: categoria del fallimento per scegliere la UX.
+  //  - save_side: fal ha PRODOTTO il video (gia' pagato), il nostro
+  //    salvataggio e' fallito (size, upload, download). Il "Riprova" ritira
+  //    il video da fal senza nuovo addebito.
+  //  - gen_side: fal non ha prodotto nulla (errore modello, 404 persistente,
+  //    timeout). Il "Riprova" qui non serve: va rigenerato dalla bozza (nuovo
+  //    addebito). Il pulsante porta alla bozza.
+  //  - unknown: pattern non riconosciuto; il button ha label neutra.
+  failureKind: FailureKind;
+  // Costo stimato per la rigenerazione (solo gen_side). Mostrato sul button.
+  rerunCostUsd: number | null;
 };
+
+// Classifica il fallimento in base all'errorMessage. Save-side = fal ha
+// prodotto, noi non siamo riusciti a salvare -> recovery senza addebito.
+// Gen-side = fal non ha prodotto -> rigenerazione necessaria (addebito nuovo).
+function classifyFailure(errorMessage: string | null): FailureKind {
+  if (!errorMessage) return "unknown";
+  const m = errorMessage.toLowerCase();
+  // Pattern gen-side: fal ha fallito la generazione, nessun video prodotto.
+  if (m.includes("render video fallito")) return "gen_side";
+  if (m.includes("output url mancante")) return "gen_side";
+  if (m.includes("job fal.ai non trovato")) return "gen_side";
+  if (m.includes("timeout")) return "gen_side";
+  if (m.includes("l'endpoint potrebbe essere sbagliato")) return "gen_side";
+  // Pattern save-side: fal ha prodotto, errore nostro di salvataggio.
+  if (m.includes("media_size_check")) return "save_side";
+  if (m.includes("video troppo grande")) return "save_side";
+  if (m.includes("upload fal video fallito")) return "save_side";
+  if (m.includes("firma url fallita")) return "save_side";
+  if (m.includes("download video fal fallito")) return "save_side";
+  if (m.includes("violates check constraint")) return "save_side";
+  return "unknown";
+}
 
 export type FindPendingResult =
   | { ok: true; items: PendingVideoJobRow[]; failedItems: PendingVideoJobRow[] }
@@ -43,17 +78,36 @@ export async function findPendingFalVideoJobsAction(): Promise<FindPendingResult
     listFailedFalVideoJobsByOrg(session.organizationId, 24),
   ]);
   const now = Date.now();
-  const toRow = (j: Awaited<ReturnType<typeof listPendingFalVideoJobsByOrg>>[number]) => ({
-    jobId: j.id,
-    requestId: j.requestId,
-    modelId: j.modelId,
-    draftId: j.draftId,
-    status: j.status,
-    createdAt: j.createdAt,
-    ageMinutes: Math.floor((now - new Date(j.createdAt).getTime()) / 60_000),
-    prompt: j.prompt,
-    errorMessage: j.errorMessage,
-  });
+  const { FAL_VIDEO_COST_PER_SECOND_USD, FAL_VIDEO_FIXED_DURATION } =
+    await import("@/lib/ai/fal-config");
+  const toRow = (
+    j: Awaited<ReturnType<typeof listPendingFalVideoJobsByOrg>>[number],
+  ): PendingVideoJobRow => {
+    const failureKind = j.status === "failed" ? classifyFailure(j.errorMessage) : "unknown";
+    // Costo stimato di rigenerazione: cost_per_sec * durata (Veo = 8s fissa).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const perSec = (FAL_VIDEO_COST_PER_SECOND_USD as any)[j.modelId] as number | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fixed = (FAL_VIDEO_FIXED_DURATION as any)[j.modelId] as number | undefined;
+    const durationForCost = fixed ?? j.durationSeconds ?? 5;
+    const rerunCostUsd =
+      failureKind === "gen_side" && typeof perSec === "number"
+        ? Math.round(perSec * durationForCost * 100) / 100
+        : null;
+    return {
+      jobId: j.id,
+      requestId: j.requestId,
+      modelId: j.modelId,
+      draftId: j.draftId,
+      status: j.status,
+      createdAt: j.createdAt,
+      ageMinutes: Math.floor((now - new Date(j.createdAt).getTime()) / 60_000),
+      prompt: j.prompt,
+      errorMessage: j.errorMessage,
+      failureKind,
+      rerunCostUsd,
+    };
+  };
   return {
     ok: true,
     items: pending.map(toRow),
