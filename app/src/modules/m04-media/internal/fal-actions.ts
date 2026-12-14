@@ -310,6 +310,10 @@ export async function generateAndSaveAiVariant(input: {
   // Seed della variante preferita (opzionale): se fal lo onora, l'immagine
   // finale sarà coerente con la miniatura scelta. Al primo giro lo omettiamo.
   seed?: number;
+  // Blocco AH (FASE 2): finitura selezionata dall'utente. Determina il modello
+  // premium da usare. Se omesso, usa il default (foto realistica = Imagen 4
+  // Ultra).
+  finishKey?: "photo" | "graphic" | "standard";
 }): Promise<AiVariantSavedResult> {
   const session = await getSessionOrRedirect();
   requireCapability(session, "content.generate");
@@ -319,16 +323,16 @@ export async function generateAndSaveAiVariant(input: {
   const brand = await getBrandById(session.organizationId, draft.brandId);
   if (!brand) return { ok: false, error: "Marchio non trovato." };
 
-  // Preflight worst case: 3 tentativi (vedi nota su generateAiPreviews).
-  const estimatedCost = FAL_COST_USD[FAL_QUALITY_MODEL] * 3;
-  const pre = await preflight(session.organizationId, estimatedCost);
-  if (!pre.ok) return pre;
-
   // generateAndSaveAiVariant riceve GIÀ il prompt (quello della preview
   // che l'utente ha scelto). Usa la size FINAL (es. 1080x1920 per story)
   // invece di quella PREVIEW (768x1344): l'immagine salvata e' alta
   // risoluzione, adatta a post / print leggibile.
-  const { FAL_SIZE_FINAL_BY_CHANNEL } = await import("@/lib/ai/fal-config");
+  const {
+    FAL_SIZE_FINAL_BY_CHANNEL,
+    FAL_FINISH_MODEL_BY_KEY,
+    FAL_FINISH_COST_BY_KEY,
+    FAL_FINISH_DEFAULT,
+  } = await import("@/lib/ai/fal-config");
   const size = FAL_SIZE_FINAL_BY_CHANNEL[input.channel];
 
   // Se il brand ha un LoRA addestrato, la variante finale deve usarlo
@@ -337,7 +341,16 @@ export async function generateAndSaveAiVariant(input: {
   const { getBrandKitWithLists } = await import("@/modules/m02-brand/public");
   const bundle = await getBrandKitWithLists(brand.id);
   const loraUrl = bundle?.kit.loraModelUrl ?? null;
-  const qualityModel = loraUrl ? "fal-ai/flux-lora" : FAL_QUALITY_MODEL;
+  // Scelta modello premium (FASE 2):
+  //  - LoRA brand presente → flux-lora (preserva stile addestrato, ignora finish)
+  //  - altrimenti: modello della finitura scelta (Imagen 4 Ultra / Nano Banana 2 / FLUX.2 pro)
+  const finish = input.finishKey ?? FAL_FINISH_DEFAULT;
+  const qualityModel = loraUrl ? "fal-ai/flux-lora" : FAL_FINISH_MODEL_BY_KEY[finish];
+  const perImageCost = loraUrl ? FAL_COST_USD["fal-ai/flux-lora"] : FAL_FINISH_COST_BY_KEY[finish];
+  // Preflight worst case: 3 tentativi (vedi nota su generateAiPreviews).
+  const estimatedCost = perImageCost * 3;
+  const pre = await preflight(session.organizationId, estimatedCost);
+  if (!pre.ok) return pre;
 
   // Step A: chiamata fal. Se arriva qui, fal ha già fatto il lavoro (e
   // addebitato). Da qui in poi dobbiamo loggare la spesa anche se il
@@ -415,7 +428,7 @@ export async function generateAndSaveAiVariant(input: {
       organizationId: session.organizationId,
       brandId: brand.id,
       caption: `[AI] ${draft.themeInput.slice(0, 120)}`,
-      tags: ["ai-generated", "fal-ai", FAL_QUALITY_MODEL.split("/").pop() ?? "flux"],
+      tags: ["ai-generated", "fal-ai", qualityModel.split("/").pop() ?? "flux"],
       uploadedBy: session.userId,
       contentType: image.contentType,
     });
@@ -437,9 +450,11 @@ export async function generateAndSaveAiVariant(input: {
     target: `draft:${input.draftId}`,
     details: {
       provider: "fal.ai",
-      model: FAL_QUALITY_MODEL,
+      model: qualityModel,
+      finish,
       channel: input.channel,
       assetId: asset.id,
+      sizePx: `${size.width}x${size.height}`,
       costUsd: result.estimatedCostUsd,
       latencyMs: result.latencyMs,
     },

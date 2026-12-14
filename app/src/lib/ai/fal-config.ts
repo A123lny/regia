@@ -2,7 +2,20 @@
 // Il file è importabile sia server che client (non esporta la chiave).
 // La chiave FAL_KEY sta solo nelle env server; mai nel bundle browser.
 
-export type FalImageModelId = "fal-ai/flux/schnell" | "fal-ai/flux-pro/v1.1" | "fal-ai/flux-lora";
+export type FalImageModelId =
+  | "fal-ai/flux/schnell"
+  | "fal-ai/flux-pro/v1.1"
+  | "fal-ai/flux-lora"
+  // ─── Blocco AH (FASE 2): finiture premium per "Usa questa" ────────────
+  // Imagen 4 Ultra (Google): foto realistiche, miglior resa di persone,
+  // luce, texture. Supporta aspect_ratio nativo 9:16.
+  | "fal-ai/imagen4/preview/ultra"
+  // Nano Banana 2 (Google): migliore per grafiche con testo leggibile
+  // integrato (preserva typography richiesta nel prompt).
+  | "fal-ai/nano-banana-2/text-to-image"
+  // FLUX.2 [pro]: successore di flux-pro/v1.1 con fedelta' superiore ai
+  // prompt complessi, pricing medio.
+  | "fal-ai/flux-2/pro";
 
 // Modello veloce per le 2–4 anteprime (Apache 2.0, ~2s, basso costo).
 export const FAL_PREVIEW_MODEL: FalImageModelId = "fal-ai/flux/schnell";
@@ -13,6 +26,31 @@ export const FAL_QUALITY_MODEL: FalImageModelId = "fal-ai/flux-pro/v1.1";
 // (vedi lora-training-actions.ts). Pricing simile a flux/dev.
 export const FAL_LORA_MODEL: FalImageModelId = "fal-ai/flux-lora";
 
+// ─── Blocco AH FASE 2: finiture premium selezionabili ─────────────────
+// 3 opzioni di "Usa questa" (modello finale, non per anteprime):
+//  - photo: Imagen 4 Ultra (DEFAULT, foto realistiche)
+//  - graphic: Nano Banana 2 (grafiche con testo leggibile)
+//  - standard: FLUX.2 [pro] (bilanciato)
+export type FalFinishKey = "photo" | "graphic" | "standard";
+export const FAL_FINISH_MODEL_BY_KEY: Record<FalFinishKey, FalImageModelId> = {
+  photo: "fal-ai/imagen4/preview/ultra",
+  graphic: "fal-ai/nano-banana-2/text-to-image",
+  standard: "fal-ai/flux-2/pro",
+};
+export const FAL_FINISH_LABEL_BY_KEY: Record<FalFinishKey, string> = {
+  photo: "Foto realistica (Imagen 4 Ultra)",
+  graphic: "Grafica con testo (Nano Banana 2)",
+  standard: "Standard (FLUX.2 [pro])",
+};
+// Costi per immagine stimati al listino fal.ai 2026-12. Se cambia, qui
+// (non nel codice).
+export const FAL_FINISH_COST_BY_KEY: Record<FalFinishKey, number> = {
+  photo: 0.06,
+  graphic: 0.04,
+  standard: 0.05,
+};
+export const FAL_FINISH_DEFAULT: FalFinishKey = "photo";
+
 // Numero di anteprime generate al click "Genera anteprime".
 export const FAL_PREVIEW_COUNT = 4;
 
@@ -21,6 +59,9 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
   "fal-ai/flux/schnell": 0.003,
   "fal-ai/flux-pro/v1.1": 0.04,
   "fal-ai/flux-lora": 0.025,
+  "fal-ai/imagen4/preview/ultra": FAL_FINISH_COST_BY_KEY.photo,
+  "fal-ai/nano-banana-2/text-to-image": FAL_FINISH_COST_BY_KEY.graphic,
+  "fal-ai/flux-2/pro": FAL_FINISH_COST_BY_KEY.standard,
 };
 
 // ─── Video (image-to-video + text-to-video) ─────────────────────────────

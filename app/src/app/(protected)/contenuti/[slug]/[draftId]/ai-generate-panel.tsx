@@ -22,6 +22,29 @@ import {
   type DraftChannelHint,
 } from "@/modules/m04-media/public";
 
+// Opzioni finitura (FASE 2). Costi aggiornati al listino fal.ai 2026-12.
+type FinishKey = "photo" | "graphic" | "standard";
+const FINISH_OPTIONS: { value: FinishKey; label: string; hint: string; costUsd: number }[] = [
+  {
+    value: "photo",
+    label: "Foto realistica (Imagen 4 Ultra)",
+    hint: "Default. Migliori persone, luce naturale, texture.",
+    costUsd: 0.06,
+  },
+  {
+    value: "graphic",
+    label: "Grafica con testo (Nano Banana 2)",
+    hint: "Se nel prompt chiedi testo visibile (titoli, slogan, pittogrammi).",
+    costUsd: 0.04,
+  },
+  {
+    value: "standard",
+    label: "Standard (FLUX.2 [pro])",
+    hint: "Bilanciato, piu' economico, fedelta' media.",
+    costUsd: 0.05,
+  },
+];
+
 type Props = {
   draftId: string;
   // Prompt iniziale pre-composto server-side (facoltativo: se non passato,
@@ -46,6 +69,19 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [savingFinal, setSavingFinal] = useState(false);
+  // FASE 2: finitura per il "Usa questa". Non usata nelle anteprime (restano
+  // veloci con FLUX schnell): e' solo il modello premium della variante finale.
+  const [finishKey, setFinishKey] = useState<FinishKey>("photo");
+  const selectedFinish = FINISH_OPTIONS.find((o) => o.value === finishKey) ?? FINISH_OPTIONS[0]!;
+  // Dimensione finale usata (mostrata all'utente per trasparenza).
+  const finalSizeLabel =
+    channel === "instagram_story"
+      ? "1080x1920"
+      : channel === "instagram_post"
+        ? "1440x1440"
+        : channel === "facebook_link"
+          ? "1200x628"
+          : "1440x1440";
 
   function runPreviews() {
     setError(null);
@@ -86,6 +122,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
         // Passa il seed della variante scelta: il quality model produce
         // lo stesso frame a 1080x1920 invece di un'immagine nuova.
         ...(selected.seed !== undefined && { seed: selected.seed }),
+        finishKey,
       });
       setSavingFinal(false);
       if (r.ok) {
@@ -211,6 +248,47 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                 </button>
               ))}
             </div>
+            {/* FASE 2: selettore finitura — modello premium applicato
+                solo al "Usa questa". Le anteprime restano veloci (schnell). */}
+            <div className="rounded-md border border-border bg-bg p-3">
+              <span className="mb-2 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                Finitura per &quot;Usa questa&quot;
+              </span>
+              <div className="space-y-1.5">
+                {FINISH_OPTIONS.map((o) => (
+                  <label
+                    key={o.value}
+                    className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                      finishKey === o.value
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="finish"
+                      value={o.value}
+                      checked={finishKey === o.value}
+                      onChange={() => setFinishKey(o.value)}
+                      disabled={pending}
+                      className="mt-0.5 h-3.5 w-3.5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-text">{o.label}</div>
+                      <div className="text-[11px] text-text-muted">{o.hint}</div>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-medium text-text-muted">
+                      ${o.costUsd.toFixed(2)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-text-muted">
+                Risoluzione finale: <span className="font-medium">{finalSizeLabel}</span>.
+                L&apos;immagine verra&apos; rigenerata con <strong>{selectedFinish.label}</strong>{" "}
+                usando lo stesso prompt e seed della variante scelta (coerenza massima).
+              </p>
+            </div>
             <div className="flex justify-end">
               <button
                 type="button"
@@ -224,7 +302,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                   </>
                 ) : (
                   <>
-                    <Check className="h-4 w-4" /> Usa questa (qualità alta)
+                    <Check className="h-4 w-4" /> Usa questa — ${selectedFinish.costUsd.toFixed(2)}
                   </>
                 )}
               </button>
