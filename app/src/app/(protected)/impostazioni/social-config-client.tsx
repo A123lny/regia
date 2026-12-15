@@ -148,13 +148,26 @@ export function SocialConfigClient({ brands, accounts, schemas }: Props) {
                 </p>
               </div>
               <div className="flex items-center gap-1">
+                {/* Blocco AK: per facebook e instagram offriamo il
+                    collegamento OAuth con un clic (richiede META_APP_ID/
+                    SECRET nelle env + redirect URI registrato). Fallback
+                    sempre disponibile: incolla manuale via "Configura". */}
+                {(schema.platform === "facebook" || schema.platform === "instagram") && (
+                  <a
+                    href={`/api/auth/meta/start?brandId=${encodeURIComponent(selectedBrand.id)}`}
+                    className="rounded-md border border-primary/50 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+                    title="Collega l'account con un clic via Meta OAuth (Facebook Login)"
+                  >
+                    {isConnected ? "Ricollega" : "Collega con Meta"}
+                  </a>
+                )}
                 <button
                   type="button"
                   disabled={isBusy}
                   onClick={() => setConfiguring({ brand: selectedBrand, schema, existing })}
                   className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text hover:border-primary/50 disabled:opacity-50"
                 >
-                  {isConnected ? "Modifica" : "Configura"}
+                  {isConnected ? "Modifica" : "Configura manuale"}
                 </button>
                 {isConnected && (
                   <button
