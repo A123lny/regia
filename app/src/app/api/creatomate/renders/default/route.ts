@@ -13,7 +13,8 @@ function isVariant(s: unknown): s is DefaultVariant {
     s === "square_post" ||
     s === "story_reel" ||
     s === "poster_a4" ||
-    s === "reel_15s_multi"
+    s === "reel_15s_multi" ||
+    s === "spot_15s_premium"
   );
 }
 
@@ -56,6 +57,12 @@ export async function POST(req: Request) {
   if (b.variant === "reel_15s_multi" && clipAssetIds.length < 2) {
     return NextResponse.json(
       { ok: false, error: "Reel 15s multi-clip richiede almeno 2 media." },
+      { status: 400 },
+    );
+  }
+  if (b.variant === "spot_15s_premium" && clipAssetIds.length < 1) {
+    return NextResponse.json(
+      { ok: false, error: "Spot 15s premium richiede almeno 1 media." },
       { status: 400 },
     );
   }

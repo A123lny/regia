@@ -19,6 +19,9 @@ export type Brand = {
   emailReplyTo: string | null;
   googlePlaceId: string | null;
   openingHours: OpeningHours | null;
+  // Blocco AI (FASE 3): mostrati nella closing scene dello Spot 15s premium.
+  address: string | null;
+  phone: string | null;
   isArchived: boolean;
   createdAt: string;
 };
@@ -54,13 +57,15 @@ function rowToBrand(row: any): Brand {
     emailReplyTo: row.email_reply_to ?? null,
     googlePlaceId: row.google_place_id ?? null,
     openingHours: (row.opening_hours as OpeningHours | null) ?? null,
+    address: row.address ?? null,
+    phone: row.phone ?? null,
     isArchived: row.is_archived,
     createdAt: row.created_at,
   };
 }
 
 const SELECT_COLS =
-  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, is_archived, created_at";
+  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, is_archived, created_at";
 
 /**
  * Tenant-scoped list marchi. Filtri mutuamente esclusivi:

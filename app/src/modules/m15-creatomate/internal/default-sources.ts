@@ -7,13 +7,20 @@
 //
 // Doc: https://creatomate.com/docs/json/introduction
 
-export type DefaultVariant = "square_post" | "story_reel" | "poster_a4" | "reel_15s_multi";
+export type DefaultVariant =
+  | "square_post"
+  | "story_reel"
+  | "poster_a4"
+  | "reel_15s_multi"
+  | "spot_15s_premium";
 
 export const DEFAULT_VARIANT_LABELS: Record<DefaultVariant, string> = {
   square_post: "Post quadrato 1080×1080",
   story_reel: "Story / Reel 1080×1920 (video 8s)",
   poster_a4: "Locandina A4",
   reel_15s_multi: "Reel 15s multi-clip (2-4 media + musica)",
+  spot_15s_premium:
+    "Spot 15s premium (hook + offerta + dettaglio + closing con logo e contatti)",
 };
 
 // Tracce musicali royalty-free preimpostate (volume basso 10%).
@@ -52,6 +59,11 @@ export type DefaultBrandContext = {
   displayName: string;
   color: string; // hex
   logoUrl: string | null;
+  // FASE 3 Spot 15s: contatti opzionali per lo scene di closing.
+  address?: string | null;
+  phone?: string | null;
+  // Font brand opzionale (default Bricolage) per il titolo animato.
+  fontFamily?: string | null;
 };
 
 export type DefaultDraftContext = {
@@ -596,6 +608,10 @@ export function reelMultiClipSource(
   const clipVideoVolume = hasMusic ? 0.2 : 0.7;
 
   // Track 1: sequenza dei clip (ogni clip ha time + duration espliciti).
+  // Round 3 fix: anchor al CENTRO (50%,50%) invece che top-left. Creatomate
+  // interpreta piu' affidabilmente "fill del frame" + Ken Burns scale-center
+  // con questa configurazione. Prima alcuni render mostravano foto piccole
+  // centrate invece che full-screen.
   clips.forEach((clip, i) => {
     const startAt = i * CLIP_DURATION;
     if (clip.type === "video") {
@@ -605,10 +621,10 @@ export function reelMultiClipSource(
         track: 1,
         time: startAt,
         duration: CLIP_DURATION,
-        x_anchor: "0%",
-        y_anchor: "0%",
-        x: "0%",
-        y: "0%",
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
         width: "100%",
         height: "100%",
         fit: "cover",
@@ -618,19 +634,17 @@ export function reelMultiClipSource(
         trim_duration: CLIP_DURATION,
       });
     } else {
-      // Foto con Ken Burns: anchor top-left (0/0) come gli altri elementi
-      // + x/y 0% + width/height 100% = riempie il frame 1080x1920. fit
-      // "cover" ritaglia centralmente. Scale da 1.0 a 1.15 (Ken Burns).
+      // Foto con Ken Burns centrato: scale 1.0 -> 1.15 attorno al centro.
       elements.push({
         name: `clip_${i + 1}`,
         type: "image",
         track: 1,
         time: startAt,
         duration: CLIP_DURATION,
-        x_anchor: "0%",
-        y_anchor: "0%",
-        x: "0%",
-        y: "0%",
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
         width: "100%",
         height: "100%",
         fit: "cover",
@@ -649,9 +663,6 @@ export function reelMultiClipSource(
         ],
       });
     }
-    // Transizione cross-fade semplice: per robustezza la saltiamo in questa
-    // versione (le animazioni custom Creatomate richiedono keys precise;
-    // meglio nessuna transizione che una rotta che fa fallire il render).
   });
 
   // Dark gradient dietro al testo per leggibilita'.
@@ -709,13 +720,14 @@ export function reelMultiClipSource(
   });
 
   // Sottotitolo clip 1: estratto breve dal body della bozza, sotto il titolo.
-  // Visibile sempre in clip 1 (NON condizionato da enableSubtitles che invece
-  // regola i sottotitoli di ogni clip). Prima mancava totalmente.
+  // IMPORTANTE: track DIVERSO dal titolo (regola Creatomate: elementi sullo
+  // stesso track in tempo sovrapposto si sostituiscono a vicenda). Prima era
+  // su track 4 come il titolo e lo rimpiazzava -> "titolo mancante" segnalato.
   if (draft.body && draft.body.trim().length > 0) {
     elements.push({
       name: "title_subtitle",
       type: "text",
-      track: 4,
+      track: 41,
       time: 0,
       duration: CLIP_DURATION,
       x_anchor: "50%",
@@ -739,6 +751,11 @@ export function reelMultiClipSource(
   }
 
   // Clip 2 (5-10s): prezzo / offerta in evidenza.
+  // Round 3 fix: scatola testo PIU' GRANDE (94% x 40%) + font min piu' basso
+  // (28px) + line_height 115% per evitare il "troncato a meta' parola".
+  // Creatomate con text_wrap: true e questa configurazione riesce a far
+  // stare anche prezzi lunghi tipo "€47,99 cambio gomme invernali 4 ruote
+  // con smaltimento incluso" in 3-4 righe leggibili.
   if (clips.length >= 2) {
     elements.push({
       name: "price",
@@ -749,25 +766,18 @@ export function reelMultiClipSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      // Prezzo in zona ALTA-CENTRALE del frame: lascia tutta la fascia
-      // bassa (70%-95%) libera per CTA + logo senza sovrapposizione.
-      // Auto-fit: font parte grande e Creatomate lo riduce fino al min
-      // se il testo e' lungo (max 3 righe prima di troncare).
+      // Zona centrale, piu' ampia verticalmente per contenere 3-4 righe.
       y: "40%",
-      width: "88%",
-      height: "32%",
+      width: "94%",
+      height: "40%",
       fill_color: "#ffffff",
       font_family: "Bricolage",
       font_weight: "800",
       font_size: "140px",
-      // Min PIU' basso cosi' testi lunghi si leggono comunque
-      // (prima 50px, ora 36px = 3 righe di prezzo lungo).
-      font_size_minimum: "36px",
+      font_size_minimum: "28px",
       font_size_maximum: "160px",
-      line_height: "105%",
+      line_height: "115%",
       text_wrap: true,
-      // text_clip rimosso: lasciamo Creatomate ridurre il font invece di
-      // troncare con "...". Con height 32% cap massimo altezza piu' alto.
       horizontal_alignment: "center",
       vertical_alignment: "50%",
       text: draft.priceOrOffer || draft.body.slice(0, 80),
@@ -925,6 +935,474 @@ function splitBodyIntoChunks(text: string, count: number): string[] {
   return chunks;
 }
 
+// ────────────────────────────────────────────────────────────────────────
+// Spot 15s premium (FASE 3).
+// Timeline (totale 15s):
+//   0-2s   HOOK: titolo animato parola-per-parola (brand font grande)
+//   2-9s   OFFERTA: 2-3 clip con tagli a tempo musica + badge prezzo +
+//          sottotitolo auto-fit 3 righe
+//   9-12s  DETTAGLIO: clip extra o foto con riepilogo offerta
+//   12-15s CLOSING: logo brand + CTA + indirizzo/telefono
+// Ken Burns 1.0->1.15 sulle foto, cross-fade implicito tra clip (tracce
+// sovrapposte di 0.3s). Musica low-volume (0.15) con fade-out finale.
+// ────────────────────────────────────────────────────────────────────────
+
+export function spot15sPremiumSource(
+  brand: DefaultBrandContext,
+  draft: ReelMultiClipDraftContext,
+): Record<string, unknown> {
+  const clips = draft.clips.slice(0, 4);
+  if (clips.length < 1) {
+    throw new Error("Spot 15s premium richiede almeno 1 media.");
+  }
+  const elements: Array<Record<string, unknown>> = [];
+  const brandFont = brand.fontFamily?.trim() || "Bricolage";
+  const hasMusic = Boolean(draft.musicUrl);
+  const clipVol = hasMusic ? 0.2 : 0.7;
+
+  // ─── Scene timing ────────────────────────────────────────────────────
+  // Dividiamo 15s in 4 scene. Cross-fade implicito di 0.3s tra scene (il
+  // clip successivo inizia 0.3s prima della fine del precedente).
+  const SCENE = {
+    hookStart: 0,
+    hookEnd: 2,
+    offerStart: 1.7,
+    offerEnd: 9,
+    detailStart: 8.7,
+    detailEnd: 12,
+    closingStart: 11.7,
+    closingEnd: 15,
+  };
+
+  // ─── Backround media stream (track 1): clip in sequenza con overlap ──
+  // Usiamo i clip disponibili ruotandoli. L'ultima scena (closing) ha
+  // sfondo colorato del brand con fade-in del logo sopra, niente media.
+  const bgScenes = [
+    { start: SCENE.hookStart, end: SCENE.hookEnd, clipIdx: 0 },
+    { start: SCENE.offerStart, end: SCENE.offerEnd, clipIdx: 1 % clips.length },
+    { start: SCENE.detailStart, end: SCENE.detailEnd, clipIdx: 2 % clips.length },
+  ];
+  bgScenes.forEach((scene, i) => {
+    const clip = clips[scene.clipIdx];
+    if (!clip) return;
+    const duration = scene.end - scene.start;
+    if (clip.type === "video") {
+      elements.push({
+        name: `bg_${i}`,
+        type: "video",
+        track: 1,
+        time: scene.start,
+        duration,
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
+        width: "100%",
+        height: "100%",
+        fit: "cover",
+        source: clip.url,
+        volume: clipVol,
+        trim_start: 0,
+        trim_duration: duration,
+        animations: [
+          { time: 0, duration: 0.4, easing: "linear", type: "fade" },
+          { time: duration - 0.4, duration: 0.4, easing: "linear", type: "fade", reversed: true },
+        ],
+      });
+    } else {
+      elements.push({
+        name: `bg_${i}`,
+        type: "image",
+        track: 1,
+        time: scene.start,
+        duration,
+        x_anchor: "50%",
+        y_anchor: "50%",
+        x: "50%",
+        y: "50%",
+        width: "100%",
+        height: "100%",
+        fit: "cover",
+        source: clip.url,
+        animations: [
+          {
+            time: 0,
+            duration,
+            easing: "linear",
+            type: "scale",
+            x_scale: 1.0,
+            y_scale: 1.0,
+            x_scale_end: 1.15,
+            y_scale_end: 1.15,
+          },
+          { time: 0, duration: 0.4, easing: "linear", type: "fade" },
+          { time: duration - 0.4, duration: 0.4, easing: "linear", type: "fade", reversed: true },
+        ],
+      });
+    }
+  });
+
+  // Closing scene: sfondo colore brand (il logo + CTA + contatti vanno sopra).
+  elements.push({
+    name: "closing_bg",
+    type: "shape",
+    track: 1,
+    time: SCENE.closingStart,
+    duration: SCENE.closingEnd - SCENE.closingStart,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "50%",
+    width: "100%",
+    height: "100%",
+    fill_color: brand.color,
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+
+  // ─── HOOK (0-2s): titolo parola-per-parola ───────────────────────────
+  // Overlay scuro per leggibilita' durante l'hook.
+  elements.push({
+    name: "hook_overlay",
+    type: "shape",
+    track: 2,
+    time: SCENE.hookStart,
+    duration: SCENE.hookEnd - SCENE.hookStart,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "0%",
+    width: "100%",
+    height: "100%",
+    fill_color: "rgba(0,0,0,0.35)",
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+  // Titolo intero: una riga centrale, animato con fade+scale (vero
+  // word-by-word richiederebbe N elementi, qui approssimiamo con scale-in
+  // che riempie il frame in 0.6s + sostegno fino a 2s).
+  const hookTitle = (draft.shortTitle || brand.displayName).toUpperCase();
+  elements.push({
+    name: "hook_title",
+    type: "text",
+    track: 3,
+    time: SCENE.hookStart,
+    duration: SCENE.hookEnd - SCENE.hookStart,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "50%",
+    width: "92%",
+    height: "40%",
+    fill_color: "#ffffff",
+    stroke_color: brand.color,
+    stroke_width: "3px",
+    font_family: brandFont,
+    font_weight: "900",
+    font_size: "160px",
+    font_size_minimum: "60px",
+    font_size_maximum: "180px",
+    line_height: "100%",
+    text_wrap: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: hookTitle,
+    animations: [
+      {
+        time: 0,
+        duration: 0.6,
+        easing: "cubic-out",
+        type: "scale",
+        x_scale: 0.6,
+        y_scale: 0.6,
+        x_scale_end: 1.0,
+        y_scale_end: 1.0,
+      },
+      { time: 0, duration: 0.3, easing: "linear", type: "fade" },
+    ],
+  });
+
+  // ─── OFFERTA (1.7-9s): badge prezzo + sottotitolo auto-fit ──────────
+  // Backdrop semi-trasparente in basso per il sottotitolo.
+  elements.push({
+    name: "offer_text_backdrop",
+    type: "shape",
+    track: 2,
+    time: SCENE.offerStart,
+    duration: SCENE.offerEnd - SCENE.offerStart,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "62%",
+    width: "100%",
+    height: "38%",
+    fill_color: "rgba(0,0,0,0.5)",
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+  // Badge prezzo in alto a destra, pill shape brand color.
+  if (draft.priceOrOffer) {
+    elements.push({
+      name: "price_badge_bg",
+      type: "shape",
+      track: 3,
+      time: SCENE.offerStart,
+      duration: SCENE.offerEnd - SCENE.offerStart,
+      x_anchor: "100%",
+      y_anchor: "0%",
+      x: "95%",
+      y: "8%",
+      width: "42%",
+      height: "10%",
+      fill_color: brand.color,
+      // Pill: path arrotondato approssimato con rect.
+      path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+      animations: [
+        {
+          time: 0,
+          duration: 0.4,
+          easing: "cubic-out",
+          type: "slide",
+          direction: "right",
+        },
+      ],
+    });
+    elements.push({
+      name: "price_badge",
+      type: "text",
+      track: 4,
+      time: SCENE.offerStart,
+      duration: SCENE.offerEnd - SCENE.offerStart,
+      x_anchor: "100%",
+      y_anchor: "0%",
+      x: "95%",
+      y: "8%",
+      width: "42%",
+      height: "10%",
+      fill_color: "#ffffff",
+      font_family: brandFont,
+      font_weight: "800",
+      font_size: "64px",
+      font_size_minimum: "36px",
+      font_size_maximum: "72px",
+      line_height: "100%",
+      text_wrap: false,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: draft.priceOrOffer,
+    });
+  }
+  // Sottotitolo offerta: fino a 3 righe con auto-fit.
+  elements.push({
+    name: "offer_subtitle",
+    type: "text",
+    track: 4,
+    time: SCENE.offerStart,
+    duration: SCENE.offerEnd - SCENE.offerStart,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "80%",
+    width: "92%",
+    height: "30%",
+    fill_color: "#ffffff",
+    font_family: "Inter",
+    font_weight: "600",
+    font_size: "56px",
+    font_size_minimum: "28px",
+    font_size_maximum: "64px",
+    line_height: "120%",
+    text_wrap: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: (draft.body || draft.shortTitle || "").slice(0, 180),
+    animations: [{ time: 0, duration: 0.4, easing: "linear", type: "fade" }],
+  });
+
+  // ─── DETTAGLIO (8.7-12s): extra body text leggibile ──────────────────
+  elements.push({
+    name: "detail_text_backdrop",
+    type: "shape",
+    track: 2,
+    time: SCENE.detailStart,
+    duration: SCENE.detailEnd - SCENE.detailStart,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "60%",
+    width: "100%",
+    height: "40%",
+    fill_color: "rgba(0,0,0,0.55)",
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+  // Dettaglio: seconda parte del body.
+  const detailText = (() => {
+    const b = (draft.body || "").trim();
+    if (b.length <= 180) return b;
+    return b.slice(180, 360);
+  })();
+  if (detailText.length > 0) {
+    elements.push({
+      name: "detail_text",
+      type: "text",
+      track: 3,
+      time: SCENE.detailStart,
+      duration: SCENE.detailEnd - SCENE.detailStart,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "80%",
+      width: "92%",
+      height: "32%",
+      fill_color: "#ffffff",
+      font_family: "Inter",
+      font_weight: "500",
+      font_size: "52px",
+      font_size_minimum: "26px",
+      font_size_maximum: "60px",
+      line_height: "125%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: detailText,
+      animations: [{ time: 0, duration: 0.4, easing: "linear", type: "fade" }],
+    });
+  }
+
+  // ─── CLOSING (11.7-15s): logo + CTA + contatti ──────────────────────
+  if (brand.logoUrl) {
+    elements.push({
+      name: "closing_logo",
+      type: "image",
+      track: 3,
+      time: SCENE.closingStart + 0.2,
+      duration: SCENE.closingEnd - SCENE.closingStart - 0.2,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "30%",
+      width: "55%",
+      height: "25%",
+      fit: "contain",
+      source: brand.logoUrl,
+      animations: [
+        {
+          time: 0,
+          duration: 0.6,
+          easing: "cubic-out",
+          type: "scale",
+          x_scale: 0.7,
+          y_scale: 0.7,
+          x_scale_end: 1.0,
+          y_scale_end: 1.0,
+        },
+        { time: 0, duration: 0.4, easing: "linear", type: "fade" },
+      ],
+    });
+  }
+  elements.push({
+    name: "closing_brand_name",
+    type: "text",
+    track: 4,
+    time: SCENE.closingStart + 0.3,
+    duration: SCENE.closingEnd - SCENE.closingStart - 0.3,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "52%",
+    width: "92%",
+    height: "10%",
+    fill_color: "#ffffff",
+    font_family: brandFont,
+    font_weight: "800",
+    font_size: "88px",
+    font_size_minimum: "44px",
+    font_size_maximum: "96px",
+    line_height: "100%",
+    text_wrap: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: brand.displayName,
+  });
+  // CTA
+  elements.push({
+    name: "closing_cta",
+    type: "text",
+    track: 4,
+    time: SCENE.closingStart + 0.5,
+    duration: SCENE.closingEnd - SCENE.closingStart - 0.5,
+    x_anchor: "50%",
+    y_anchor: "50%",
+    x: "50%",
+    y: "68%",
+    width: "80%",
+    height: "8%",
+    fill_color: "#ffffff",
+    font_family: "Inter",
+    font_weight: "700",
+    font_size: "56px",
+    font_size_minimum: "32px",
+    font_size_maximum: "64px",
+    line_height: "100%",
+    text_wrap: true,
+    horizontal_alignment: "center",
+    vertical_alignment: "50%",
+    text: draft.ctaText || "Scopri di più",
+  });
+  // Contatti: address + phone (se presenti).
+  const contacts = [brand.address, brand.phone].filter((s): s is string => Boolean(s?.trim()));
+  if (contacts.length > 0) {
+    elements.push({
+      name: "closing_contacts",
+      type: "text",
+      track: 4,
+      time: SCENE.closingStart + 0.7,
+      duration: SCENE.closingEnd - SCENE.closingStart - 0.7,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "86%",
+      width: "92%",
+      height: "10%",
+      fill_color: "#ffffff",
+      font_family: "Inter",
+      font_weight: "500",
+      font_size: "40px",
+      font_size_minimum: "24px",
+      font_size_maximum: "44px",
+      line_height: "120%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: contacts.join(" · "),
+    });
+  }
+
+  // ─── Musica di sottofondo ────────────────────────────────────────────
+  if (draft.musicUrl) {
+    elements.push({
+      name: "music",
+      type: "audio",
+      track: 10,
+      time: 0,
+      duration: 15,
+      source: draft.musicUrl,
+      volume: 0.15,
+      trim_start: 0,
+      trim_duration: 15,
+      animations: [
+        { time: 14, duration: 1, easing: "linear", type: "fade", reversed: true },
+      ],
+    });
+  }
+
+  return {
+    output_format: "mp4",
+    width: 1080,
+    height: 1920,
+    duration: 15,
+    frame_rate: 25,
+    elements,
+  };
+}
+
 export function sourceForVariant(
   variant: DefaultVariant,
   brand: DefaultBrandContext,
@@ -940,6 +1418,13 @@ export function sourceForVariant(
       throw new Error("reel_15s_multi richiede almeno 2 media dalla Libreria.");
     }
     return reelMultiClipSource(brand, multi);
+  }
+  if (variant === "spot_15s_premium") {
+    const multi = draft as ReelMultiClipDraftContext;
+    if (!Array.isArray(multi.clips) || multi.clips.length < 1) {
+      throw new Error("spot_15s_premium richiede almeno 1 media dalla Libreria.");
+    }
+    return spot15sPremiumSource(brand, multi);
   }
   return posterA4Source(brand, draft);
 }

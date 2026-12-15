@@ -226,14 +226,13 @@ export function DraftMediaPicker({
             <ImageIcon className="h-3.5 w-3.5" />
             {currentAsset ? "Sostituisci" : "Da libreria"}
           </button>
-          <button
-            type="button"
-            onClick={() => setPickerOpen("template")}
-            disabled={busy}
-            className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
-          >
-            <LayoutTemplate className="h-3.5 w-3.5" /> Da template
-          </button>
+          {/* "Da template" rimosso (Blocco AI/FASE 3): la pipeline satori+resvg
+              aveva timeout cronici in serverless per il caricamento font.
+              Le stesse esigenze ora sono coperte da "Crea visual" (Creatomate,
+              con composizioni piu' ricche) e "Genera con AI" (fal). Se serve
+              reinstaurare, riattiva il bottone qui sotto. Il codice server
+              (generateFromTemplate, renderTemplateToPng) resta per /impostazioni
+              → Diagnostica dove viene usato come health-check. */}
           <button
             type="button"
             onClick={() => setPickerOpen("ai")}

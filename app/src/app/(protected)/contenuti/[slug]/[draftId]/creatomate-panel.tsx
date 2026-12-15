@@ -57,7 +57,8 @@ function parseSelected(value: string): SelectedKind | null {
       v === "square_post" ||
       v === "story_reel" ||
       v === "poster_a4" ||
-      v === "reel_15s_multi"
+      v === "reel_15s_multi" ||
+      v === "spot_15s_premium"
     ) {
       return { kind: "default", variant: v };
     }
@@ -178,6 +179,12 @@ export function CreatomatePanel({
             setError("Seleziona almeno 2 media dalla Libreria per il Reel 15s multi-clip.");
             return;
           }
+          if (parsed.variant === "spot_15s_premium" && selectedClipIds.length < 1) {
+            setError("Seleziona almeno 1 media dalla Libreria per lo Spot 15s premium.");
+            return;
+          }
+          const isMultiClip =
+            parsed.variant === "reel_15s_multi" || parsed.variant === "spot_15s_premium";
           payload = {
             brandId,
             draftId,
@@ -185,7 +192,7 @@ export function CreatomatePanel({
             shortTitle: title.trim(),
             body: body.trim(),
             ctaText: ctaText.trim() || undefined,
-            ...(parsed.variant === "reel_15s_multi" && {
+            ...(isMultiClip && {
               clipAssetIds: selectedClipIds,
               // Il server risolve musicKey -> URL trusted (anti-SSRF).
               musicKey,
@@ -286,6 +293,9 @@ export function CreatomatePanel({
               <option value="default:reel_15s_multi">
                 {DEFAULT_VARIANT_LABELS.reel_15s_multi} · ~6 crediti
               </option>
+              <option value="default:spot_15s_premium">
+                {DEFAULT_VARIANT_LABELS.spot_15s_premium} · ~6 crediti
+              </option>
             </optgroup>
             {templates.length > 0 && (
               <optgroup label="Template del marchio">
@@ -305,9 +315,10 @@ export function CreatomatePanel({
           )}
         </label>
 
-        {/* Pannello extra per Reel 15s multi-clip: media picker dalla
-            Libreria + musica + sottotitoli + prezzo/offerta. */}
-        {selected === "default:reel_15s_multi" && (
+        {/* Pannello extra per Reel 15s multi-clip e Spot 15s premium:
+            media picker dalla Libreria + musica + sottotitoli + prezzo/offerta.
+            (Entrambi condividono l'input picker.) */}
+        {(selected === "default:reel_15s_multi" || selected === "default:spot_15s_premium") && (
           <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
             <div className="mb-2 font-medium text-primary">Reel 15s multi-clip</div>
             <p className="mb-2 text-text-muted">

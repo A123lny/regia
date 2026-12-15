@@ -535,7 +535,8 @@ export async function startCreatomateDefaultRender(input: {
     input.variant !== "square_post" &&
     input.variant !== "story_reel" &&
     input.variant !== "poster_a4" &&
-    input.variant !== "reel_15s_multi"
+    input.variant !== "reel_15s_multi" &&
+    input.variant !== "spot_15s_premium"
   ) {
     return { ok: false, error: "Variante non valida." };
   }
@@ -579,7 +580,7 @@ export async function startCreatomateDefaultRender(input: {
   const estimatedCredits =
     input.variant === "story_reel"
       ? 3
-      : input.variant === "reel_15s_multi"
+      : input.variant === "reel_15s_multi" || input.variant === "spot_15s_premium"
         ? 6
         : 1;
   const estimatedUsd = estimatedCredits * CREATOMATE_USD_PER_CREDIT;
@@ -601,11 +602,20 @@ export async function startCreatomateDefaultRender(input: {
   const webhookToken = randomBytes(24).toString("hex");
   const webhookUrl = `${appUrl}/api/creatomate/webhook?t=${webhookToken}`;
 
-  // Reel multi-clip: risolvi i clipAssetIds in { url, type }.
+  // Reel multi-clip e Spot 15s premium: risolvi i clipAssetIds in { url, type }.
   const resolvedClips: Array<{ url: string; type: "image" | "video" }> = [];
-  if (input.variant === "reel_15s_multi") {
-    if (!input.clipAssetIds || input.clipAssetIds.length < 2) {
-      return { ok: false, error: "Reel 15s multi-clip richiede almeno 2 media dalla Libreria." };
+  const isMultiClipVariant =
+    input.variant === "reel_15s_multi" || input.variant === "spot_15s_premium";
+  if (isMultiClipVariant) {
+    const minClips = input.variant === "reel_15s_multi" ? 2 : 1;
+    if (!input.clipAssetIds || input.clipAssetIds.length < minClips) {
+      return {
+        ok: false,
+        error:
+          input.variant === "reel_15s_multi"
+            ? "Reel 15s multi-clip richiede almeno 2 media dalla Libreria."
+            : "Spot 15s premium richiede almeno 1 media dalla Libreria.",
+      };
     }
     const { getMediaAssetById } = await import("@/modules/m04-media/public");
     for (const assetId of input.clipAssetIds.slice(0, 4)) {
@@ -626,6 +636,9 @@ export async function startCreatomateDefaultRender(input: {
       displayName: brand.displayName,
       color: brand.color,
       logoUrl: brand.logoUrl ?? null,
+      address: brand.address ?? null,
+      phone: brand.phone ?? null,
+      fontFamily: brand.fontFamily ?? null,
     },
     {
       shortTitle: (input.shortTitle || "").slice(0, 120),
