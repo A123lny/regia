@@ -9,6 +9,7 @@
 // Preflight obbligatori: capability, kill switch AI, budget cap, provider
 // media 'fal-ai' attivo con allowed_uses=['commercial'].
 
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { requireCapability } from "@/lib/auth/permissions";
@@ -55,7 +56,56 @@ export type AiPreviewItem = {
   // senza drift (fal.flux-pro con stesso seed e prompt produce il medesimo
   // frame scalato).
   seed?: number;
+  // Token HMAC server-firmato: lega url + userId + draftId + ts. Serve a
+  // "saveAiPreviewAsFinal" per rifiutare URL arbitrarie passate dal client
+  // (SSRF hardening: anche se l'host e' *.fal.*, un utente potrebbe inviare
+  // la preview di un altro tenant). Il token ha TTL 1h.
+  token?: string;
 };
+
+// Secret HMAC: FAL_PREVIEW_HMAC_SECRET oppure fallback a hash di FAL_KEY
+// (quest'ultimo e' gia' server-only + ruota con la chiave fal).
+function previewHmacSecret(): string {
+  const env = process.env["FAL_PREVIEW_HMAC_SECRET"];
+  if (env && env.length >= 16) return env;
+  const fal = process.env["FAL_KEY"] ?? "";
+  return `fal-preview-${fal}`;
+}
+function signPreviewToken(input: {
+  url: string;
+  userId: string;
+  draftId: string;
+  issuedAt: number;
+}): string {
+  const payload = `${input.url}|${input.userId}|${input.draftId}|${input.issuedAt}`;
+  const mac = createHmac("sha256", previewHmacSecret()).update(payload).digest("hex");
+  return `${input.issuedAt.toString(36)}.${mac}`;
+}
+function verifyPreviewToken(input: {
+  token: string;
+  url: string;
+  userId: string;
+  draftId: string;
+  maxAgeMs: number;
+}): boolean {
+  const parts = input.token.split(".");
+  if (parts.length !== 2) return false;
+  const issuedAt = parseInt(parts[0]!, 36);
+  if (!Number.isFinite(issuedAt)) return false;
+  const age = Date.now() - issuedAt;
+  if (age < 0 || age > input.maxAgeMs) return false;
+  const expected = signPreviewToken({
+    url: input.url,
+    userId: input.userId,
+    draftId: input.draftId,
+    issuedAt,
+  });
+  // Confronto costante-tempo.
+  const a = Buffer.from(input.token);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 export type AiPreviewsResult =
   | {
@@ -322,6 +372,14 @@ export async function generateAiPreviews(input: {
       width: im.width,
       height: im.height,
       ...(result.seed !== undefined && { seed: result.seed }),
+      // HMAC-bind url + user + draft al momento della generazione.
+      // Senza questo token, saveAiPreviewAsFinal rifiuta la URL.
+      token: signPreviewToken({
+        url: im.url,
+        userId: session.userId,
+        draftId: input.draftId,
+        issuedAt: Date.now(),
+      }),
     })),
     prompt,
     channel,
@@ -339,6 +397,7 @@ export async function generateAiPreviews(input: {
 export async function saveAiPreviewAsFinal(input: {
   draftId: string;
   previewUrl: string;
+  previewToken: string;
   finishKey: "photo" | "graphic" | "standard";
   channel: DraftChannelHint;
   prompt: string;
@@ -351,25 +410,16 @@ export async function saveAiPreviewAsFinal(input: {
   const brand = await getBrandById(session.organizationId, draft.brandId);
   if (!brand) return { ok: false, error: "Marchio non trovato." };
 
-  // Preflight piu' leggero: non c'e' spesa fal (solo download). Verifichiamo
-  // comunque kill switch + provider attivo.
-  if (!isFalKeyPresent()) {
-    return { ok: false, error: "Chiave fal.ai non impostata." };
-  }
-  try {
-    await assertAiEnabled(session.organizationId);
-  } catch (err) {
-    if (err instanceof AiKillSwitchError) return { ok: false, error: err.message };
-    throw err;
-  }
-  const provider = await getActiveProviderBySlug(session.organizationId, FAL_PROVIDER_SLUG);
-  if (!provider) return { ok: false, error: "Provider fal.ai non attivo." };
+  // Preflight completo (kill switch + budget 0 + provider + allowedUses).
+  // Preflight con cost 0 e' leggero ma applica tutti i gate (parita'
+  // sibling-path con generateAndSaveAiVariant).
+  const pre = await preflight(session.organizationId, 0);
+  if (!pre.ok) return pre;
 
   const { FAL_FINISH_MODEL_BY_KEY } = await import("@/lib/ai/fal-config");
   const modelUsed = FAL_FINISH_MODEL_BY_KEY[input.finishKey];
 
-  // Verifica che la URL arrivi da fal (anti-SSRF: limita i download a
-  // *.fal.media / *.fal.run).
+  // Host allowlist (difesa in profondita', anche con token valido).
   try {
     const u = new URL(input.previewUrl);
     const host = u.host.toLowerCase();
@@ -380,6 +430,24 @@ export async function saveAiPreviewAsFinal(input: {
     }
   } catch {
     return { ok: false, error: "URL preview non valida." };
+  }
+
+  // HMAC check: la URL + userId + draftId + ts deve essere stata firmata
+  // da generateAiPreviews nella stessa sessione, entro 1h. Senza questo
+  // un utente autorizzato alla bozza potrebbe passare URL arbitrarie
+  // (anche di altri tenant) scaricandole nel proprio bucket.
+  const tokenOk = verifyPreviewToken({
+    token: input.previewToken,
+    url: input.previewUrl,
+    userId: session.userId,
+    draftId: input.draftId,
+    maxAgeMs: 60 * 60 * 1000,
+  });
+  if (!tokenOk) {
+    return {
+      ok: false,
+      error: "Token preview non valido o scaduto. Rigenera le anteprime.",
+    };
   }
 
   let asset;

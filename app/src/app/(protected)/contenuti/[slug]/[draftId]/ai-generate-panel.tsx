@@ -112,15 +112,23 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
     if (selectedIdx === null || !previews) return;
     const selected = previews[selectedIdx];
     if (!selected) return;
+    if (!selected.token) {
+      setError(
+        "Token di sicurezza mancante sulla variante (rigenera le anteprime).",
+      );
+      return;
+    }
     setError(null);
     setSavingFinal(true);
     startTransition(async () => {
       // Round 2 (FASE 2 fix): la preview E' GIA' nel formato finale.
       // Salviamola direttamente (zero regenerate = zero drift + zero
-      // nuovo addebito fal).
+      // nuovo addebito fal). Il server verifica l'HMAC token per non
+      // accettare URL arbitrarie dal client.
       const r = await saveAiPreviewAsFinal({
         draftId,
         previewUrl: selected.url,
+        previewToken: selected.token!,
         finishKey,
         channel,
         prompt: prompt.trim(),
