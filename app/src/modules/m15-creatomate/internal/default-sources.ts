@@ -1137,8 +1137,21 @@ export function spot15sPremiumSource(
     fill_color: "rgba(0,0,0,0.5)",
     path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
   });
-  // Badge prezzo in alto a destra, pill shape brand color.
+  // Badge prezzo in alto a destra. Round 2 fix: il badge era VUOTO perche'
+  // text_wrap: false con priceOrOffer lunghi tipo "Cambio gomme 50 € —
+  // deposito delle estive incluso" faceva overflow e Creatomate nascondeva
+  // il testo. Soluzione:
+  //  - Dividiamo priceOrOffer su "—"/"-" "·" : il pezzo SHORT (prezzo
+  //    monetario tipo "50 €") va in badge, il RESTO va nel subtitle.
+  //  - Box piu' alto (14%) e text_wrap: true + min 22px per sicurezza.
   if (draft.priceOrOffer) {
+    const splitPrice = (() => {
+      const parts = draft.priceOrOffer.split(/\s*[—–\-·|]\s*/, 2);
+      const head = (parts[0] ?? "").trim();
+      const tail = (parts[1] ?? "").trim();
+      return { head, tail };
+    })();
+    const badgeText = splitPrice.head || draft.priceOrOffer.slice(0, 30);
     elements.push({
       name: "price_badge_bg",
       type: "shape",
@@ -1149,18 +1162,20 @@ export function spot15sPremiumSource(
       y_anchor: "0%",
       x: "95%",
       y: "8%",
-      width: "42%",
-      height: "10%",
+      width: "46%",
+      height: "14%",
       fill_color: brand.color,
-      // Pill: path arrotondato approssimato con rect.
       path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
       animations: [
         {
           time: 0,
           duration: 0.4,
           easing: "cubic-out",
-          type: "slide",
-          direction: "right",
+          type: "scale",
+          x_scale: 0.6,
+          y_scale: 0.6,
+          x_scale_end: 1.0,
+          y_scale_end: 1.0,
         },
       ],
     });
@@ -1174,20 +1189,53 @@ export function spot15sPremiumSource(
       y_anchor: "0%",
       x: "95%",
       y: "8%",
-      width: "42%",
-      height: "10%",
+      width: "46%",
+      height: "14%",
       fill_color: "#ffffff",
       font_family: brandFont,
       font_weight: "800",
-      font_size: "64px",
-      font_size_minimum: "36px",
-      font_size_maximum: "72px",
+      font_size: "72px",
+      font_size_minimum: "22px",
+      font_size_maximum: "80px",
       line_height: "100%",
-      text_wrap: false,
+      text_wrap: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
-      text: draft.priceOrOffer,
+      text: badgeText,
     });
+    // Se c'era una "coda" (es. "deposito delle estive incluso") la
+    // passiamo al subtitle sotto con un marker speciale che lo fa
+    // apparire in primo piano. Vedi offer_subtitle sotto.
+    if (splitPrice.tail) {
+      // Memorizzo in draft.body prefisso solo se vuoto: altrimenti il
+      // body della bozza ha precedenza (gia' presente).
+      // In pratica lascio sotto il body originale; il tail del prezzo
+      // lo mostriamo come "offer_subtitle_tail" sopra il subtitle.
+      elements.push({
+        name: "offer_subtitle_tail",
+        type: "text",
+        track: 5,
+        time: SCENE.offerStart + 0.2,
+        duration: SCENE.offerEnd - SCENE.offerStart - 0.2,
+        x_anchor: "100%",
+        y_anchor: "0%",
+        x: "95%",
+        y: "23%",
+        width: "46%",
+        height: "6%",
+        fill_color: "#ffffff",
+        font_family: "Inter",
+        font_weight: "600",
+        font_size: "32px",
+        font_size_minimum: "18px",
+        font_size_maximum: "36px",
+        line_height: "110%",
+        text_wrap: true,
+        horizontal_alignment: "right",
+        vertical_alignment: "0%",
+        text: splitPrice.tail.slice(0, 80),
+      });
+    }
   }
   // Sottotitolo offerta: fino a 3 righe con auto-fit.
   elements.push({
@@ -1266,20 +1314,25 @@ export function spot15sPremiumSource(
     });
   }
 
-  // ─── CLOSING (11.7-15s): logo + CTA + contatti ──────────────────────
+  // ─── CLOSING (11.7-15s): logo/brand big + CTA pulsante animato + contatti.
+  // Round 2 fix: prima brand_name, cta e contacts erano TUTTI su track 4
+  // sovrapposti → regola Creatomate: stesso track + tempo sovrapposto =
+  // sostituzione, l'ultimo "vince". Ora ogni elemento ha track unico.
+  const closingDuration = SCENE.closingEnd - SCENE.closingStart;
   if (brand.logoUrl) {
+    // Logo grande (55%x25%) in alto.
     elements.push({
       name: "closing_logo",
       type: "image",
-      track: 3,
+      track: 20,
       time: SCENE.closingStart + 0.2,
-      duration: SCENE.closingEnd - SCENE.closingStart - 0.2,
+      duration: closingDuration - 0.2,
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "30%",
-      width: "55%",
-      height: "25%",
+      y: "28%",
+      width: "65%",
+      height: "28%",
       fit: "contain",
       source: brand.logoUrl,
       animations: [
@@ -1296,82 +1349,150 @@ export function spot15sPremiumSource(
         { time: 0, duration: 0.4, easing: "linear", type: "fade" },
       ],
     });
+    // Nome brand sotto il logo, piu' piccolo (cornice informativa).
+    elements.push({
+      name: "closing_brand_name",
+      type: "text",
+      track: 21,
+      time: SCENE.closingStart + 0.4,
+      duration: closingDuration - 0.4,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "50%",
+      width: "92%",
+      height: "8%",
+      fill_color: "#ffffff",
+      font_family: brandFont,
+      font_weight: "700",
+      font_size: "52px",
+      font_size_minimum: "28px",
+      font_size_maximum: "60px",
+      line_height: "100%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: brand.displayName,
+    });
+  } else {
+    // Nessun logo: nome brand GIGANTE col font brand, centrato.
+    elements.push({
+      name: "closing_brand_name_big",
+      type: "text",
+      track: 21,
+      time: SCENE.closingStart + 0.2,
+      duration: closingDuration - 0.2,
+      x_anchor: "50%",
+      y_anchor: "50%",
+      x: "50%",
+      y: "35%",
+      width: "92%",
+      height: "28%",
+      fill_color: "#ffffff",
+      font_family: brandFont,
+      font_weight: "900",
+      font_size: "140px",
+      font_size_minimum: "56px",
+      font_size_maximum: "160px",
+      line_height: "105%",
+      text_wrap: true,
+      horizontal_alignment: "center",
+      vertical_alignment: "50%",
+      text: brand.displayName,
+      animations: [
+        {
+          time: 0,
+          duration: 0.6,
+          easing: "cubic-out",
+          type: "scale",
+          x_scale: 0.7,
+          y_scale: 0.7,
+          x_scale_end: 1.0,
+          y_scale_end: 1.0,
+        },
+        { time: 0, duration: 0.4, easing: "linear", type: "fade" },
+      ],
+    });
   }
+  // CTA pulsante animato: pill bianca con testo brand color sopra.
   elements.push({
-    name: "closing_brand_name",
-    type: "text",
-    track: 4,
-    time: SCENE.closingStart + 0.3,
-    duration: SCENE.closingEnd - SCENE.closingStart - 0.3,
+    name: "closing_cta_button_bg",
+    type: "shape",
+    track: 22,
+    time: SCENE.closingStart + 0.6,
+    duration: closingDuration - 0.6,
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
-    y: "52%",
-    width: "92%",
+    y: "72%",
+    width: "78%",
     height: "10%",
     fill_color: "#ffffff",
-    font_family: brandFont,
-    font_weight: "800",
-    font_size: "88px",
-    font_size_minimum: "44px",
-    font_size_maximum: "96px",
-    line_height: "100%",
-    text_wrap: true,
-    horizontal_alignment: "center",
-    vertical_alignment: "50%",
-    text: brand.displayName,
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+    animations: [
+      {
+        time: 0,
+        duration: 0.4,
+        easing: "cubic-out",
+        type: "scale",
+        x_scale: 0.85,
+        y_scale: 0.85,
+        x_scale_end: 1.0,
+        y_scale_end: 1.0,
+      },
+      { time: 0, duration: 0.3, easing: "linear", type: "fade" },
+    ],
   });
-  // CTA
   elements.push({
     name: "closing_cta",
     type: "text",
-    track: 4,
-    time: SCENE.closingStart + 0.5,
-    duration: SCENE.closingEnd - SCENE.closingStart - 0.5,
+    track: 23,
+    time: SCENE.closingStart + 0.6,
+    duration: closingDuration - 0.6,
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
-    y: "68%",
-    width: "80%",
-    height: "8%",
-    fill_color: "#ffffff",
-    font_family: "Inter",
-    font_weight: "700",
-    font_size: "56px",
-    font_size_minimum: "32px",
-    font_size_maximum: "64px",
+    y: "72%",
+    width: "74%",
+    height: "10%",
+    fill_color: brand.color,
+    font_family: brandFont,
+    font_weight: "800",
+    font_size: "60px",
+    font_size_minimum: "28px",
+    font_size_maximum: "68px",
     line_height: "100%",
     text_wrap: true,
     horizontal_alignment: "center",
     vertical_alignment: "50%",
-    text: draft.ctaText || "Scopri di più",
+    text: (draft.ctaText || "Scopri di più").toUpperCase(),
   });
-  // Contatti: address + phone (se presenti).
+  // Contatti: address + phone (se presenti). In fondo, su track dedicato.
   const contacts = [brand.address, brand.phone].filter((s): s is string => Boolean(s?.trim()));
   if (contacts.length > 0) {
     elements.push({
       name: "closing_contacts",
       type: "text",
-      track: 4,
-      time: SCENE.closingStart + 0.7,
-      duration: SCENE.closingEnd - SCENE.closingStart - 0.7,
+      track: 24,
+      time: SCENE.closingStart + 0.8,
+      duration: closingDuration - 0.8,
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "86%",
+      y: "88%",
       width: "92%",
       height: "10%",
       fill_color: "#ffffff",
       font_family: "Inter",
       font_weight: "500",
       font_size: "40px",
-      font_size_minimum: "24px",
-      font_size_maximum: "44px",
+      font_size_minimum: "22px",
+      font_size_maximum: "48px",
       line_height: "120%",
       text_wrap: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
-      text: contacts.join(" · "),
+      text: contacts.join("  ·  "),
     });
   }
 

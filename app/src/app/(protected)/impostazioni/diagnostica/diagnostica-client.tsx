@@ -7,10 +7,9 @@ import {
   testFalAction,
   testCreatomateAction,
   testStorageAction,
-  testTemplateRenderAction,
 } from "./diagnostica-actions";
 
-type TestKey = "gemini" | "fal" | "creatomate" | "storage" | "template";
+type TestKey = "gemini" | "fal" | "creatomate" | "storage";
 type TestOutcome = { ok: boolean; message: string } | null;
 
 const TESTS: Array<{
@@ -43,12 +42,9 @@ const TESTS: Array<{
     hint: "Upload+delete di 2 byte in content-media. Verifica policy.",
     action: testStorageAction,
   },
-  {
-    key: "template",
-    label: "Rendering template (satori + resvg)",
-    hint: "Render PNG di 'promo-announce' con dati dummy. Nessuna API esterna.",
-    action: testTemplateRenderAction,
-  },
+  // Rimosso test "Rendering template (satori + resvg)" (Blocco AJ): la
+  // pipeline era inaffidabile in serverless (timeout 50s font-loading),
+  // la funzione server resta dead code senza caller UI.
 ];
 
 export function DiagnosticaClient() {
@@ -57,7 +53,6 @@ export function DiagnosticaClient() {
     fal: null,
     creatomate: null,
     storage: null,
-    template: null,
   });
   const [running, setRunning] = useState<Set<TestKey>>(new Set());
   const pending = running.size > 0;

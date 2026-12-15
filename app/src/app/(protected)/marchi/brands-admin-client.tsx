@@ -60,6 +60,60 @@ function formatDate(iso: string): string {
   });
 }
 
+// Blocco AJ (FASE 3): indicatore completamento brand kit.
+// Campi considerati: logo, color (sempre presente ma deve essere != default
+// placeholder), font_family (non default), address, phone. Totale 5.
+// Nota: il brand kit "completo" include anche tono, contesto, vincoli nel
+// detail /marchi/<slug> — qui mostriamo solo i campi strutturali che lo
+// Spot 15s premium usa effettivamente.
+function computeBrandKitCompletion(brand: Brand): {
+  pct: number;
+  missing: string[];
+  done: string[];
+} {
+  const checks: { key: string; label: string; ok: boolean }[] = [
+    { key: "logo", label: "Logo", ok: !!brand.logoUrl?.trim() },
+    { key: "color", label: "Colore", ok: !!brand.color && brand.color !== "#000000" },
+    { key: "font", label: "Font", ok: !!brand.fontFamily?.trim() },
+    { key: "address", label: "Indirizzo", ok: !!brand.address?.trim() },
+    { key: "phone", label: "Telefono", ok: !!brand.phone?.trim() },
+  ];
+  const done = checks.filter((c) => c.ok).map((c) => c.label);
+  const missing = checks.filter((c) => !c.ok).map((c) => c.label);
+  const pct = Math.round((done.length / checks.length) * 100);
+  return { pct, missing, done };
+}
+
+function BrandKitProgress({ brand }: { brand: Brand }) {
+  const { pct, missing } = computeBrandKitCompletion(brand);
+  const color =
+    pct >= 100
+      ? "bg-success text-white"
+      : pct >= 60
+        ? "bg-amber-400 text-amber-950"
+        : "bg-danger/80 text-white";
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${color}`}
+        title={
+          missing.length > 0
+            ? `Da completare: ${missing.join(", ")}`
+            : "Brand kit completo"
+        }
+      >
+        {pct}%
+      </span>
+      {missing.length > 0 && (
+        <span className="text-[11px] text-text-muted">
+          Manca: {missing.slice(0, 2).join(", ")}
+          {missing.length > 2 && "…"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function BrandsAdminClient({ brands, showArchived }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<Brand | null>(null);
@@ -151,6 +205,7 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
               <th className="p-3">Marchio</th>
               <th className="p-3">Slug</th>
               <th className="p-3">Colore</th>
+              <th className="p-3">Brand kit</th>
               <th className="p-3">Creato</th>
               <th className="w-10 p-3"></th>
             </tr>
@@ -158,7 +213,7 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
           <tbody>
             {brands.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-6 text-center text-text-muted">
+                <td colSpan={7} className="p-6 text-center text-text-muted">
                   {showArchived
                     ? "Nessun marchio archiviato."
                     : "Nessun marchio attivo. Clicca 'Aggiungi marchio' per crearne uno."}
@@ -192,6 +247,9 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                     <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs">
                       {b.color}
                     </code>
+                  </td>
+                  <td className="p-3">
+                    <BrandKitProgress brand={b} />
                   </td>
                   <td className="p-3 text-text-muted">{formatDate(b.createdAt)}</td>
                   <td className="p-3 text-right">
@@ -295,6 +353,8 @@ function BrandFormDialog({
   );
   const [emailReplyTo, setEmailReplyTo] = useState(brand?.emailReplyTo ?? "");
   const [googlePlaceId, setGooglePlaceId] = useState(brand?.googlePlaceId ?? "");
+  const [address, setAddress] = useState(brand?.address ?? "");
+  const [phone, setPhone] = useState(brand?.phone ?? "");
   const [openingHours, setOpeningHours] = useState<
     import("@/modules/m02-brand/public").OpeningHours | null
   >(brand?.openingHours ?? null);
@@ -364,6 +424,8 @@ function BrandFormDialog({
           emailFromDisplayName: emailFromDisplayName.trim() || null,
           emailReplyTo: emailReplyTo.trim() || null,
           googlePlaceId: googlePlaceId.trim() || null,
+          address: address.trim() || null,
+          phone: phone.trim() || null,
           openingHours,
         });
       }
@@ -567,6 +629,41 @@ function BrandFormDialog({
                 </p>
               </label>
               <OpeningHoursEditor value={openingHours} onChange={setOpeningHours} />
+              {/* Blocco AJ (FASE 3): contatti fisici per lo Spot 15s premium. */}
+              <div className="mt-3 border-t border-border pt-3">
+                <div className="mb-2">
+                  <span className="text-xs font-medium text-text">
+                    Contatti fisici (per Spot 15s premium)
+                  </span>
+                  <p className="mt-0.5 text-[11px] text-text-muted">
+                    Compaiono nella closing scene dello Spot 15s premium
+                    (sotto logo + CTA). Opzionali: se vuoti, la riga contatti
+                    non appare.
+                  </p>
+                </div>
+                <label className="block">
+                  <span className="text-[10px] font-medium text-text-muted">Indirizzo</span>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="es. Via Roma 12, San Marino"
+                    maxLength={120}
+                    className="mt-0.5 w-full rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-text focus:border-primary focus:outline-none"
+                  />
+                </label>
+                <label className="mt-2 block">
+                  <span className="text-[10px] font-medium text-text-muted">Telefono</span>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="es. 0549 999999"
+                    maxLength={40}
+                    className="mt-0.5 w-full rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-text focus:border-primary focus:outline-none"
+                  />
+                </label>
+              </div>
             </div>
           )}
           {mode === "create" && (

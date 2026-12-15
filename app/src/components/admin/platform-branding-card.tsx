@@ -183,7 +183,7 @@ export function PlatformBrandingCard({ initial }: { initial: PlatformBranding })
               </div>
             )}
             <p className="mt-1 text-[10px] text-text-muted">
-              Applicato via CSS variable --primary. Ogni bottone, link, chip primary usera questo
+              Applicato via CSS variable --primary. Ogni bottone, link, chip primary userà questo
               colore.
             </p>
           </div>

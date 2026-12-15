@@ -218,36 +218,6 @@ export async function testStorageAction(): Promise<DiagResult> {
   }
 }
 
-// ─────────────────────────────────────────────────────────── Satori / resvg
-// Usa il PRIMO template realmente registrato (tipicamente lenny-*): così
-// basta che la pipeline "Da template" funzioni per questo per avere garanzia
-// che funzioni per gli altri. Niente ID hardcoded fantasma (promo-announce
-// non esiste nella registry).
-export async function testTemplateRenderAction(): Promise<DiagResult> {
-  await requireOwner();
-  try {
-    const { renderTemplateToPng } = await import("@/modules/m04-media/server");
-    const { TEMPLATE_DEFINITIONS } = await import("@/modules/m04-media/public");
-    const def = TEMPLATE_DEFINITIONS[0];
-    if (!def) {
-      return { ok: false, message: "Nessun template registrato nella registry." };
-    }
-    const fields: Record<string, string> = {};
-    for (const f of def.fields) fields[f.key] = f.required ? "Test" : "";
-    const { pngBytes, width, height } = await renderTemplateToPng(def.id, {
-      brandDisplayName: "Test Brand",
-      brandColor: "#a84a2d",
-      brandLogoUrl: null,
-      fields,
-    });
-    return {
-      ok: true,
-      message: `Rendering OK (${def.id}) — PNG ${width}×${height}, ${pngBytes.byteLength} byte.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: `Rendering template fallito: ${err instanceof Error ? err.message : "sconosciuto"}. Cause tipiche: font-loader non raggiunge cdn.jsdelivr.net/unpkg.com, resvg-js nativo non disponibile, oppure harfbuzzjs/hb.wasm non incluso nel bundle (vedi outputFileTracingIncludes in next.config).`,
-    };
-  }
-}
+// testTemplateRenderAction rimosso (Blocco AJ): pipeline satori+resvg
+// disattivata (timeout 50s cronici in serverless Vercel). Vedi
+// media-picker.tsx per il ragionamento sulla dismissione.

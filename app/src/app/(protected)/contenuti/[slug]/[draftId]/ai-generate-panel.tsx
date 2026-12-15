@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Sparkles, X, Check } from "lucide-react";
 import {
   generateAiPreviews,
-  generateAndSaveAiVariant,
+  saveAiPreviewAsFinal,
   FAL_SIZE_BY_CHANNEL,
   type AiPreviewItem,
   type DraftChannelHint,
@@ -88,18 +88,18 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
     setPreviews(null);
     setSelectedIdx(null);
     startTransition(async () => {
-      // Se l'utente ha scritto qualcosa nel prompt, lo passiamo come
-      // customPrompt al server: ha precedenza sul prompt auto-composto.
-      // Precompilazione solo se vuoto.
+      // Round 2 (FASE 2 fix): previews generate DIRETTAMENTE col modello
+      // premium scelto a 1080x1920. Costo piu' alto ma zero drift sul
+      // "Usa questa".
       const userText = prompt.trim();
       const r = await generateAiPreviews({
         draftId,
         channel,
         ...(userText && { customPrompt: userText }),
+        finishKey,
       });
       if (r.ok) {
         setPreviews(r.items);
-        // Mostra il prompt effettivamente usato (user o auto): utile per debug.
         setPrompt(r.prompt);
         setCost(r.costUsd);
       } else {
@@ -115,14 +115,15 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
     setError(null);
     setSavingFinal(true);
     startTransition(async () => {
-      const r = await generateAndSaveAiVariant({
+      // Round 2 (FASE 2 fix): la preview E' GIA' nel formato finale.
+      // Salviamola direttamente (zero regenerate = zero drift + zero
+      // nuovo addebito fal).
+      const r = await saveAiPreviewAsFinal({
         draftId,
-        prompt: prompt.trim(),
-        channel,
-        // Passa il seed della variante scelta: il quality model produce
-        // lo stesso frame a 1080x1920 invece di un'immagine nuova.
-        ...(selected.seed !== undefined && { seed: selected.seed }),
+        previewUrl: selected.url,
         finishKey,
+        channel,
+        prompt: prompt.trim(),
       });
       setSavingFinal(false);
       if (r.ok) {
@@ -185,6 +186,51 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
           />
         </label>
 
+        {/* FASE 2: finitura PRIMA della generazione — le anteprime sono
+            generate con il modello premium scelto a 1080x1920. "Usa questa"
+            salva la miniatura cliccata IDENTICA (zero drift, zero nuovo
+            addebito). */}
+        <div className="rounded-md border border-primary/20 bg-bg p-3">
+          <span className="mb-2 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
+            Qualità finale
+          </span>
+          <div className="space-y-1.5">
+            {FINISH_OPTIONS.map((o) => (
+              <label
+                key={o.value}
+                className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                  finishKey === o.value
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="finish"
+                  value={o.value}
+                  checked={finishKey === o.value}
+                  onChange={() => setFinishKey(o.value)}
+                  disabled={pending || previews !== null}
+                  className="mt-0.5 h-3.5 w-3.5"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium text-text">{o.label}</div>
+                  <div className="text-[11px] text-text-muted">{o.hint}</div>
+                </div>
+                <span className="shrink-0 text-[11px] font-medium text-text-muted">
+                  ${o.costUsd.toFixed(2)}×2
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-text-muted">
+            Le 2 anteprime vengono generate direttamente con{" "}
+            <strong>{selectedFinish.label}</strong> a{" "}
+            <span className="font-medium">{finalSizeLabel}</span>:
+            l&apos;immagine che scegli e&apos; identica a quella che vedi.
+          </p>
+        </div>
+
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -198,7 +244,8 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" /> Genera anteprime
+                <Sparkles className="h-4 w-4" /> Genera 2 anteprime (~
+                ${(selectedFinish.costUsd * 2).toFixed(2)})
               </>
             )}
           </button>
@@ -248,47 +295,6 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                 </button>
               ))}
             </div>
-            {/* FASE 2: selettore finitura — modello premium applicato
-                solo al "Usa questa". Le anteprime restano veloci (schnell). */}
-            <div className="rounded-md border border-border bg-bg p-3">
-              <span className="mb-2 block text-[10px] font-medium uppercase tracking-wide text-text-muted">
-                Finitura per &quot;Usa questa&quot;
-              </span>
-              <div className="space-y-1.5">
-                {FINISH_OPTIONS.map((o) => (
-                  <label
-                    key={o.value}
-                    className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
-                      finishKey === o.value
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/40"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="finish"
-                      value={o.value}
-                      checked={finishKey === o.value}
-                      onChange={() => setFinishKey(o.value)}
-                      disabled={pending}
-                      className="mt-0.5 h-3.5 w-3.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium text-text">{o.label}</div>
-                      <div className="text-[11px] text-text-muted">{o.hint}</div>
-                    </div>
-                    <span className="shrink-0 text-[11px] font-medium text-text-muted">
-                      ${o.costUsd.toFixed(2)}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p className="mt-2 text-[10px] text-text-muted">
-                Risoluzione finale: <span className="font-medium">{finalSizeLabel}</span>.
-                L&apos;immagine verra&apos; rigenerata con <strong>{selectedFinish.label}</strong>{" "}
-                usando lo stesso prompt e seed della variante scelta (coerenza massima).
-              </p>
-            </div>
             <div className="flex justify-end">
               <button
                 type="button"
@@ -302,7 +308,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                   </>
                 ) : (
                   <>
-                    <Check className="h-4 w-4" /> Usa questa — ${selectedFinish.costUsd.toFixed(2)}
+                    <Check className="h-4 w-4" /> Usa questa (nessun nuovo addebito)
                   </>
                 )}
               </button>

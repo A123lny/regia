@@ -138,6 +138,8 @@ export async function updateBrand(
     emailReplyTo?: string | null;
     googlePlaceId?: string | null;
     openingHours?: import("./opening-hours").OpeningHours | null;
+    address?: string | null;
+    phone?: string | null;
   },
 ): Promise<Brand> {
   const session = await requireBrandCrud();
@@ -156,6 +158,8 @@ export async function updateBrand(
     emailReplyTo?: string | null;
     googlePlaceId?: string | null;
     openingHours?: import("./opening-hours").OpeningHours | null;
+    address?: string | null;
+    phone?: string | null;
   } = {};
   if (patch.displayName !== undefined) {
     const dn = patch.displayName.trim();
@@ -205,6 +209,15 @@ export async function updateBrand(
       throw new Error("Google Place ID non valido (lunghezza 10-255 caratteri).");
     }
     if (v !== current.googlePlaceId) dbPatch.googlePlaceId = v;
+  }
+  // Blocco AJ (FASE 3): contatti fisici per Spot 15s premium.
+  if (patch.address !== undefined) {
+    const v = patch.address?.trim().slice(0, 200) || null;
+    if (v !== current.address) dbPatch.address = v;
+  }
+  if (patch.phone !== undefined) {
+    const v = patch.phone?.trim().slice(0, 40) || null;
+    if (v !== current.phone) dbPatch.phone = v;
   }
   // RN-76 Orari apertura: validazione shape runtime oltre al constraint DB.
   if (patch.openingHours !== undefined) {

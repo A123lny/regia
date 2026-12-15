@@ -285,7 +285,7 @@ export async function startFalVideoAction(input: {
   // un filtro anti-brand in inglese che il modello rispetta meglio della
   // negazione generica. Idempotente: skip se gia' presente.
   const ANTI_BRAND_SUFFIX =
-    "Generic unbranded objects. No real car brand, no logos, no badges, no license plates, no readable text, no brand names.";
+    "Generic unbranded car, no real car brands, no logos or badges, no license plates, no readable text.";
   if (!prompt.toLowerCase().includes("unbranded")) {
     prompt = `${prompt.trim()} ${ANTI_BRAND_SUFFIX}`.trim();
   }

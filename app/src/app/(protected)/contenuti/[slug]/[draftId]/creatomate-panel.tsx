@@ -39,6 +39,12 @@ type Props = {
   draftContext: DraftContext;
   // Libreria media per il variant reel_15s_multi (passati dal parent).
   libraryAssets?: LibraryAsset[];
+  // Info brand kit per warning "logo/contatti mancanti" sullo Spot premium.
+  brandMeta?: {
+    logoUrl: string | null;
+    address: string | null;
+    phone: string | null;
+  };
   onClose: () => void;
 };
 
@@ -75,6 +81,7 @@ export function CreatomatePanel({
   templates,
   draftContext,
   libraryAssets = [],
+  brandMeta,
   onClose,
 }: Props) {
   const router = useRouter();
@@ -317,14 +324,50 @@ export function CreatomatePanel({
 
         {/* Pannello extra per Reel 15s multi-clip e Spot 15s premium:
             media picker dalla Libreria + musica + sottotitoli + prezzo/offerta.
-            (Entrambi condividono l'input picker.) */}
+            (Entrambi condividono l'input picker ma hanno titolo/sottotitolo
+            diversi + warning brand kit per lo Spot.) */}
         {(selected === "default:reel_15s_multi" || selected === "default:spot_15s_premium") && (
           <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
-            <div className="mb-2 font-medium text-primary">Reel 15s multi-clip</div>
+            <div className="mb-2 font-medium text-primary">
+              {selected === "default:spot_15s_premium"
+                ? "Spot 15s premium"
+                : "Reel 15s multi-clip"}
+            </div>
             <p className="mb-2 text-text-muted">
-              Seleziona 2-4 media dalla Libreria del marchio. 3 clip da 5s con transizioni
-              morbide + Ken Burns sulle foto + logo brand finale.
+              {selected === "default:spot_15s_premium"
+                ? "Seleziona 1-4 media dalla Libreria. 4 scene (hook 2s, offerta 7s, dettaglio 3s, chiusura 3s) con titolo animato, badge prezzo, logo/brand name e CTA grande. Nome brand, logo, indirizzo e telefono presi dal Brand kit."
+                : "Seleziona 2-4 media dalla Libreria del marchio. 3 clip da 5s con transizioni morbide + Ken Burns sulle foto + logo brand finale."}
             </p>
+            {/* Warning per Spot: brand kit incompleto. */}
+            {selected === "default:spot_15s_premium" && brandMeta && (
+              <>
+                {(!brandMeta.logoUrl || (!brandMeta.address && !brandMeta.phone)) && (
+                  <div className="mb-2 rounded-md border border-amber-400/50 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                    <div className="font-medium">Brand kit incompleto</div>
+                    <ul className="mt-0.5 list-inside list-disc">
+                      {!brandMeta.logoUrl && (
+                        <li>
+                          Logo mancante: la chiusura userà il nome marchio
+                          in grande (fallback).
+                        </li>
+                      )}
+                      {!brandMeta.address && !brandMeta.phone && (
+                        <li>
+                          Indirizzo e telefono mancanti: la riga contatti non apparirà.
+                          Compila in <strong>Marchi → modifica</strong>.
+                        </li>
+                      )}
+                      {brandMeta.address && !brandMeta.phone && (
+                        <li>Telefono mancante: verrà mostrato solo l&apos;indirizzo.</li>
+                      )}
+                      {!brandMeta.address && brandMeta.phone && (
+                        <li>Indirizzo mancante: verrà mostrato solo il telefono.</li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
             {libraryAssets.length === 0 ? (
               <div className="rounded-md bg-surface-muted p-2 text-text-muted">
                 Nessun media nella Libreria del marchio. Carica immagini o video in Marchio →
@@ -380,7 +423,13 @@ export function CreatomatePanel({
             )}
             <div className="mt-2 text-[11px] text-text-muted">
               Selezionati: {selectedClipIds.length}/4
-              {selectedClipIds.length < 2 && " (minimo 2)"}
+              {selected === "default:spot_15s_premium"
+                ? selectedClipIds.length < 1
+                  ? " (minimo 1)"
+                  : ""
+                : selectedClipIds.length < 2
+                  ? " (minimo 2)"
+                  : ""}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="block">
@@ -407,12 +456,25 @@ export function CreatomatePanel({
                   disabled={pending || !!renderId}
                   className="w-full rounded-md border border-border bg-bg px-3 py-2 text-xs"
                 >
-                  {REEL_MUSIC_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
+                  {REEL_MUSIC_PRESETS.map((p) => {
+                    const hasUrl = p.id === "none" || !!p.url;
+                    return (
+                      <option key={p.id} value={p.id} disabled={!hasUrl}>
+                        {p.label}
+                        {!hasUrl && " — non configurata"}
+                      </option>
+                    );
+                  })}
                 </select>
+                {REEL_MUSIC_PRESETS.filter((p) => p.id !== "none" && !p.url).length > 0 && (
+                  <p className="mt-1 text-[10px] text-text-muted">
+                    Per abilitare le tracce, l&apos;Owner carica 3 mp3 royalty-free (es.
+                    pixabay.com/music) nel bucket Supabase{" "}
+                    <code>content-media/public/music/</code> e imposta{" "}
+                    <code>NEXT_PUBLIC_REEL_MUSIC_UPBEAT</code>, <code>_CINEMATIC</code>,{" "}
+                    <code>_CORPORATE</code> nelle env Vercel con le URL firmate.
+                  </p>
+                )}
               </label>
             </div>
             <label className="mt-2 flex items-center gap-2">

@@ -172,6 +172,8 @@ export type UpdateBrandPatch = {
   emailReplyTo?: string | null;
   googlePlaceId?: string | null;
   openingHours?: OpeningHours | null;
+  address?: string | null;
+  phone?: string | null;
 };
 
 /**
@@ -192,6 +194,8 @@ export async function updateBrandRow(
     dbPatch["email_from_display_name"] = patch.emailFromDisplayName;
   if (patch.emailReplyTo !== undefined) dbPatch["email_reply_to"] = patch.emailReplyTo;
   if (patch.googlePlaceId !== undefined) dbPatch["google_place_id"] = patch.googlePlaceId;
+  if (patch.address !== undefined) dbPatch["address"] = patch.address;
+  if (patch.phone !== undefined) dbPatch["phone"] = patch.phone;
   if (patch.openingHours !== undefined) {
     // jsonb può essere null o un oggetto strutturato
     (dbPatch as Record<string, unknown>)["opening_hours"] = patch.openingHours;

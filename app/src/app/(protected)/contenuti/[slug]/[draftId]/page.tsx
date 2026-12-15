@@ -250,6 +250,13 @@ export default async function DraftDetailPage({
             generatedText: draft.generatedText,
             themeInput: draft.themeInput,
           }}
+          {...(brand && {
+            brandMeta: {
+              logoUrl: brand.logoUrl,
+              address: brand.address,
+              phone: brand.phone,
+            },
+          })}
         />
       )}
 

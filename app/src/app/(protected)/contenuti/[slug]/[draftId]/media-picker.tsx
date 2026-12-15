@@ -49,9 +49,15 @@ type Props = {
   creatomateTemplates: BrandCreatomateTemplate[];
   /** draft context per suggest + autofill template (opzionale per retro-compat). */
   draftContext?: DraftContext;
+  /** Info brand per warning Spot 15s premium (logo/address/phone mancanti). */
+  brandMeta?: {
+    logoUrl: string | null;
+    address: string | null;
+    phone: string | null;
+  };
 };
 
-type PickerMode = "library" | "template" | "ai" | "creatomate" | "video";
+type PickerMode = "library" | "ai" | "creatomate" | "video";
 
 export function DraftMediaPicker({
   draftId,
@@ -62,6 +68,7 @@ export function DraftMediaPicker({
   availableTemplates,
   creatomateTemplates,
   draftContext,
+  brandMeta,
 }: Props) {
   const router = useRouter();
   const [pickerOpen, setPickerOpen] = useState<PickerMode | null>(null);
@@ -426,186 +433,13 @@ export function DraftMediaPicker({
         </div>
       )}
 
-      {/* Modal picker TEMPLATE */}
-      {pickerOpen === "template" && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => {
-            setPickerOpen(null);
-            setSelectedTemplate(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-border p-4">
-              <h2
-                className="flex items-center gap-2 text-lg font-bold text-text"
-                style={{ fontFamily: "var(--font-bricolage)" }}
-              >
-                <LayoutTemplate className="h-5 w-5 text-primary" />
-                {selectedTemplate ? `Compila: ${selectedTemplate.name}` : "Scegli template"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setPickerOpen(null);
-                  setSelectedTemplate(null);
-                }}
-                className="rounded-md p-1.5 text-text-muted hover:bg-surface-muted"
-                aria-label="Chiudi"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="max-h-[70vh] overflow-y-auto p-4">
-              {!selectedTemplate ? (
-                availableTemplates.length === 0 ? (
-                  <p className="p-6 text-center text-sm text-text-muted">
-                    Nessun template disponibile per questo marchio.
-                  </p>
-                ) : (
-                  <>
-                    {suggestedTemplate && (
-                      <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
-                        <div className="flex items-start gap-2">
-                          <Wand2 className="mt-0.5 h-4 w-4 text-primary" />
-                          <div className="flex-1 text-xs">
-                            <div className="font-medium text-text">
-                              Suggerito: {suggestedTemplate.name}
-                            </div>
-                            <p className="mt-0.5 text-text-muted">
-                              Scelto automaticamente dal topic del draft. Puoi comunque scegliere un
-                              altro template dalla lista.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleTemplatePick(suggestedTemplate);
-                                // Precompila: prima deterministico (immediate),
-                                // poi Gemini sovrascrive i campi title/subtitle/
-                                // cta (async). Passa il template esplicito per
-                                // evitare race con setSelectedTemplate.
-                                handleAutofillFromDraft(suggestedTemplate);
-                              }}
-                              className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover"
-                            >
-                              <Wand2 className="h-3 w-3" />
-                              Usa suggerito + compila dal draft
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {availableTemplates.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => handleTemplatePick(t)}
-                          className={`rounded-lg border p-3 text-left hover:border-primary/50 ${
-                            t.id === suggestedTemplate?.id
-                              ? "border-primary/60 bg-primary/5"
-                              : "border-border bg-surface"
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-medium text-text">{t.name}</span>
-                            {t.id === suggestedTemplate?.id && (
-                              <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-primary">
-                                Suggerito
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-text-muted">{t.description}</div>
-                          <div className="mt-1 text-[10px] text-text-muted/70">
-                            {t.fields.length} campi · formato {t.format}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )
-              ) : (
-                <form onSubmit={handleGenerateTemplate} className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTemplate(null)}
-                      className="text-xs text-text-muted underline hover:text-primary"
-                    >
-                      ← scegli altro template
-                    </button>
-                    {draftContext && (
-                      <button
-                        type="button"
-                        onClick={() => handleAutofillFromDraft()}
-                        className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
-                      >
-                        <Wand2 className="h-3 w-3" />
-                        Compila dal draft
-                      </button>
-                    )}
-                  </div>
-                  {selectedTemplate.fields.map((f) => (
-                    <label key={f.key} className="block">
-                      <span className="text-xs font-medium text-text">
-                        {f.label}
-                        {f.required && <span className="ml-1 text-danger">*</span>}
-                      </span>
-                      {f.multiline ? (
-                        <textarea
-                          value={templateFields[f.key] ?? ""}
-                          onChange={(e) =>
-                            setTemplateFields({ ...templateFields, [f.key]: e.target.value })
-                          }
-                          required={f.required}
-                          maxLength={f.maxLength ?? 500}
-                          rows={3}
-                          placeholder={f.placeholder}
-                          className="mt-0.5 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
-                        />
-                      ) : (
-                        <input
-                          type="text"
-                          value={templateFields[f.key] ?? ""}
-                          onChange={(e) =>
-                            setTemplateFields({ ...templateFields, [f.key]: e.target.value })
-                          }
-                          required={f.required}
-                          maxLength={f.maxLength ?? 200}
-                          placeholder={f.placeholder}
-                          className="mt-0.5 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
-                        />
-                      )}
-                    </label>
-                  ))}
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-                    <p className="text-[11px] text-text-muted">
-                      La generazione richiede ~2-3 secondi.
-                    </p>
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
-                    >
-                      {busy ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5" />
-                      )}
-                      Genera immagine
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal picker TEMPLATE rimosso (Blocco AJ): la pipeline satori+resvg
+          dava timeout 50s cronici in serverless Vercel per il caricamento
+          font. Le stesse esigenze sono coperte da "Crea visual" (Creatomate
+          layout piu' ricchi) e "Genera con AI" (fal images). Il codice
+          server generateFromTemplate/renderTemplateToPng resta solo come
+          dead code per un'eventuale riabilitazione (ma non e' referenziato
+          dalla UI). PickerMode "template" non e' piu' raggiungibile. */}
 
       {pickerOpen === "ai" && (
         <div className="mt-3">
@@ -630,6 +464,7 @@ export function DraftMediaPicker({
               contentType: a.contentType,
               caption: a.caption ?? "",
             }))}
+            {...(brandMeta && { brandMeta })}
             onClose={() => setPickerOpen(null)}
           />
         </div>

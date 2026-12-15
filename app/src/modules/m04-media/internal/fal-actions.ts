@@ -170,6 +170,12 @@ export async function generateAiPreviews(input: {
   /** Prompt custom scritto dall'utente. Se presente e non vuoto, usiamo
    * QUELLO (con aggiunta fissa di "no text/no logos"); se vuoto, auto-compose. */
   customPrompt?: string;
+  /** Blocco AJ (FASE 2 round 2): se impostato, le anteprime usano il modello
+   * premium della finitura scelta al formato FINAL (1080x1920 per 9:16) e
+   * NUMERO DIMEZZATO (2 invece di 4) per tenere i costi ragionevoli.
+   * "Usa questa" allora salva la preview URL direttamente SENZA rigenerare →
+   * l'immagine finale e' pixel-identica alla miniatura scelta. */
+  finishKey?: "photo" | "graphic" | "standard";
 }): Promise<AiPreviewsResult> {
   const session = await getSessionOrRedirect();
   requireCapability(session, "content.generate");
@@ -184,7 +190,18 @@ export async function generateAiPreviews(input: {
   // cap stretto (quasi esaurito), fermiamoci prima invece che addebitare N
   // retry possibilmente 5xx-5xx-5xx. Costa poco essere pessimisti qui.
   const MAX_ATTEMPTS = 3;
-  const estimatedCost = FAL_COST_USD[FAL_PREVIEW_MODEL] * FAL_PREVIEW_COUNT * MAX_ATTEMPTS;
+  // Se finishKey e' presente, usiamo il modello premium a count 2.
+  // Se no, flux/schnell a count FAL_PREVIEW_COUNT (4).
+  const { FAL_FINISH_MODEL_BY_KEY, FAL_FINISH_COST_BY_KEY } = await import("@/lib/ai/fal-config");
+  const premiumPreview = input.finishKey !== undefined;
+  const previewModelId = premiumPreview
+    ? FAL_FINISH_MODEL_BY_KEY[input.finishKey!]
+    : FAL_PREVIEW_MODEL;
+  const previewPerImageCost = premiumPreview
+    ? FAL_FINISH_COST_BY_KEY[input.finishKey!]
+    : FAL_COST_USD[FAL_PREVIEW_MODEL];
+  const previewCount = premiumPreview ? 2 : FAL_PREVIEW_COUNT;
+  const estimatedCost = previewPerImageCost * previewCount * MAX_ATTEMPTS;
 
   const pre = await preflight(session.organizationId, estimatedCost);
   if (!pre.ok) return pre;
@@ -204,12 +221,22 @@ export async function generateAiPreviews(input: {
   const prompt = userPromptNoFinalPunct
     ? `${userPromptNoFinalPunct}. No text, no letters, no words, no logos, no signage, no watermark.`
     : auto.prompt;
-  const { size, loraUrl } = auto;
+  const { loraUrl } = auto;
 
-  // Se il brand ha un LoRA addestrato, usiamo fal-ai/flux-lora (accetta
-  // loras[]) invece di flux/schnell. Latenza leggermente più alta, ma le
-  // anteprime riflettono lo stile addestrato.
-  const previewModel = loraUrl && loraUrl.length > 0 ? "fal-ai/flux-lora" : FAL_PREVIEW_MODEL;
+  // Scelta size:
+  //  - premiumPreview: usa FINAL size (es. 1080x1920 per 9:16). Le anteprime
+  //    SONO già pronte per essere usate come variante finale.
+  //  - schnell: usa PREVIEW size (768x1344 per 9:16), piu' veloce/economico.
+  const { FAL_SIZE_FINAL_BY_CHANNEL } = await import("@/lib/ai/fal-config");
+  const size = premiumPreview ? FAL_SIZE_FINAL_BY_CHANNEL[channel] : auto.size;
+
+  // Se il brand ha un LoRA addestrato, in modalità schnell usiamo flux-lora
+  // (la finitura premium ha priorita' sul LoRA).
+  const previewModel = premiumPreview
+    ? previewModelId
+    : loraUrl && loraUrl.length > 0
+      ? "fal-ai/flux-lora"
+      : FAL_PREVIEW_MODEL;
 
   let result: Awaited<ReturnType<typeof runFalGeneration>>;
   try {
@@ -217,8 +244,8 @@ export async function generateAiPreviews(input: {
       modelId: previewModel,
       prompt,
       size,
-      numImages: FAL_PREVIEW_COUNT,
-      ...(loraUrl ? { loraUrl } : {}),
+      numImages: previewCount,
+      ...(loraUrl && !premiumPreview ? { loraUrl } : {}),
     });
   } catch (err) {
     console.error("[fal] generateAiPreviews failed", {
@@ -274,11 +301,14 @@ export async function generateAiPreviews(input: {
     target: `draft:${input.draftId}`,
     details: {
       provider: "fal.ai",
-      model: FAL_PREVIEW_MODEL,
+      model: previewModel,
       channel,
       count: result.images.length,
       costUsd: result.estimatedCostUsd,
       latencyMs: result.latencyMs,
+      premiumPreview,
+      ...(premiumPreview && { finishKey: input.finishKey }),
+      sizePx: `${size.width}x${size.height}`,
     },
   });
 
@@ -297,6 +327,104 @@ export async function generateAiPreviews(input: {
     channel,
     costUsd: result.estimatedCostUsd,
   };
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Azione 2bis (FASE 2 round 2): SALVA UNA PREVIEW GIA' GENERATA.
+// Usato quando le anteprime sono state prodotte con finishKey (modello
+// premium a 1080x1920): la preview URL E' GIA' l'immagine finale — basta
+// scaricarla dal CDN fal, salvarla su bucket e allegarla alla bozza.
+// Zero nuovo addebito fal.
+// ────────────────────────────────────────────────────────────────────────
+export async function saveAiPreviewAsFinal(input: {
+  draftId: string;
+  previewUrl: string;
+  finishKey: "photo" | "graphic" | "standard";
+  channel: DraftChannelHint;
+  prompt: string;
+}): Promise<AiVariantSavedResult> {
+  const session = await getSessionOrRedirect();
+  requireCapability(session, "content.generate");
+
+  const draft = await getContentDraft(input.draftId, session.organizationId);
+  if (!draft) return { ok: false, error: "Bozza non trovata." };
+  const brand = await getBrandById(session.organizationId, draft.brandId);
+  if (!brand) return { ok: false, error: "Marchio non trovato." };
+
+  // Preflight piu' leggero: non c'e' spesa fal (solo download). Verifichiamo
+  // comunque kill switch + provider attivo.
+  if (!isFalKeyPresent()) {
+    return { ok: false, error: "Chiave fal.ai non impostata." };
+  }
+  try {
+    await assertAiEnabled(session.organizationId);
+  } catch (err) {
+    if (err instanceof AiKillSwitchError) return { ok: false, error: err.message };
+    throw err;
+  }
+  const provider = await getActiveProviderBySlug(session.organizationId, FAL_PROVIDER_SLUG);
+  if (!provider) return { ok: false, error: "Provider fal.ai non attivo." };
+
+  const { FAL_FINISH_MODEL_BY_KEY } = await import("@/lib/ai/fal-config");
+  const modelUsed = FAL_FINISH_MODEL_BY_KEY[input.finishKey];
+
+  // Verifica che la URL arrivi da fal (anti-SSRF: limita i download a
+  // *.fal.media / *.fal.run).
+  try {
+    const u = new URL(input.previewUrl);
+    const host = u.host.toLowerCase();
+    const allowed =
+      host.endsWith(".fal.media") || host.endsWith(".fal.run") || host.endsWith(".fal.ai");
+    if (!allowed) {
+      return { ok: false, error: `Host non autorizzato per la preview: ${host}.` };
+    }
+  } catch {
+    return { ok: false, error: "URL preview non valida." };
+  }
+
+  let asset;
+  try {
+    asset = await saveFalImageToBucket({
+      imageUrl: input.previewUrl,
+      organizationId: session.organizationId,
+      brandId: brand.id,
+      caption: `[AI] ${draft.themeInput.slice(0, 120)}`,
+      tags: ["ai-generated", "fal-ai", modelUsed.split("/").pop() ?? "premium", "preview-as-final"],
+      uploadedBy: session.userId,
+      contentType: "image/jpeg",
+    });
+    await setDraftMediaAsset(session.organizationId, input.draftId, asset.id);
+  } catch (err) {
+    console.error("[fal] saveAiPreviewAsFinal: save/attach failed", {
+      draftId: input.draftId,
+      brandSlug: brand.slug,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: mapFalError(err) };
+  }
+
+  await logAuditEvent({
+    organizationId: session.organizationId,
+    actorUserId: session.userId,
+    actorKind: "user",
+    action: "media.ai_variant_saved",
+    target: `draft:${input.draftId}`,
+    details: {
+      provider: "fal.ai",
+      model: modelUsed,
+      finish: input.finishKey,
+      channel: input.channel,
+      assetId: asset.id,
+      // Nessuna rigenerazione: il costo e' stato pagato quando sono state
+      // generate le anteprime premium. Qui l'addebito aggiuntivo e' zero.
+      costUsd: 0,
+      note: "Preview premium salvata come finale (nessun nuovo addebito).",
+    },
+  });
+
+  revalidatePath(`/contenuti/${brand.slug}/${input.draftId}`);
+  revalidatePath(`/marchi/${brand.slug}/media`);
+  return { ok: true, asset };
 }
 
 // ────────────────────────────────────────────────────────────────────────

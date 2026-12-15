@@ -64,6 +64,7 @@ export type { UpsertMediaProviderActionInput } from "./internal/media-providers-
 export {
   generateAiPreviews,
   generateAndSaveAiVariant,
+  saveAiPreviewAsFinal,
   editMediaAssetWithKontextAction,
 } from "./internal/fal-actions";
 export type {
