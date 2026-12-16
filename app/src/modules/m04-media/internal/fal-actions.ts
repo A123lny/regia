@@ -301,19 +301,49 @@ export async function generateAiPreviews(input: {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const notFound =
-      /not found/i.test(msg) ||
-      /Application/i.test(msg) ||
-      (err as { status?: number })?.status === 404;
-    // Blocco AL: se il modello premium non esiste o l'account non vi ha
-    // accesso, fallback automatico su flux-pro/v1.1 con lo stesso size.
-    // L'utente vede le anteprime anche se un modello è stato dismesso o
-    // non abilitato. Nel costo finale segnaliamo "fallback" nell'audit.
-    if (premiumPreview && notFound) {
+    const status = (err as { status?: number })?.status;
+    // Strict check: solo 404 letterale "Application not found" (fal usa
+    // questa stringa quando l'endpoint ID non esiste). Niente match su
+    // /Application/ generico (catturerebbe "ApplicationStateError"), niente
+    // match sul solo "not found" (catturerebbe NSFW "image not found" o
+    // "request_id not found").
+    const strictApplicationNotFound =
+      status === 404 && /application not found/i.test(msg);
+    const firstChargedCost = possiblyChargedCost(err);
+    // SEMPRE log del primo tentativo se possiblyCharged, prima di decidere
+    // fallback: evita bypass dello spend-cap in caso di 5xx post-accettazione
+    // seguito da un fallback che succede.
+    if (firstChargedCost > 0) {
+      await logSpendBestEffort(
+        {
+          organizationId: session.organizationId,
+          brandId: brand.id,
+          category: "fal",
+          action: "media.ai_previews_errored_possibly_charged",
+          costUsd: firstChargedCost,
+          tokensIn: 0,
+          tokensOut: 0,
+          targetType: "draft",
+          targetId: input.draftId,
+        },
+        { draftId: input.draftId, phase: "previews-error-primary" },
+      );
+    }
+    // Fallback SOLO se:
+    //  - era un premium preview
+    //  - era strict application-not-found (endpoint ID sbagliato)
+    //  - NON era possiblyCharged (se fal ha gia' addebitato, il modello
+    //    esisteva: rifallo con un altro significa doppio addebito senza motivo)
+    if (premiumPreview && strictApplicationNotFound && firstChargedCost === 0) {
       console.warn("[fal] premium model not found, fallback to flux-pro/v1.1", {
         attempted: previewModel,
         msg,
+        status,
       });
+      // Ri-esegui il preflight: siamo per un modello diverso, il kill
+      // switch potrebbe essere scattato nel frattempo. Costa poco.
+      const prePost = await preflight(session.organizationId, estimatedCost);
+      if (!prePost.ok) return prePost;
       try {
         effectiveModel = "fal-ai/flux-pro/v1.1";
         fallbackUsed = true;
@@ -356,24 +386,8 @@ export async function generateAiPreviews(input: {
         draftId: input.draftId,
         brandSlug: brand.slug,
         err: msg,
+        status,
       });
-      const chargedCost = possiblyChargedCost(err);
-      if (chargedCost > 0) {
-        await logSpendBestEffort(
-          {
-            organizationId: session.organizationId,
-            brandId: brand.id,
-            category: "fal",
-            action: "media.ai_previews_errored_possibly_charged",
-            costUsd: chargedCost,
-            tokensIn: 0,
-            tokensOut: 0,
-            targetType: "draft",
-            targetId: input.draftId,
-          },
-          { draftId: input.draftId, phase: "previews-error" },
-        );
-      }
       return { ok: false, error: mapFalError(err) };
     }
   }

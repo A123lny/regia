@@ -36,16 +36,14 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const error = url.searchParams.get("error");
-  const errorReason = url.searchParams.get("error_reason");
-  const errorDesc = url.searchParams.get("error_description");
 
   const baseReturn = "/impostazioni";
   if (error) {
-    const q = new URLSearchParams({
-      meta_err: errorReason || error,
-      meta_desc: (errorDesc || "").slice(0, 200),
-    });
-    return NextResponse.redirect(new URL(`${baseReturn}?${q.toString()}`, req.url));
+    // Mappiamo il codice di errore Meta a un nostro CODICE whitelisted
+    // (vedi META_ERROR_MESSAGES in /impostazioni/page.tsx). Mai propagare
+    // il testo libero error_description: reflected injection risk.
+    const code = error === "access_denied" ? "access_denied" : "exchange_failed";
+    return NextResponse.redirect(new URL(`${baseReturn}?meta_err=${code}`, req.url));
   }
   if (!code || !state) {
     return NextResponse.redirect(
@@ -82,11 +80,9 @@ export async function GET(req: Request) {
             ? err.message
             : "Scambio token Meta fallito.";
     console.error("[meta-oauth] exchange failed", { msg });
+    // Dettaglio tecnico SOLO in log server; alla UI va il codice fisso.
     return NextResponse.redirect(
-      new URL(
-        `${baseReturn}?meta_err=exchange_failed&meta_desc=${encodeURIComponent(msg.slice(0, 200))}`,
-        req.url,
-      ),
+      new URL(`${baseReturn}?meta_err=exchange_failed`, req.url),
     );
   }
 
@@ -97,10 +93,7 @@ export async function GET(req: Request) {
     const msg = err instanceof Error ? err.message : "Lettura Pages fallita.";
     console.error("[meta-oauth] list pages failed", { msg });
     return NextResponse.redirect(
-      new URL(
-        `${baseReturn}?meta_err=list_pages_failed&meta_desc=${encodeURIComponent(msg.slice(0, 200))}`,
-        req.url,
-      ),
+      new URL(`${baseReturn}?meta_err=list_pages_failed`, req.url),
     );
   }
 

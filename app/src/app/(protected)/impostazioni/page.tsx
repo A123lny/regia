@@ -37,6 +37,40 @@ const ROLE_VARIANTS: Record<Role, "default" | "secondary" | "outline"> = {
   agent: "outline",
 };
 
+// Whitelist dei codici errore OAuth Meta → messaggi fissi server-side.
+// Niente testo arbitrario propagato dalla query string: reflected injection
+// / phishing via link con ?meta_desc=testo_cattivo.
+const META_ERROR_MESSAGES: Record<string, string> = {
+  app_not_configured:
+    "L'app Meta non è configurata sul server: le variabili META_APP_ID e META_APP_SECRET non sono presenti in produzione. L'Owner deve impostarle in Vercel → Settings → Environment Variables (ambiente Production) e redeployare.",
+  state_invalid_or_expired:
+    "La richiesta di collegamento Meta è scaduta o manomessa. Riprova a cliccare 'Collega con Meta'.",
+  state_mismatch:
+    "La sessione OAuth non corrisponde al tuo utente. Riprova a cliccare 'Collega con Meta'.",
+  exchange_failed:
+    "Meta ha rifiutato lo scambio del codice OAuth. Verifica che l'URI di reindirizzamento in Meta → Facebook Login sia esattamente quello di Regìa.",
+  list_pages_failed:
+    "Collegamento Meta fatto, ma la lettura delle Pagine Facebook è fallita. Riprova; se persiste, controlla i permessi in Meta.",
+  missing_params: "La callback Meta è arrivata senza i parametri attesi.",
+  missing_brand: "brandId mancante nella callback.",
+  session_expired:
+    "La sessione OAuth intermedia è scaduta (10 minuti). Riprova il collegamento.",
+  session_mismatch:
+    "La sessione OAuth intermedia appartiene a un altro utente / org.",
+  brand_mismatch:
+    "Il marchio della sessione OAuth non corrisponde al brand selezionato.",
+  brand_not_found: "Marchio non trovato.",
+  access_denied: "Hai negato l'autorizzazione su Facebook.",
+};
+
+function metaErrorMessage(code: string): string {
+  const safe = META_ERROR_MESSAGES[code];
+  if (safe) return safe;
+  // Codice sconosciuto: niente eco del codice (potrebbe essere HTML
+  // malevolo). Messaggio generico.
+  return "Collegamento Meta non riuscito. Riprova; se persiste, verifica la configurazione Meta.";
+}
+
 function maskUrl(url: string): string {
   // Maschera gli ultimi N caratteri prima del path
   try {
@@ -62,7 +96,7 @@ function maskApiKey(raw: string | undefined): { present: boolean; masked: string
 export default async function ImpostazioniPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ meta_err?: string; meta_desc?: string }>;
+  searchParams?: Promise<{ meta_err?: string }>;
 }) {
   const sp = (await searchParams) ?? {};
   const session = await getSessionOrRedirect();
@@ -123,11 +157,10 @@ export default async function ImpostazioniPage({
       {sp.meta_err && (
         <div className="rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           <div className="font-medium">Collegamento Meta non riuscito</div>
-          {sp.meta_desc ? (
-            <p className="mt-1 text-xs text-danger/90">{sp.meta_desc}</p>
-          ) : (
-            <p className="mt-1 text-xs text-danger/90">Codice errore: {sp.meta_err}</p>
-          )}
+          {/* Codice errore mappato server-side a messaggio noto. Niente testo
+              arbitrario dalla query string: evita reflected injection /
+              phishing via link tipo ?meta_err=...&meta_desc=testo_cattivo. */}
+          <p className="mt-1 text-xs text-danger/90">{metaErrorMessage(sp.meta_err)}</p>
         </div>
       )}
 

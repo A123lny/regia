@@ -52,14 +52,12 @@ export async function GET(req: Request) {
     dialogUrl = buildAuthDialogUrl({ state });
   } catch (err) {
     if (err instanceof MetaConfigError) {
-      // UX: invece di JSON 500, redirect a Impostazioni con un errore
-      // leggibile che spiega esattamente che env manca lato server.
-      const q = new URLSearchParams({
-        meta_err: "app_not_configured",
-        meta_desc:
-          "META_APP_ID o META_APP_SECRET mancanti in produzione. L'Owner deve impostarle in Vercel → Settings → Environment Variables (ambiente Production) e redeployare.",
-      });
-      return NextResponse.redirect(new URL(`/impostazioni?${q.toString()}`, req.url));
+      // UX: redirect a Impostazioni col solo CODICE errore; la pagina
+      // lo mappa a un messaggio server-side (whitelist) per evitare
+      // reflected injection via query string.
+      return NextResponse.redirect(
+        new URL(`/impostazioni?meta_err=app_not_configured`, req.url),
+      );
     }
     throw err;
   }
