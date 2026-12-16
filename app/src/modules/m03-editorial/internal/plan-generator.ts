@@ -270,7 +270,7 @@ function parsePlanItemResponse(
     }
   }
 
-  // Tentativo 3: se inizia con { o [ ma non e' parsabile, e' JSON rotto:
+  // Tentativo 3: se inizia con { o [ ma non è parsabile, è JSON rotto:
   // NON salvarlo come testo del post. Usa fallback con pillar name e un
   // testo vuoto (il draft verra' marcato come "da rigenerare").
   if (cleaned.startsWith("{") || cleaned.startsWith("[")) {
@@ -311,7 +311,7 @@ export async function runGenerateEditorialPlan(
   // 3. Brand context (Markdown, fidato)
   const brandContext = await formatBrandContextForAI(input.brandId);
 
-  // 3b. Elenco partner ristoranti attivi del brand (se il brand e' Lenny-like).
+  // 3b. Elenco partner ristoranti attivi del brand (se il brand è Lenny-like).
   // Serve ai pilastri tipo "Ristorante della settimana" che altrimenti
   // restano generici. Errore qui non blocca il piano: continua senza lista.
   let partnerNames: string[] = [];
@@ -327,7 +327,7 @@ export async function runGenerateEditorialPlan(
   }
 
   // 3c. Recensioni reali del brand con rating >= 4 (approved o published).
-  // Se un pilastro del piano e' "recensioni positive", passiamo QUESTE al
+  // Se un pilastro del piano è "recensioni positive", passiamo QUESTE al
   // modello come unica fonte autorizzata. Se sono zero, il tema del post
   // diventa "invita a lasciare una recensione" (vedi applyRealReviews).
   let realReviews: Array<{ authorName: string; textOriginal: string; rating: number }> = [];
@@ -385,7 +385,7 @@ export async function runGenerateEditorialPlan(
     }
   };
 
-  // Throttle inter-chiamata: Gemini free tier e' ~10 RPM. Distanziando le
+  // Throttle inter-chiamata: Gemini free tier è ~10 RPM. Distanziando le
   // chiamate di 7 secondi rientriamo largamente sotto il limite senza che
   // il retry di gemini.ts debba scattare. Costa un piano di 14 bozze ~100s
   // invece dei 30-40s di prima, ma il piano non si ferma piu' a meta'.
@@ -446,7 +446,7 @@ export async function runGenerateEditorialPlan(
       });
     } catch (err) {
       // Errori AI: interrompe il piano ma non perde i draft gia creati.
-      // Se e' rate limit o timeout, lascia esplicitamente un suggerimento di
+      // Se è rate limit o timeout, lascia esplicitamente un suggerimento di
       // riprovare: il retry di gemini.ts ha gia' fatto 3 tentativi e fallito
       // -> servono qualche minuto di attesa (quota Gemini free-tier ~10 RPM).
       let errMsg = "Errore imprevisto";
@@ -486,7 +486,7 @@ export async function runGenerateEditorialPlan(
       };
     }
 
-    // ORDINE CRITICO: la chiamata AI e' gia' billed da Gemini. Loggiamo la
+    // ORDINE CRITICO: la chiamata AI è gia' billed da Gemini. Loggiamo la
     // spesa SUBITO, PRIMA di parsing/insert. Se poi il parsing o
     // insertDraft falliscono, la spesa resta comunque riflessa nel ledger
     // (fixa spend-ledger-bypass-ordering: senza questo, un crash su insert
@@ -503,7 +503,7 @@ export async function runGenerateEditorialPlan(
     let parsed = parsePlanItemResponse(result.text, pillar.name);
 
     // Post-check: rigenerazione UNA volta se il testo contiene:
-    //  (a) "treno|binari|ferrovi|pendolari del treno" (il brand e' stazione di
+    //  (a) "treno|binari|ferrovi|pendolari del treno" (il brand è stazione di
     //      servizio, non ferroviaria)
     //  (b) virgolette di recensione « » o " " con nome "Nome L." non presente
     //      nelle recensioni reali
@@ -549,7 +549,7 @@ export async function runGenerateEditorialPlan(
           "editorial.plan_item_regen",
         );
         const retryParsed = parsePlanItemResponse(retry.text, pillar.name);
-        // Se anche il retry e' sporco, usa fallback sicuro (no post sbagliato).
+        // Se anche il retry è sporco, usa fallback sicuro (no post sbagliato).
         if (needsRegen(retryParsed.post)) {
           parsed = {
             theme: pillar.name,

@@ -104,13 +104,13 @@ export async function listTasksByDueRange(
 /**
  * Lista i task "attivi" (status=open) che devono comparire nel giorno
  * visualizzato della day-view, secondo la logica "sliding forward":
- * - Se il giorno visualizzato e' oggi: tutti i task open con due_at (inclusi
+ * - Se il giorno visualizzato è oggi: tutti i task open con due_at (inclusi
  *   quelli overdue, cosi' l'utente non li dimentica)
- * - Se e' un giorno futuro: solo i task con due_at >= dayStart (scadono
+ * - Se è un giorno futuro: solo i task con due_at >= dayStart (scadono
  *   oggi o dopo)
- * - Se e' un giorno passato: nessuno (i task non "si sdoppiano" indietro)
+ * - Se è un giorno passato: nessuno (i task non "si sdoppiano" indietro)
  *
- * Il colore / urgenza e' calcolato dal client in base alla differenza di
+ * Il colore / urgenza è calcolato dal client in base alla differenza di
  * giorni fra due_at e il giorno visualizzato.
  */
 export async function listTasksActiveOnDay(

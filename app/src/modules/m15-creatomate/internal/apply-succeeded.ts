@@ -247,7 +247,7 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
   } catch (err) {
     // 404 dal primo poll dopo POST: Creatomate a volte impiega qualche
     // secondo per rendere il render retrievable via GET /renders/:id.
-    // Se la row DB e' giovane (<60s), tratta come "ancora in propagazione"
+    // Se la row DB è giovane (<60s), tratta come "ancora in propagazione"
     // e non fallire — il prossimo poll riproverà.
     if (err instanceof CreatomateNotFoundError) {
       const ageMs = Date.now() - new Date(row.createdAt).getTime();
@@ -259,7 +259,7 @@ export async function applySucceededRenderByExternalId(externalId: string): Prom
           error: "Render ancora in propagazione su Creatomate. Riprova fra qualche secondo.",
         };
       }
-      // Dopo 60s, se ancora 404, qualcosa e' andato storto davvero.
+      // Dopo 60s, se ancora 404, qualcosa è andato storto davvero.
       await updateRenderStatus({
         externalId,
         status: "failed",

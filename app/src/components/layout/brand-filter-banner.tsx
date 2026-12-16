@@ -1,4 +1,4 @@
-// Banner globale quando e' attivo un filtro marchio (cookie regia_brand).
+// Banner globale quando è attivo un filtro marchio (cookie regia_brand).
 // L'utente vede sempre quale brand sta filtrando + un bottone per tornare
 // a "Tutti i marchi". Posizionato nell'app-shell sotto l'header.
 

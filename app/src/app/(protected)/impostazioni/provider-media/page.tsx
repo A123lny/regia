@@ -4,8 +4,8 @@ export const metadata: Metadata = { title: "Provider media" };
 
 // Provider media esterna — pagina Owner-only.
 // Registrazione fornitori di generazione media (immagini/video) con ToS/diritti
-// verificati UNA VOLTA alla registrazione. Non e' un controllo che si ripete a
-// ogni generazione: e' una condizione di ammissione del fornitore.
+// verificati UNA VOLTA alla registrazione. Non è un controllo che si ripete a
+// ogni generazione: è una condizione di ammissione del fornitore.
 //
 // usa solo template interni. Questa pagina diventa pratica
 // quando colleghiamo un provider reale (fal.ai FLUX, Replicate, DALL-E, ecc.).

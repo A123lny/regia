@@ -101,7 +101,7 @@ export async function listContacts(input: ListContactsInput): Promise<ListContac
       // OR fra campi). PostgREST ANDa le ripetizioni di `or=` sulla stessa
       // query, quindi chainare .or() per ogni token sulla stessa `q` da il
       // risultato giusto in una sola round-trip (niente fan-out a N query).
-      // Dedup + cap su max 5 token distinti: oltre e' comunque rumore.
+      // Dedup + cap su max 5 token distinti: oltre è comunque rumore.
       const tokens = Array.from(
         new Set(
           raw

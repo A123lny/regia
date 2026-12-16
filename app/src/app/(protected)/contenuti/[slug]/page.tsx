@@ -194,7 +194,7 @@ export default async function BrandContentPage({
         )}
       </div>
 
-      {/* Paginazione / Carica altri: visibile solo se NON e' una vista piano
+      {/* Paginazione / Carica altri: visibile solo se NON è una vista piano
           e ci sono piu' righe oltre quelle mostrate. Totale mostrato per
           trasparenza (Officina aveva 22 bozze: prima si fermava a 20). */}
       {!planBatchId && (

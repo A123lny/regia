@@ -3,10 +3,10 @@
 // Diagnostica: recupero di video fal.ai orfani (job pagati ma non salvati).
 // Un job diventa "orfano" quando:
 //  - fal ha accettato la submit (request_id salvato nel nostro DB)
-//  - il webhook non e' arrivato (es. endpoint non raggiungibile, URL app
+//  - il webhook non è arrivato (es. endpoint non raggiungibile, URL app
 //    non configurato, token mancante al tempo della submit)
 //  - l'utente non ha ricaricato la pagina per far scattare il polling UI
-//  - il cron 2min non e' attivo (Hobby plan senza secret / fuori quota)
+//  - il cron 2min non è attivo (Hobby plan senza secret / fuori quota)
 // La recovery chiama completeFalVideoJob che pollisce fal, scarica il
 // video, salva su bucket e lo allega alla bozza se presente.
 
@@ -34,7 +34,7 @@ export type PendingVideoJobRow = {
   errorMessage: string | null;
   // Solo per job falliti: categoria del fallimento per scegliere la UX.
   //  - save_side: fal ha PRODOTTO il video (gia' pagato), il nostro
-  //    salvataggio e' fallito (size, upload, download). Il "Riprova" ritira
+  //    salvataggio è fallito (size, upload, download). Il "Riprova" ritira
   //    il video da fal senza nuovo addebito.
   //  - gen_side: fal non ha prodotto nulla (errore modello, 404 persistente,
   //    timeout). Il "Riprova" qui non serve: va rigenerato dalla bozza (nuovo
@@ -165,7 +165,7 @@ export async function recoverFalVideoJobAction(
       }
     }
 
-    // Blocco AG round 3: verifica se il nuovo asset e' stato effettivamente
+    // Blocco AG round 3: verifica se il nuovo asset è stato effettivamente
     // allegato alla bozza. completeFalVideoJob fa l'attach solo se la bozza
     // non ha un media piu' recente del job. Se non attaccato, il video sta
     // comunque in Libreria.

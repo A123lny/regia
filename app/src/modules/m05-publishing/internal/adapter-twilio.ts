@@ -14,7 +14,7 @@ export class TwilioWhatsAppAdapter implements PublishAdapter {
 
   async send(input: OutgoingMessage, credentials: AdapterCredentials): Promise<SendResult> {
     if (input.channel !== "whatsapp")
-      throw new Error("TwilioWhatsAppAdapter: input non e' whatsapp");
+      throw new Error("TwilioWhatsAppAdapter: input non è whatsapp");
     const msg = input as WhatsAppMessage;
     const accountSid = credentials.config["accountSid"] as string;
     if (!accountSid) throw new Error("Twilio: accountSid mancante in config");

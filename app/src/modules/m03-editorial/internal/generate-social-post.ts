@@ -117,7 +117,7 @@ export type AiUsage = {
 
 export type RunGenerateSocialPostOutput =
   | { ok: true; draft: ContentDraft }
-  // usage e' popolato quando la chiamata AI e' comunque avvenuta (billed):
+  // usage è popolato quando la chiamata AI è comunque avvenuta (billed):
   // il caller DEVE loggare la spesa anche sul path di errore.
   | { ok: false; error: string; usage?: AiUsage };
 
@@ -174,7 +174,7 @@ export async function runGenerateSocialPost(
   });
 
   // 6. Call provider AI. Fallback su errore: NON salva draft (RNF-9).
-  // Se la chiamata e' comunque avvenuta e ha consumato token (es. MAX_TOKENS,
+  // Se la chiamata è comunque avvenuta e ha consumato token (es. MAX_TOKENS,
   // o risposta "TEMA_RICHIEDE_REVISIONE") il costo viene restituito al caller
   // via `usage` affinche' lo logghi nel ledger — non lasciamo spesa invisibile.
   let result;
@@ -211,7 +211,7 @@ export async function runGenerateSocialPost(
     throw err;
   }
 
-  // 6b. Sentinel di revisione umana: la chiamata AI e' comunque avvenuta,
+  // 6b. Sentinel di revisione umana: la chiamata AI è comunque avvenuta,
   // quindi riportiamo il costo nel ledger (il caller lo registra).
   const trimmedText = result.text.trim();
   if (

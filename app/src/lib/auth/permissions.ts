@@ -1,5 +1,5 @@
 // Matrice permessi centralizzata (RU-1..RU-3, RA-8.6).
-// Ogni capability e' una "azione atomica" che l'utente puo compiere.
+// Ogni capability è una "azione atomica" che l'utente puo compiere.
 // Aggiungere una nuova capability significa: aggiungerla al type, aggiungerla
 // alla matrice CAPABILITIES, chiamare requireCapability() nel punto giusto.
 //
@@ -132,7 +132,7 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   // Approvazione / rifiuto: solo Owner (cancello editoriale, decisione tua)
   "content.approve": ["owner"],
   "content.reject": ["owner"],
-  // Programmazione / esecuzione: editor puo, e' lavoro operativo
+  // Programmazione / esecuzione: editor puo, è lavoro operativo
   "content.schedule": ["owner", "editor"],
   "content.unschedule": ["owner", "editor"],
   "content.reschedule": ["owner", "editor"],
@@ -149,7 +149,7 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   // Audit
   "audit.read": ["owner"],
   // Contatti: editor puo leggere ed editare anagrafica base, solo Owner tocca consensi
-  // (RF-1.4: il consenso e' materia legale, non delegabile silenziosamente).
+  // (RF-1.4: il consenso è materia legale, non delegabile silenziosamente).
   "contacts.read": ["owner", "editor"],
   "contacts.crud": ["owner", "editor"],
   "contacts.consent.manage": ["owner"],

@@ -10,7 +10,7 @@ import { FalVideoOrphansPanel } from "./fal-video-orphans-panel";
 
 export const metadata: Metadata = { title: "Diagnostica" };
 
-// testTemplateRenderAction e' CPU-bound: 60s per permettere il render
+// testTemplateRenderAction è CPU-bound: 60s per permettere il render
 // anche su cold-start.
 export const maxDuration = 60;
 

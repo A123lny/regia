@@ -26,7 +26,7 @@ export const listScheduledContentTool: RobotTool = {
     "`oldest` (la bozza più vecchia per created_at), `newest` (la più recente). " +
     "USA SEMPRE `total` come numero quando l'utente chiede quante ce ne sono, e " +
     "`oldest.createdAt` quando chiede quale sia la più vecchia. " +
-    "Max 500 risultati (default 500, cosi' il conteggio e' sempre esatto per volumi F1). " +
+    "Max 500 risultati (default 500, cosi' il conteggio è sempre esatto per volumi F1). " +
     "SOLO lettura — non pubblica nulla.",
   input_schema: {
     type: "object",

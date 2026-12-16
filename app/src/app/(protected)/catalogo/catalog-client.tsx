@@ -224,7 +224,7 @@ function NewProductForm({
 
           // Warning margine negativo: se costo >= prezzo, chiedi conferma.
           // Motivo: tipico errore di data entry (scambio dei due campi) e
-          // pubblicare un prodotto in perdita e' una decisione intenzionale
+          // pubblicare un prodotto in perdita è una decisione intenzionale
           // che deve essere confermata.
           if (
             payload.priceCents !== undefined &&

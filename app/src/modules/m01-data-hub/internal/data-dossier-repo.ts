@@ -76,7 +76,7 @@ export type ContactDossier = {
 /**
  * Costruisce il dossier completo per un contatto. Letture read-only cross-modulo.
  * RS-1 note: la lettura cross-tabelle qui NON viola i confini modulo perche'
- * il contatto e' la radice del dossier (siamo in m01-data-hub, che e' il modulo
+ * il contatto è la radice del dossier (siamo in m01-data-hub, che è il modulo
  * dei contatti). Le altre tabelle sono dati collegati per FK: non chiamiamo
  * public.ts di altri moduli, leggiamo direttamente in sola lettura come fa
  * la pagina detail /contatti/[id].

@@ -163,8 +163,8 @@ export async function upsertAdvertisingBudget(
 
 /**
  * RF-13.2: toggle on/off per (brand, categoria). Qualunque transizione (incluso
- * OFF→ON) e' sempre decisione esplicita del titolare. Il DEFAULT su insert
- * iniziale e' sempre false (constraint DB).
+ * OFF→ON) è sempre decisione esplicita del titolare. Il DEFAULT su insert
+ * iniziale è sempre false (constraint DB).
  */
 export async function toggleAdvertisingCategory(
   organizationId: string,
@@ -209,7 +209,7 @@ export async function toggleAdvertisingCategory(
 
 /**
  * RF-13.4: classifica un draft per advertising + stima spesa pre-approvazione.
- * Il DB storage e' sulla content_drafts riga (ad_classification, ad_category,
+ * Il DB storage è sulla content_drafts riga (ad_classification, ad_category,
  * ad_estimated_spend_cents). Non salva ledger entry — quello avviene a
  * invio reale (v2 Ads API).
  */

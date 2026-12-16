@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     body: txt,
     ...(typeof b.ctaText === "string" && b.ctaText.trim() ? { ctaText: b.ctaText } : {}),
     ...(clipAssetIds.length > 0 && { clipAssetIds }),
-    // musicKey e' un preset id ("upbeat" | ...). URL NON accettati dal client:
+    // musicKey è un preset id ("upbeat" | ...). URL NON accettati dal client:
     // il server risolve l'URL dalla allowlist REEL_MUSIC_PRESETS (anti-SSRF).
     ...(typeof b.musicKey === "string" && b.musicKey.trim() ? { musicKey: b.musicKey } : {}),
     ...(typeof b.enableSubtitles === "boolean" && { enableSubtitles: b.enableSubtitles }),

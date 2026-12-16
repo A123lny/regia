@@ -167,7 +167,7 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatSseEvent
   }
 
   // Salva il messaggio utente per cronologia (data minimization: lo salviamo
-  // integro perche' e' input dell'utente stesso, non PII di terzi).
+  // integro perche' è input dell'utente stesso, non PII di terzi).
   await saveMessage({
     conversationId: convId,
     role: "user",
@@ -390,7 +390,7 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatSseEvent
         // della bozza nel momento della conferma, scartando qualsiasi
         // reviewedText fornito dal modello (fail-closed su input LLM-controlled).
         // All'esecuzione markApproved match sull'hash del testo salvato qui;
-        // se nel frattempo e' cambiato, UPDATE 0 righe = conflict.
+        // se nel frattempo è cambiato, UPDATE 0 righe = conflict.
         let effectiveInput: unknown = tc.input;
         if (tc.name === "approveContentDraft") {
           const rawInp = (tc.input ?? {}) as Record<string, unknown>;

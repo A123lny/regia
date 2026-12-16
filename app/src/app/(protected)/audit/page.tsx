@@ -222,7 +222,7 @@ function describeAction(
 ): string {
   const label = ACTION_LABELS[action] ?? fallbackLabel(action);
   // Prova a ricavare un nome significativo dai details. Niente UUID: se
-  // l'unica cosa che abbiamo e' un uuid, meglio nessun suffisso che il
+  // l'unica cosa che abbiamo è un uuid, meglio nessun suffisso che il
   // "— ad8a5d20-..." (tecnico, non utile all'utente).
   const d = details ?? {};
   const resolveBrand = (s: string): string => brandsBySlug.get(s.toLowerCase()) ?? s;
@@ -236,8 +236,8 @@ function describeAction(
     typeof d["title"] === "string" ? d["title"] : null,
     typeof d["slug"] === "string" ? resolveBrand(d["slug"] as string) : null,
   ];
-  // Target fallback SOLO se la parte dopo il colon NON e' un UUID.
-  // Se target e' "brand:<slug>", risolvi al display name.
+  // Target fallback SOLO se la parte dopo il colon NON è un UUID.
+  // Se target è "brand:<slug>", risolvi al display name.
   if (target && target.includes(":")) {
     const prefix = target.split(":")[0]!;
     const after = target.split(":").slice(1).join(":").trim();

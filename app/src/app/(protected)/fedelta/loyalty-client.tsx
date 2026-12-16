@@ -804,7 +804,7 @@ const VOUCHER_STATUS_STYLE: Record<VoucherStatus, string> = {
   cancelled: "border-danger/40 bg-danger/15 text-danger",
 };
 
-// Stato "effettivo" del voucher: se e' "issued" ma la data di scadenza e' passata,
+// Stato "effettivo" del voucher: se è "issued" ma la data di scadenza è passata,
 // mostralo come "expired" (il DB non fa il flip automatico, il cron potrebbe non
 // girare o essere in ritardo). Fix bug: voucher scaduti mostrati come "Emesso".
 function effectiveVoucherStatus(status: VoucherStatus, expiresAt: string): VoucherStatus {

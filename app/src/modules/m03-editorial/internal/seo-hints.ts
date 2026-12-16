@@ -303,7 +303,7 @@ export function analyzeSeoHints(text: string): SeoHint[] {
       severity: "info",
       label: `${longSentences} frase/i oltre 25 parole`,
       detail:
-        "Spezza in due. Frasi corte si leggono anche di fretta, su mobile. 15-20 parole e' il range dolce.",
+        "Spezza in due. Frasi corte si leggono anche di fretta, su mobile. 15-20 parole è il range dolce.",
     });
   }
 

@@ -23,7 +23,7 @@ const ListOffersSchema = z.object({
 export const listOffersTool: RobotTool = {
   name: "listOffers",
   description:
-    "Lista le offer (coupon/sconti configurati in catalogo loyalty M06). Ogni offer e' il template per emettere voucher: nome, rewardKind (valore_fisso/percentuale/servizio_gratis), scadenza giorni default. Usalo per 'quali offer ho?', 'offer attive'.",
+    "Lista le offer (coupon/sconti configurati in catalogo loyalty M06). Ogni offer è il template per emettere voucher: nome, rewardKind (valore_fisso/percentuale/servizio_gratis), scadenza giorni default. Usalo per 'quali offer ho?', 'offer attive'.",
   input_schema: {
     type: "object",
     properties: {

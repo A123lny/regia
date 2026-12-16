@@ -260,7 +260,7 @@ export const HELP_TEXTS: Record<string, HelpEntry> = {
       "**Campi:**\n" +
       "• **Tipo**: immagini / video / entrambi.\n" +
       "• **Diritti sull'output** (chi detiene cosa): user (noi, chi paga), provider (dobbiamo chiedere permesso ad ogni uso commerciale), shared (co-ownership — il provider può usare l'output), public domain.\n" +
-      "• **Usi ammessi**: spunta SOLO ciò che il provider dichiara nei suoi T&C (commerciale, editoriale, personale). Se nessun uso e' spuntato il provider non può generare nulla.\n" +
+      "• **Usi ammessi**: spunta SOLO ciò che il provider dichiara nei suoi T&C (commerciale, editoriale, personale). Se nessun uso è spuntato il provider non può generare nulla.\n" +
       "• **Settori vietati**: cosa il provider esclude esplicitamente (tabacco, alcool, armi, politica, religione, ecc.). Il codice li usera' per bloccare richieste.\n\n" +
       "**usa solo template interni** — questa infrastruttura dorme finche non si collega un provider reale. Nessuna generazione AI esterna accade senza un provider attivo registrato.\n\n" +
       "Il modello non decide a run-time quali usi sono ammessi: legge solo &laquo;c'è un provider attivo per questo uso?&raquo; e si ferma se no.",
@@ -293,7 +293,7 @@ export const HELP_TEXTS: Record<string, HelpEntry> = {
     title: "Analisi mercato rete",
     body:
       "strumento strategico per valutare la saturazione della rete per categoria di cucina.\n\n" +
-      "**Non e' marketing**, e' gestione di mercato. Il principio del capitolato: il problema non e' chi va male, e' quanti fanno la stessa cosa.\n\n" +
+      "**Non è marketing**, è gestione di mercato. Il principio del capitolato: il problema non è chi va male, è quanti fanno la stessa cosa.\n\n" +
       "**Metodo:**\n" +
       "- Raggruppa i ristoranti attivi per cuisine_category.\n" +
       "- Conta ordini ultimi 90gg per partner (via brand_orders.partner_restaurant_id).\n" +

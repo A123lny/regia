@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Dettaglio contenuto" };
 
-// generateFromTemplate (server action da questa pagina) e' CPU-bound su
+// generateFromTemplate (server action da questa pagina) è CPU-bound su
 // satori + resvg-wasm: concedi fino a 60s (default 10s) per evitare che
 // la funzione muoia a meta' render su cold-start.
 export const maxDuration = 60;
@@ -96,11 +96,11 @@ export default async function DraftDetailPage({
     session.organizationId,
     draftId,
   ).catch(() => null);
-  // Auto-recover al caricamento: se il job e' ancora in "queued" o
+  // Auto-recover al caricamento: se il job è ancora in "queued" o
   // "in_progress" e ha piu' di 30s di vita, polla fal al volo. Serve
   // perche' sul piano Hobby il cron gira solo 1 volta al giorno, e il
   // webhook potrebbe non essere arrivato (env non configurate).
-  // completeFalVideoJob e' idempotente e carica il job con filtro tenant
+  // completeFalVideoJob è idempotente e carica il job con filtro tenant
   // null MA il job appena letto appartiene gia' alla org della sessione.
   if (
     pendingVideoJob &&
@@ -111,7 +111,7 @@ export default async function DraftDetailPage({
     const pendingJobId = pendingVideoJob.id;
     try {
       await completeFalVideoJob(pendingJobId);
-      // Ri-fetch: status aggiornato (se e' passato a succeeded, la bozza
+      // Ri-fetch: status aggiornato (se è passato a succeeded, la bozza
       // potrebbe avere un nuovo media allegato). Idempotente.
       pendingVideoJob = await getLatestFalVideoJobForDraft(
         session.organizationId,
@@ -131,7 +131,7 @@ export default async function DraftDetailPage({
       : Promise.resolve(null),
     getBrandBySlug(session.organizationId, slug),
   ]);
-  // Server component: Date.now() e' accettabile a render-time (il valore
+  // Server component: Date.now() è accettabile a render-time (il valore
   // viene cristallizzato nel render SSR, l'utente vedra' lo stesso valore
   // fino al prossimo page load).
   // eslint-disable-next-line react-hooks/purity

@@ -1,5 +1,5 @@
 // RN-robot: gestione brand M02 (create, update, archive, restore).
-// listBrands e' gia' esposto da list-brands.ts.
+// listBrands è gia' esposto da list-brands.ts.
 
 import { z } from "zod";
 import { createBrand, updateBrand, archiveBrand, restoreBrand } from "@/modules/m02-brand/public";

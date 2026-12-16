@@ -63,7 +63,7 @@ export async function markReminderSentAction(
 /**
  * M09 → M05: invia un reminder via publish adapter.
  * Richiede entrambe le capability (operare sulla reminder + autorizzare l'invio).
- * Lo stato finale (sent/failed) e' gestito dal trigger DB quando il worker M05
+ * Lo stato finale (sent/failed) è gestito dal trigger DB quando il worker M05
  * scrive su m05_publish_log.
  */
 export async function sendReminderNowAction(

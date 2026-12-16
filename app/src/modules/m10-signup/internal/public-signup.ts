@@ -346,7 +346,7 @@ export async function submitPublicSignup(input: PublicSignupInput): Promise<Publ
       messageHint: reminderMsgHint,
     };
     const scheduled = await scheduleWelcomeReminder(scheduledInput);
-    // Se il reminder e' stato appena creato O e' pending esistente, prova l'invio immediato.
+    // Se il reminder è stato appena creato O è pending esistente, prova l'invio immediato.
     // Se sendReminderNow fallisce (es. canale non configurato), il reminder resta in
     // /promemoria e l'Owner puo' intervenire manualmente (Invia ora o Marca inviato).
     if (scheduled.reminderId) {

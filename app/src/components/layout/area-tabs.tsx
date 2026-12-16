@@ -3,7 +3,7 @@
 // (nessuna duplicazione del contenuto).
 //
 // Incluso nel layout (protected) PRIMA del children, così appare su tutte
-// le pagine delle aree. Se l'URL non e' sotto nessuna area con tabs
+// le pagine delle aree. Se l'URL non è sotto nessuna area con tabs
 // (es. /impostazioni/marchi/[slug]/media), il componente non renderizza nulla.
 
 "use client";
@@ -17,7 +17,7 @@ type Tab = {
   /** URL della scheda. Può avere query string (es. /contenuti?status=draft). */
   href: string;
   /** Capability eventuale (stringa libera, filtrata dal server component che
-   *  passa le tabs). Il componente stesso e' client-side e non ha access a Role,
+   *  passa le tabs). Il componente stesso è client-side e non ha access a Role,
    *  quindi la filtraggio sulle capability va fatto a monte. */
 };
 
@@ -30,7 +30,7 @@ type AreaDef = {
   /** Una riga di spiegazione. */
   subtitle: string;
   tabs: Tab[];
-  /** Determina quale tab e' attiva data la pathname + status query. */
+  /** Determina quale tab è attiva data la pathname + status query. */
   activeTab: (path: string, status: string | null) => string;
 };
 

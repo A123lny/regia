@@ -87,7 +87,7 @@ function truncateAtWord(s: string, maxLen: number): string {
 /** Estrae un titolo "da locandina" dalla prima parte del testo: prime N
  * parole significative, max maxLen caratteri. Evita il taglio a meta' frase
  * tipico di truncateAtWord ("Hai in programma qualche giro questo"): se
- * la prima frase e' lunga, prendiamo solo le prime 5-6 parole. */
+ * la prima frase è lunga, prendiamo solo le prime 5-6 parole. */
 function firstWordsTitle(text: string, maxWords: number, maxLen: number): string {
   const words = text.replace(/\s+/g, " ").trim().split(" ");
   const slice = words.slice(0, maxWords).join(" ");

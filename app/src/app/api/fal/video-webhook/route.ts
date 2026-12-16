@@ -7,8 +7,8 @@
 //
 // Verifica token in query string (shared secret). Non ispezioniamo la firma
 // HMAC perche' fal.ai non pubblica uno schema stabile pubblico: lo shared
-// secret in URL e' bastevole perche':
-//  - il token e' lungo (>=24 char), server-generated
+// secret in URL è bastevole perche':
+//  - il token è lungo (>=24 char), server-generated
 //  - il webhook payload contiene comunque solo un request_id che DOBBIAMO
 //    gia' avere nel nostro DB (altrimenti ignoriamo). Nessun side-effect
 //    forzabile da un attaccante che non abbia un request_id valido.
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
 
   const job = await getFalVideoJobByRequestId(requestId);
   if (!job) {
-    // Non e' un nostro job: ignora silenziosamente (potrebbe essere un test
+    // Non è un nostro job: ignora silenziosamente (potrebbe essere un test
     // o un replay vecchio dopo rotazione token).
     console.warn("[fal-webhook] job non trovato per requestId", { requestId });
     return NextResponse.json({ ok: true, ignored: "unknown_request_id" });
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   console.log("[fal-webhook] received", { requestId, jobId: job.id, falStatus: b.status });
 
   // completeFalVideoJob si occupa di: poll fal per lo stato definitivo
-  // (il webhook body non ha sempre l'URL del video — e' piu' robusto
+  // (il webhook body non ha sempre l'URL del video — è piu' robusto
   // ri-pollare), scaricare, salvare, allegare, aggiornare DB.
   try {
     const r = await completeFalVideoJob(job.id);

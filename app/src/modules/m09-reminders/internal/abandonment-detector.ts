@@ -156,9 +156,9 @@ export async function detectSilenceInactivity(
   let skipped = 0;
   for (const [contactId, v] of agg.entries()) {
     // Fix bug: prima bastava 1 ordine + 60gg di silenzio per marchiare HIGH.
-    // Un cliente "one-shot" non e' un cliente abituale che abbandona.
+    // Un cliente "one-shot" non è un cliente abituale che abbandona.
     // Nuove soglie:
-    //  - HIGH: >=3 ordini + silenzio da 60gg (cliente abituale che e' sparito)
+    //  - HIGH: >=3 ordini + silenzio da 60gg (cliente abituale che è sparito)
     //  - MEDIUM: (>=2 ordini + 60gg) oppure (>=3 ordini + 30gg)
     //  - LOW: >=2 ordini + 30gg
     //  - 1 ordine: nessun segnale (non c'e' abbastanza storia)

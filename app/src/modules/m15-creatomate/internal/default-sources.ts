@@ -74,7 +74,7 @@ export type DefaultDraftContext = {
    * come sfondo (con overlay per leggibilita' del testo) invece del colore
    * solido del brand. */
   backgroundImageUrl?: string;
-  /** Se true: il backgroundImageUrl e' in realta' un VIDEO (mp4). Il
+  /** Se true: il backgroundImageUrl è in realta' un VIDEO (mp4). Il
    * renderer usa type="video" con trim invece di image + Ken Burns. */
   backgroundIsVideo?: boolean;
 };
@@ -83,11 +83,11 @@ export type DefaultDraftContext = {
 //  - `track` deve essere un intero >=1 (<=1000). Elementi sullo stesso
 //    track si sostituiscono a vicenda nel tempo: servono track DIVERSI
 //    per una composizione statica (1=sfondo, 2=pannelli/immagini, 3+=testo/logo).
-//  - l'anchor di default e' "50%" (centro). Se metti x=0 con anchor 50%,
+//  - l'anchor di default è "50%" (centro). Se metti x=0 con anchor 50%,
 //    il CENTRO dell'elemento sta a 0 del canvas -> l'elemento esce per 3/4.
 //    Gestisco tutti gli elementi con anchor "0%" (top-left) + le
 //    coordinate x/y/w/h sono percentuali del canvas rispetto allo spigolo
-//    in alto a sinistra. Convenzione: il modello mentale e' uguale al CSS.
+//    in alto a sinistra. Convenzione: il modello mentale è uguale al CSS.
 
 function textEl(opts: {
   name: string;
@@ -331,7 +331,7 @@ export function storyReelSource(
       source: draft.backgroundImageUrl ?? "",
       // Audio video preservato (Veo ambient sound). Volume 0.7.
       volume: 0.7,
-      // Loop: se il video sorgente e' piu' corto di STORY_DURATION,
+      // Loop: se il video sorgente è piu' corto di STORY_DURATION,
       // Creatomate ripete il clip per riempire la timeline. Evita i
       // 3s "neri" segnalati dall'utente (video Veo 5s + Story 8s).
       // Se piu' lungo, la "duration" tronca a 8s automaticamente.

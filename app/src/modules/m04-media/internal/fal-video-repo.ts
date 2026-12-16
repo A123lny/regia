@@ -159,7 +159,7 @@ export async function listPendingFalVideoJobs(olderThanSec: number = 0): Promise
 
 /** Lista job pending per org SENZA soglia temporale: usata dagli
  * auto-recover al page load (Home / Libreria) per completare appena
- * possibile tutto cio' che non e' stato completato da webhook / after(). */
+ * possibile tutto cio' che non è stato completato da webhook / after(). */
 export async function listAllPendingFalVideoJobsByOrg(
   organizationId: string,
 ): Promise<FalVideoJobRow[]> {
@@ -178,7 +178,7 @@ export async function listAllPendingFalVideoJobsByOrg(
 }
 
 /** Lista job FALLITI nelle ultime N ore (Diagnostica: mostra all'Owner
- * cosa e' andato storto senza doverlo cercare nel Registro). */
+ * cosa è andato storto senza doverlo cercare nel Registro). */
 export async function listFailedFalVideoJobsByOrg(
   organizationId: string,
   withinHours: number = 24,

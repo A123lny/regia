@@ -536,7 +536,7 @@ export async function upsertDeliveryZoneAction(input: {
     // di scrivere (anti IDOR cross-tenant su FK). Il repo filtra l'UPDATE con
     // organization_id, ma l'INSERT no e la FK brand_id punterebbe a brand di altra org.
     await assertEntityOwnedByOrg("brands", input.brandId, session.organizationId, "Marchio");
-    // Se e' un update (zoneId presente), verifica anche che la zona esista nell'org.
+    // Se è un update (zoneId presente), verifica anche che la zona esista nell'org.
     if (input.zoneId) {
       await assertEntityOwnedByOrg(
         "delivery_zones",

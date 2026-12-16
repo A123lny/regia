@@ -238,7 +238,7 @@ export function formatMonthlyReportMessage(r: MonthlyPartnerReport): string {
       r.positionVsCategory === "above"
         ? ` Siete sopra la media ${r.cuisineCategory ?? "della categoria"}.`
         : r.positionVsCategory === "below"
-          ? ` La media ${r.cuisineCategory ?? "della categoria"} e' ${r.categoryMedianOrders ?? "?"} ordini: insieme possiamo riallinearci.`
+          ? ` La media ${r.cuisineCategory ?? "della categoria"} è ${r.categoryMedianOrders ?? "?"} ordini: insieme possiamo riallinearci.`
           : r.positionVsCategory === "in_line"
             ? ` Siete in linea con la media della categoria.`
             : "";

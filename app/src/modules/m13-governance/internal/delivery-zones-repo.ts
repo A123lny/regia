@@ -265,7 +265,7 @@ export async function isContactInBlackoutZone(
 
   // Carica zone del brand del contatto che hanno un prefisso che matcha il CAP.
   // Postgres array `@>` o unnest + startsWith: usiamo filter array overlap su cap_prefixes
-  // trasformando: una zona matcha se qualche prefisso e' startsWith del CAP.
+  // trasformando: una zona matcha se qualche prefisso è startsWith del CAP.
   // Semplice: carichiamo tutte le zone del brand e filtriamo in JS (volumi piccoli).
   const { data: zones } = await admin
     .from("delivery_zones")

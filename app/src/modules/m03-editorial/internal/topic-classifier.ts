@@ -122,8 +122,8 @@ function extractPrefix(theme: string): string | null {
  * Classifica un theme_input in una TopicLabel deterministica.
  * Priorità: prefisso strutturato > keyword match > "altro".
  *
- * Nota: per il piano editoriale il theme e' tipicamente "[Pilastro X] tema — data";
- * il NOME DEL PILASTRO e' informativo (es. "Consegne a pranzo") e va incluso
+ * Nota: per il piano editoriale il theme è tipicamente "[Pilastro X] tema — data";
+ * il NOME DEL PILASTRO è informativo (es. "Consegne a pranzo") e va incluso
  * nel keyword matching, altrimenti classificava sempre "altro".
  */
 export function classifyTopicLabel(themeInput: string): TopicLabel {

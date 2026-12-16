@@ -91,7 +91,7 @@ export default async function NewContentPage({
           } else {
             // Preserva il testo scritto nel redirect usando cookie HttpOnly
             // breve (non URL -> no leak in log/CDN). La pagina lo legge e
-            // pulisce. L'errore invece passa via searchParams: e' innocuo.
+            // pulisce. L'errore invece passa via searchParams: è innocuo.
             const theme = String(formData.get("themeInput") ?? "").slice(0, 2000);
             const jar = await cookies();
             jar.set({

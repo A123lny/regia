@@ -14,7 +14,7 @@ const InputSchema = z.object({
 export const searchContactsTool: RobotTool = {
   name: "searchContacts",
   description:
-    "Cerca contatti per testo libero (nome, email, telefono). Se brandId e' specificato filtra per quel brand, altrimenti cross-brand. Max 50 risultati.",
+    "Cerca contatti per testo libero (nome, email, telefono). Se brandId è specificato filtra per quel brand, altrimenti cross-brand. Max 50 risultati.",
   input_schema: {
     type: "object",
     properties: {

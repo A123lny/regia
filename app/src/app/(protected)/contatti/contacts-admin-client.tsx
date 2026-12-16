@@ -417,7 +417,7 @@ function ContactDetailDrawer({
         {/* Veicoli. I veicoli hanno senso solo per brand automotive
  (stazione, officina). Per brand non-automotive (lenny, eni-cafe)
  la sezione resta nascosta se vuota — niente placeholder "nessun
- veicolo" che e' sempre vero e genera rumore. Resta visibile se
+ veicolo" che è sempre vero e genera rumore. Resta visibile se
  qualcuno ha comunque agganciato un veicolo manualmente. */}
         {(() => {
           const AUTOMOTIVE_BRANDS = new Set(["stazione", "officina"]);

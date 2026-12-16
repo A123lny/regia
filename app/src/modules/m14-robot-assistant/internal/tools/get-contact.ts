@@ -31,7 +31,7 @@ export const getContactTool: RobotTool = {
     const contact = await getContact(parsed.data.contactId, ctx.session.organizationId);
     if (!contact) return { contact: null };
 
-    // Brand-scoping (design §15): se il contatto esiste ma e' di un altro brand
+    // Brand-scoping (design §15): se il contatto esiste ma è di un altro brand
     // (rispetto al brand selezionato), non lo ritorniamo per non leakare cross-brand.
     if (ctx.pageContext.brandId && contact.brandId !== ctx.pageContext.brandId) {
       return { contact: null };

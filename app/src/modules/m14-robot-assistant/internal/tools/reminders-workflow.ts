@@ -1,5 +1,5 @@
 // RN-robot: gestione reminder M09 esistenti (dismiss, markSent, sendNow).
-// La creazione di reminder M09 non e' ad-hoc: i reminder vengono generati da
+// La creazione di reminder M09 non è ad-hoc: i reminder vengono generati da
 // trigger business (ordini, quote, abbandono). Per reminder operatore libero
 // c'e' createTask M12. Qui esponiamo solo la chiusura/invio di quelli
 // esistenti.

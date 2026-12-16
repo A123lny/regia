@@ -46,7 +46,7 @@ export function ReviewDrawer({
   }
 
   async function doApprove() {
-    // Il testo APPROVATO e' SEMPRE quello mostrato in textarea (draftText),
+    // Il testo APPROVATO è SEMPRE quello mostrato in textarea (draftText),
     // non piu' un fallback silenzioso a review.suggestedReply.
     const text = draftText.trim();
     if (!text) {

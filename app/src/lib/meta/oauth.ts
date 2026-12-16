@@ -24,7 +24,7 @@ export const META_DIALOG_BASE = `https://www.facebook.com/${META_GRAPH_VERSION}/
 // pages_manage_metadata: nome/foto Page.
 // instagram_basic: profilo IG Business.
 // instagram_content_publish: futura pubblicazione IG (App Review per live).
-// business_management: solo se l'app e' collegata a un portfolio business.
+// business_management: solo se l'app è collegata a un portfolio business.
 export const META_SCOPES = [
   "public_profile",
   "email",

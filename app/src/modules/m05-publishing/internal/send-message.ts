@@ -90,7 +90,7 @@ export async function sendMessage(input: SendMessageInput): Promise<Job> {
 
   // RN-64: inietta link di disiscrizione per email con contact noto.
   // Il token punta a (org, contact, channel) e consumera' il consent al click.
-  // Per sourceKind='test' (invio prova a Owner) saltiamo il footer (non e' spam da revocare).
+  // Per sourceKind='test' (invio prova a Owner) saltiamo il footer (non è spam da revocare).
   let finalPayload: OutgoingMessage = payload;
   if (channel === "email" && recipientContactId && sourceKind !== "test") {
     const token = await createUnsubscribeToken({
@@ -105,7 +105,7 @@ export async function sendMessage(input: SendMessageInput): Promise<Job> {
     }
   }
 
-  // sendAfterOverrideIso ha precedenza su quiet hours se e' nel futuro
+  // sendAfterOverrideIso ha precedenza su quiet hours se è nel futuro
   // (es. partenza scaglionata campaign: batch_index * pause).
   const effectiveSendAfter = (() => {
     if (sendAfterOverrideIso) {

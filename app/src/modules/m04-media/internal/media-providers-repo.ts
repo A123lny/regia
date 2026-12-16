@@ -1,5 +1,5 @@
 // RF-4.3 Provider di generazione media esterna: ToS/diritti verificati.
-// Non e' un controllo per generazione: e' condizione di ammissione del fornitore.
+// Non è un controllo per generazione: è condizione di ammissione del fornitore.
 
 import { getAdminClient } from "@/lib/db/admin";
 
@@ -157,11 +157,11 @@ export async function archiveMediaProvider(
 /**
  * RF-4.3 guard: cerca provider attivo per uso commercial. Chiamato dall'adapter
  * concreto (quando colleghi fal.ai o altro) prima di generare.
- * Se nessun provider attivo con allowed_uses='commercial' e il contenuto e'
+ * Se nessun provider attivo con allowed_uses='commercial' e il contenuto è
  * commerciale, la generazione deve fallire con messaggio chiaro all'Owner.
  *
  * In F1 il M04 usa solo template interni (satori), quindi questa guard non
- * e' ancora chiamata dal codice di generazione. Diventa attiva quando si
+ * è ancora chiamata dal codice di generazione. Diventa attiva quando si
  * colleghera' un provider esterno reale.
  */
 export async function hasActiveProviderForUse(

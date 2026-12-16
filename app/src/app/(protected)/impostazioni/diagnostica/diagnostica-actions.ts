@@ -4,7 +4,7 @@
 // MINIMA (zero costo quando possibile) e ritorna { ok, message } leggibile IT.
 //
 // Nessuna chiave è esposta al client: le chiamate vivono tutte server-side.
-// Nota: maxDuration e' sul page.tsx di /impostazioni/diagnostica (gia' 60s).
+// Nota: maxDuration è sul page.tsx di /impostazioni/diagnostica (gia' 60s).
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
 import { getAdminClient } from "@/lib/db/admin";
@@ -221,3 +221,71 @@ export async function testStorageAction(): Promise<DiagResult> {
 // testTemplateRenderAction rimosso (Blocco AJ): pipeline satori+resvg
 // disattivata (timeout 50s cronici in serverless Vercel). Vedi
 // media-picker.tsx per il ragionamento sulla dismissione.
+
+// ─────────────────────────────────────────── fal.ai — modelli premium FASE 2
+// Verifica che gli endpoint ID dei tre modelli premium siano VALIDI (cioe'
+// che l'app fal.ai li esponga / l'account abbia accesso). Usa lo stesso
+// trucco del test fal generale: GET status di dummy ID → 404 = model path
+// corretto + auth OK; 400/404 con "Application not found" nel body = ID
+// non valido su fal. Zero costo.
+export async function testPremiumImageModelsAction(): Promise<DiagResult> {
+  await requireOwner();
+  const key = process.env["FAL_KEY"];
+  if (!key || !key.trim()) {
+    return { ok: false, message: "Chiave fal.ai non impostata (FAL_KEY)." };
+  }
+  const { FAL_FINISH_MODEL_BY_KEY, FAL_FINISH_LABEL_BY_KEY } = await import(
+    "@/lib/ai/fal-config"
+  );
+  const dummyId = "00000000-0000-0000-0000-000000000000";
+  const results: string[] = [];
+  let anyError = false;
+  for (const [finishKey, modelId] of Object.entries(FAL_FINISH_MODEL_BY_KEY) as Array<
+    [keyof typeof FAL_FINISH_MODEL_BY_KEY, string]
+  >) {
+    try {
+      const res = await fetch(
+        `https://queue.fal.run/${modelId}/requests/${dummyId}/status`,
+        {
+          method: "GET",
+          headers: { Authorization: `Key ${key}` },
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      const bodyText = await res.text().catch(() => "");
+      const lower = bodyText.toLowerCase();
+      // 404 generico (request_id dummy non trovato ma model path valido) = OK.
+      // "Application not found" / 400 con messaggio specifico = ID sbagliato.
+      if (lower.includes("application") && lower.includes("not found")) {
+        results.push(
+          `✗ ${FAL_FINISH_LABEL_BY_KEY[finishKey]}: endpoint "${modelId}" non esiste su fal.ai`,
+        );
+        anyError = true;
+      } else if (res.status === 404) {
+        results.push(`✓ ${FAL_FINISH_LABEL_BY_KEY[finishKey]} (${modelId})`);
+      } else if (res.status === 401 || res.status === 403) {
+        results.push(
+          `✗ ${FAL_FINISH_LABEL_BY_KEY[finishKey]}: auth negata (${res.status})`,
+        );
+        anyError = true;
+      } else if (res.status >= 500) {
+        results.push(
+          `~ ${FAL_FINISH_LABEL_BY_KEY[finishKey]}: fal server error ${res.status} (probabilmente transitorio)`,
+        );
+      } else {
+        results.push(
+          `~ ${FAL_FINISH_LABEL_BY_KEY[finishKey]}: status ${res.status} inatteso`,
+        );
+      }
+    } catch (err) {
+      results.push(
+        `✗ ${FAL_FINISH_LABEL_BY_KEY[finishKey]}: errore rete ${err instanceof Error ? err.message : "sconosciuto"}`,
+      );
+      anyError = true;
+    }
+  }
+  return {
+    ok: !anyError,
+    message: results.join("\n"),
+  };
+}

@@ -7,9 +7,10 @@ import {
   testFalAction,
   testCreatomateAction,
   testStorageAction,
+  testPremiumImageModelsAction,
 } from "./diagnostica-actions";
 
-type TestKey = "gemini" | "fal" | "creatomate" | "storage";
+type TestKey = "gemini" | "fal" | "fal-premium" | "creatomate" | "storage";
 type TestOutcome = { ok: boolean; message: string } | null;
 
 const TESTS: Array<{
@@ -29,6 +30,12 @@ const TESTS: Array<{
     label: "fal.ai (immagini + video)",
     hint: "OPTIONS su /fal-ai/flux/schnell con FAL_KEY. Zero costo.",
     action: testFalAction,
+  },
+  {
+    key: "fal-premium",
+    label: "fal.ai · modelli premium FASE 2",
+    hint: "Verifica endpoint di Imagen 4 Ultra, Nano Banana 2, FLUX.2 pro. Zero costo.",
+    action: testPremiumImageModelsAction,
   },
   {
     key: "creatomate",
@@ -51,6 +58,7 @@ export function DiagnosticaClient() {
   const [results, setResults] = useState<Record<TestKey, TestOutcome>>({
     gemini: null,
     fal: null,
+    "fal-premium": null,
     creatomate: null,
     storage: null,
   });

@@ -1,5 +1,5 @@
 // M01 Data Hub — interfaccia pubblica (RS-1).
-// Tutto cio che non e' esportato qui e' privato: non importarlo da fuori.
+// Tutto cio che non è esportato qui è privato: non importarlo da fuori.
 
 // Types
 export type {

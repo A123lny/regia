@@ -14,10 +14,10 @@ import type { RobotTool } from "./tool-types";
 // ============================================================
 // Approva bozza
 // ============================================================
-// reviewedText NON e' fornito dall'LLM (non appare nel input_schema esposto al
+// reviewedText NON è fornito dall'LLM (non appare nel input_schema esposto al
 // modello). Lo inietta chat-action.ts prima di savePending, catturando il
 // testo visto al momento della proposta. L'execute usa quello snapshot, cosi'
-// l'approvazione e' legata al testo che il robottino ha presentato all'utente.
+// l'approvazione è legata al testo che il robottino ha presentato all'utente.
 const ApproveSchema = z.object({
   draftId: z.string().uuid(),
   reviewedText: z.string().min(1).max(5000),
@@ -38,7 +38,7 @@ export const approveContentDraftTool: RobotTool = {
   execute: async (rawInput) => {
     const parsed = ApproveSchema.safeParse(rawInput ?? {});
     if (!parsed.success) {
-      // Se arriva senza reviewedText, qualcosa e' andato storto nella pipeline
+      // Se arriva senza reviewedText, qualcosa è andato storto nella pipeline
       // di snapshot (es. pending creata in versione vecchia). Fail-closed.
       return { error: "snapshot_mancante", details: parsed.error.message };
     }

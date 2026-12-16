@@ -13,7 +13,7 @@ export class ResendEmailAdapter implements PublishAdapter {
   readonly provider = "resend";
 
   async send(input: OutgoingMessage, credentials: AdapterCredentials): Promise<SendResult> {
-    if (input.channel !== "email") throw new Error("ResendEmailAdapter: input non e' email");
+    if (input.channel !== "email") throw new Error("ResendEmailAdapter: input non è email");
     const msg = input as EmailMessage;
     const client = new Resend(credentials.apiKey);
     const payload: {

@@ -138,7 +138,7 @@ export async function generateSocialPost(
   if (!result.ok) {
     // La chiamata AI puo' essere avvenuta (es. MAX_TOKENS, sentinel di
     // revisione umana). Se ha costo, lo logghiamo lo stesso: il billing
-    // Gemini e' avvenuto, non bypassiamo il ledger.
+    // Gemini è avvenuto, non bypassiamo il ledger.
     if (result.usage) {
       await logSpend({
         organizationId: session.organizationId,
@@ -190,7 +190,7 @@ export async function generateSocialPost(
  * Approva una bozza. Protezione TOCTOU: il chiamante DEVE passare il testo
  * che ha letto. L'uguaglianza vive nel WHERE della UPDATE atomica dentro
  * markApproved, quindi non esiste finestra fra check e scrittura. Se il
- * testo e' cambiato o lo stato non e' piu' 'draft', l'approvazione fallisce.
+ * testo è cambiato o lo stato non è piu' 'draft', l'approvazione fallisce.
  * reviewedText obbligatorio = fail-closed: una chiamata sbagliata non approva
  * silenziosamente senza binding al contenuto.
  */
@@ -200,7 +200,7 @@ export async function approveContentDraft(draftId: string, reviewedText: string)
   }
   // Cap difensivo: coerente con il limite imposto in updateContentDraftGeneratedText.
   // Un testo oltre questa soglia indica input malformato o tentativo di abuse —
-  // non e' un draft legittimo da approvare.
+  // non è un draft legittimo da approvare.
   if (reviewedText.length > 5000) {
     throw new Error("reviewedText oltre il limite consentito");
   }
@@ -213,7 +213,7 @@ export async function approveContentDraft(draftId: string, reviewedText: string)
 
   const approved = await markApproved(draftId, session.organizationId, reviewedText);
   if (!approved) {
-    throw new Error("Il testo e' cambiato o la bozza e' gia' stata approvata/rifiutata. Ricarica.");
+    throw new Error("Il testo è cambiato o la bozza è gia' stata approvata/rifiutata. Ricarica.");
   }
 
   await logAuditEvent({
@@ -253,7 +253,7 @@ export async function rejectContentDraft(draftId: string, reason: string): Promi
 
   const rejected = await markRejected({ draftId, reason: trimmed, reasonEmbedding });
   if (!rejected) {
-    throw new Error("La bozza e' gia' stata approvata o rifiutata. Ricarica.");
+    throw new Error("La bozza è gia' stata approvata o rifiutata. Ricarica.");
   }
 
   await logAuditEvent({
@@ -388,7 +388,7 @@ export async function generateEditorialPlan(
   });
 
   // 4. Audit (anche partial: tracciamo cosa e stato creato).
-  // NOTA: logSpend non e' piu' chiamata qui. Plan-generator logga per-draft
+  // NOTA: logSpend non è piu' chiamata qui. Plan-generator logga per-draft
   // dentro il loop (anche in caso di MAX_TOKENS senza draft, con action
   // "editorial.plan_item_truncated"). Questo garantisce che la spesa viaggi
   // anche quando il piano si interrompe a meta'.
@@ -709,7 +709,7 @@ export async function updateContentDraftGeneratedText(
   if (error) throw new Error(`Errore salvataggio testo: ${error.message}`);
   if (!data) {
     // Qualcuno ha approvato/schedulato tra il check e l'update.
-    throw new Error("La bozza e' stata approvata o schedulata nel frattempo. Ricarica.");
+    throw new Error("La bozza è stata approvata o schedulata nel frattempo. Ricarica.");
   }
   await logAuditEvent({
     organizationId: session.organizationId,

@@ -1,5 +1,5 @@
 // M05 - worker della coda invii (RS-4).
-// Chiamato dalla route /api/publisher/tick, che a sua volta e' triggerata da pg_cron.
+// Chiamato dalla route /api/publisher/tick, che a sua volta è triggerata da pg_cron.
 
 import { reclaimOrphaned, claimBatch, markSent, markFailed, markDead } from "./publish-jobs-repo";
 import { logSent, logFailed } from "./publish-log-repo";
@@ -46,7 +46,7 @@ export async function tickBatch(batchSize = 20): Promise<TickResult> {
         // Recipient binding: se l'owner ha aggiornato email/telefono del
         // contatto dopo l'enqueue, il payload.to del job puo' non combaciare
         // piu'. gateRecipientMatchesContact rilancia RecipientMismatchError
-        // (terminale -> markDead) se l'indirizzo non e' piu' quello del
+        // (terminale -> markDead) se l'indirizzo non è piu' quello del
         // contatto per il canale corrente.
         // Payload shape per canali contact-based: { to: string, ... }.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

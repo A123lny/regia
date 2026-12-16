@@ -239,7 +239,7 @@ function PostCard({
 }
 
 // Calcola giorni fra due_at e il giorno visualizzato (entrambi normalizzati
-// a mezzanotte locale). Positivo = la scadenza e' nel futuro rispetto al
+// a mezzanotte locale). Positivo = la scadenza è nel futuro rispetto al
 // giorno visualizzato, 0 = scade in questo giorno, negativo = overdue.
 function daysUntilDue(dayYmd: string, dueAtIso: string | null): number {
   if (!dueAtIso) return 999;

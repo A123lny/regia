@@ -5,7 +5,7 @@
 import "server-only";
 import { fal } from "@fal-ai/client";
 import type { FalImageModelId, FalImageSize } from "./fal-config";
-import { FAL_COST_USD } from "./fal-config";
+import { FAL_COST_USD, buildFalSizeParam } from "./fal-config";
 
 // ────────────────────────────────────────────────────────────────────────
 // Errori tipati — base class con `possiblyCharged` + `estimatedCostUsd`
@@ -172,15 +172,19 @@ export async function generateImages(input: GenerateImagesInput): Promise<Genera
     try {
       const result = await Promise.race([
         fal.subscribe(input.modelId, {
+          // Parametri dimensione dipendono dal modello: Google Imagen/Nano
+          // vogliono aspect_ratio stringa, FLUX vogliono image_size oggetto.
+          // buildFalSizeParam gestisce il mapping.
           input: {
             prompt: input.prompt,
-            image_size: { width: input.size.width, height: input.size.height },
+            ...buildFalSizeParam(input.modelId, input.size),
+            // num_images: non tutti i modelli accettano, Imagen 4 usa
+            // "num_images" ma Nano Banana 2 accetta "num_images" nel Text
+            // mode. FLUX classici lo accettano.
             num_images: input.numImages,
             enable_safety_checker: true,
             ...(input.seed !== undefined ? { seed: input.seed } : {}),
-            // loras[] è valido solo su fal-ai/flux-lora. Su altri modelId il
-            // campo viene silenziosamente ignorato da fal, ma non lo inviamo
-            // per non confondere i log.
+            // loras[] è valido solo su fal-ai/flux-lora.
             ...(input.modelId === "fal-ai/flux-lora" && input.loraUrl
               ? { loras: [{ path: input.loraUrl, scale: 1 }] }
               : {}),

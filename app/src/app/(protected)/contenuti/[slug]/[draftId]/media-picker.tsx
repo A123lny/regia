@@ -89,7 +89,7 @@ export function DraftMediaPicker({
   // Precompila i campi del template.
   // 1) deterministico via autofillTemplateFields (sempre, per non bloccarsi
   //    se Gemini fallisce/budget esaurito);
-  // 2) se draftId e' valido, chiede a Gemini titolo breve + sottotitolo
+  // 2) se draftId è valido, chiede a Gemini titolo breve + sottotitolo
   //    frase completa e li sovrascrive sui campi title/headline/description
   //    cosi' l'utente non vede piu' testi troncati tipo "Hai in programma
   //    qualche giro questo…".
@@ -289,7 +289,7 @@ export function DraftMediaPicker({
 
       {currentAsset ? (
         <div className="flex items-start gap-3">
-          {/* Se il media e' un video, usiamo <video> con poster, controls, muted
+          {/* Se il media è un video, usiamo <video> con poster, controls, muted
               e playsinline. Prima renderizzava sempre con <img> -> icona rotta. */}
           {currentAsset.contentType?.startsWith("video/") ? (
             // Video allegato: controls + audio attivo (no muted). Veo 3.1
@@ -438,8 +438,8 @@ export function DraftMediaPicker({
           font. Le stesse esigenze sono coperte da "Crea visual" (Creatomate
           layout piu' ricchi) e "Genera con AI" (fal images). Il codice
           server generateFromTemplate/renderTemplateToPng resta solo come
-          dead code per un'eventuale riabilitazione (ma non e' referenziato
-          dalla UI). PickerMode "template" non e' piu' raggiungibile. */}
+          dead code per un'eventuale riabilitazione (ma non è referenziato
+          dalla UI). PickerMode "template" non è piu' raggiungibile. */}
 
       {pickerOpen === "ai" && (
         <div className="mt-3">

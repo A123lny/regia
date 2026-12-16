@@ -48,10 +48,10 @@ function bgWithHeader(color: string, children: ReactNode): ReactNode {
   );
 }
 
-/** Font-size adattivo: parte da baseFontSize, lo riduce se il testo e'
+/** Font-size adattivo: parte da baseFontSize, lo riduce se il testo è
  * piu' lungo del limite "comodo" (maxChars). Clamp a minFontSize per
  * garantire leggibilita'. Satori NON supporta line-clamp nativo, quindi
- * ridurre la font e' l'unico modo per far stare testi lunghi dentro un
+ * ridurre la font è l'unico modo per far stare testi lunghi dentro un
  * blocco a height fissa senza overlap col footer. */
 function fitFont(
   text: string,

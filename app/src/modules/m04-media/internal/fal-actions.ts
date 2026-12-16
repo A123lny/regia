@@ -58,13 +58,13 @@ export type AiPreviewItem = {
   seed?: number;
   // Token HMAC server-firmato: lega url + userId + draftId + ts. Serve a
   // "saveAiPreviewAsFinal" per rifiutare URL arbitrarie passate dal client
-  // (SSRF hardening: anche se l'host e' *.fal.*, un utente potrebbe inviare
+  // (SSRF hardening: anche se l'host è *.fal.*, un utente potrebbe inviare
   // la preview di un altro tenant). Il token ha TTL 1h.
   token?: string;
 };
 
 // Secret HMAC: FAL_PREVIEW_HMAC_SECRET oppure fallback a hash di FAL_KEY
-// (quest'ultimo e' gia' server-only + ruota con la chiave fal).
+// (quest'ultimo è gia' server-only + ruota con la chiave fal).
 function previewHmacSecret(): string {
   const env = process.env["FAL_PREVIEW_HMAC_SECRET"];
   if (env && env.length >= 16) return env;
@@ -224,7 +224,7 @@ export async function generateAiPreviews(input: {
    * premium della finitura scelta al formato FINAL (1080x1920 per 9:16) e
    * NUMERO DIMEZZATO (2 invece di 4) per tenere i costi ragionevoli.
    * "Usa questa" allora salva la preview URL direttamente SENZA rigenerare →
-   * l'immagine finale e' pixel-identica alla miniatura scelta. */
+   * l'immagine finale è pixel-identica alla miniatura scelta. */
   finishKey?: "photo" | "graphic" | "standard";
 }): Promise<AiPreviewsResult> {
   const session = await getSessionOrRedirect();
@@ -240,7 +240,7 @@ export async function generateAiPreviews(input: {
   // cap stretto (quasi esaurito), fermiamoci prima invece che addebitare N
   // retry possibilmente 5xx-5xx-5xx. Costa poco essere pessimisti qui.
   const MAX_ATTEMPTS = 3;
-  // Se finishKey e' presente, usiamo il modello premium a count 2.
+  // Se finishKey è presente, usiamo il modello premium a count 2.
   // Se no, flux/schnell a count FAL_PREVIEW_COUNT (4).
   const { FAL_FINISH_MODEL_BY_KEY, FAL_FINISH_COST_BY_KEY } = await import("@/lib/ai/fal-config");
   const premiumPreview = input.finishKey !== undefined;
@@ -289,6 +289,8 @@ export async function generateAiPreviews(input: {
       : FAL_PREVIEW_MODEL;
 
   let result: Awaited<ReturnType<typeof runFalGeneration>>;
+  let effectiveModel = previewModel;
+  let fallbackUsed = false;
   try {
     result = await runFalGeneration({
       modelId: previewModel,
@@ -298,32 +300,82 @@ export async function generateAiPreviews(input: {
       ...(loraUrl && !premiumPreview ? { loraUrl } : {}),
     });
   } catch (err) {
-    console.error("[fal] generateAiPreviews failed", {
-      draftId: input.draftId,
-      brandSlug: brand.slug,
-      err: err instanceof Error ? err.message : String(err),
-    });
-    // Sibling-path parity: su timeout o 5xx post-accettazione, fal potrebbe
-    // aver addebitato comunque. Logghiamo lo spent stimato per non lasciare
-    // buco nello spend-cap.
-    const chargedCost = possiblyChargedCost(err);
-    if (chargedCost > 0) {
-      await logSpendBestEffort(
-        {
-          organizationId: session.organizationId,
-          brandId: brand.id,
-          category: "fal",
-          action: "media.ai_previews_errored_possibly_charged",
-          costUsd: chargedCost,
-          tokensIn: 0,
-          tokensOut: 0,
-          targetType: "draft",
-          targetId: input.draftId,
-        },
-        { draftId: input.draftId, phase: "previews-error" },
-      );
+    const msg = err instanceof Error ? err.message : String(err);
+    const notFound =
+      /not found/i.test(msg) ||
+      /Application/i.test(msg) ||
+      (err as { status?: number })?.status === 404;
+    // Blocco AL: se il modello premium non esiste o l'account non vi ha
+    // accesso, fallback automatico su flux-pro/v1.1 con lo stesso size.
+    // L'utente vede le anteprime anche se un modello è stato dismesso o
+    // non abilitato. Nel costo finale segnaliamo "fallback" nell'audit.
+    if (premiumPreview && notFound) {
+      console.warn("[fal] premium model not found, fallback to flux-pro/v1.1", {
+        attempted: previewModel,
+        msg,
+      });
+      try {
+        effectiveModel = "fal-ai/flux-pro/v1.1";
+        fallbackUsed = true;
+        result = await runFalGeneration({
+          modelId: effectiveModel,
+          prompt,
+          size,
+          numImages: previewCount,
+        });
+      } catch (fallbackErr) {
+        console.error("[fal] generateAiPreviews fallback failed", {
+          draftId: input.draftId,
+          brandSlug: brand.slug,
+          err: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
+        });
+        const chargedCost = possiblyChargedCost(fallbackErr);
+        if (chargedCost > 0) {
+          await logSpendBestEffort(
+            {
+              organizationId: session.organizationId,
+              brandId: brand.id,
+              category: "fal",
+              action: "media.ai_previews_errored_possibly_charged",
+              costUsd: chargedCost,
+              tokensIn: 0,
+              tokensOut: 0,
+              targetType: "draft",
+              targetId: input.draftId,
+            },
+            { draftId: input.draftId, phase: "previews-fallback-error" },
+          );
+        }
+        return {
+          ok: false,
+          error: `Modello premium "${previewModel}" non disponibile su fal.ai e il ripiego FLUX è fallito: ${mapFalError(fallbackErr)}`,
+        };
+      }
+    } else {
+      console.error("[fal] generateAiPreviews failed", {
+        draftId: input.draftId,
+        brandSlug: brand.slug,
+        err: msg,
+      });
+      const chargedCost = possiblyChargedCost(err);
+      if (chargedCost > 0) {
+        await logSpendBestEffort(
+          {
+            organizationId: session.organizationId,
+            brandId: brand.id,
+            category: "fal",
+            action: "media.ai_previews_errored_possibly_charged",
+            costUsd: chargedCost,
+            tokensIn: 0,
+            tokensOut: 0,
+            targetType: "draft",
+            targetId: input.draftId,
+          },
+          { draftId: input.draftId, phase: "previews-error" },
+        );
+      }
+      return { ok: false, error: mapFalError(err) };
     }
-    return { ok: false, error: mapFalError(err) };
   }
 
   // Log spesa + audit SUBITO dopo il round-trip fal: anche se l'anteprima è
@@ -351,13 +403,14 @@ export async function generateAiPreviews(input: {
     target: `draft:${input.draftId}`,
     details: {
       provider: "fal.ai",
-      model: previewModel,
+      model: effectiveModel,
       channel,
       count: result.images.length,
       costUsd: result.estimatedCostUsd,
       latencyMs: result.latencyMs,
       premiumPreview,
       ...(premiumPreview && { finishKey: input.finishKey }),
+      ...(fallbackUsed && { fallback: true, attemptedModel: previewModel }),
       sizePx: `${size.width}x${size.height}`,
     },
   });
@@ -390,7 +443,7 @@ export async function generateAiPreviews(input: {
 // ────────────────────────────────────────────────────────────────────────
 // Azione 2bis (FASE 2 round 2): SALVA UNA PREVIEW GIA' GENERATA.
 // Usato quando le anteprime sono state prodotte con finishKey (modello
-// premium a 1080x1920): la preview URL E' GIA' l'immagine finale — basta
+// premium a 1080x1920): la preview URL È GIA' l'immagine finale — basta
 // scaricarla dal CDN fal, salvarla su bucket e allegarla alla bozza.
 // Zero nuovo addebito fal.
 // ────────────────────────────────────────────────────────────────────────
@@ -411,7 +464,7 @@ export async function saveAiPreviewAsFinal(input: {
   if (!brand) return { ok: false, error: "Marchio non trovato." };
 
   // Preflight completo (kill switch + budget 0 + provider + allowedUses).
-  // Preflight con cost 0 e' leggero ma applica tutti i gate (parita'
+  // Preflight con cost 0 è leggero ma applica tutti i gate (parita'
   // sibling-path con generateAndSaveAiVariant).
   const pre = await preflight(session.organizationId, 0);
   if (!pre.ok) return pre;
@@ -483,8 +536,8 @@ export async function saveAiPreviewAsFinal(input: {
       finish: input.finishKey,
       channel: input.channel,
       assetId: asset.id,
-      // Nessuna rigenerazione: il costo e' stato pagato quando sono state
-      // generate le anteprime premium. Qui l'addebito aggiuntivo e' zero.
+      // Nessuna rigenerazione: il costo è stato pagato quando sono state
+      // generate le anteprime premium. Qui l'addebito aggiuntivo è zero.
       costUsd: 0,
       note: "Preview premium salvata come finale (nessun nuovo addebito).",
     },
@@ -521,7 +574,7 @@ export async function generateAndSaveAiVariant(input: {
 
   // generateAndSaveAiVariant riceve GIÀ il prompt (quello della preview
   // che l'utente ha scelto). Usa la size FINAL (es. 1080x1920 per story)
-  // invece di quella PREVIEW (768x1344): l'immagine salvata e' alta
+  // invece di quella PREVIEW (768x1344): l'immagine salvata è alta
   // risoluzione, adatta a post / print leggibile.
   const {
     FAL_SIZE_FINAL_BY_CHANNEL,

@@ -32,9 +32,13 @@ function platformColor(p: string): string {
 type Props = {
   brands: Brand[];
   accounts: BrandSocialAccount[];
+  // Blocco AL: segnala se l'app Meta non è configurata lato server
+  // (META_APP_ID / META_APP_SECRET mancanti). Senza queste env il
+  // bottone "Collega con Meta" non funziona a prescindere.
+  metaConfigured?: boolean;
 };
 
-export function ConnectionsHealthCard({ brands, accounts }: Props) {
+export function ConnectionsHealthCard({ brands, accounts, metaConfigured = true }: Props) {
   const items = accounts.map((a) => {
     const brand = brands.find((b) => b.id === a.brandId);
     const days = daysSinceUpdate(a.updatedAt);
@@ -60,10 +64,19 @@ export function ConnectionsHealthCard({ brands, accounts }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
+        {!metaConfigured && (
+          <div className="rounded-md border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+            <AlertTriangle className="mr-1 inline-block h-3.5 w-3.5" />
+            <strong>App Meta non configurata sul server.</strong> Le env{" "}
+            <code>META_APP_ID</code> e <code>META_APP_SECRET</code> non sono presenti nel
+            deploy: il bottone &quot;Collega con Meta&quot; restituisce errore. Imposta le env
+            in Vercel e redeploya.
+          </div>
+        )}
         {items.length === 0 ? (
           <p className="rounded-md border border-border bg-surface-muted/40 p-3 text-sm text-text-muted">
             Nessuna connessione social configurata. Vai su Impostazioni → Account social per
-            aggiungere credenziali per Facebook, Instagram, Google Business, ecc.
+            collegare Facebook/Instagram via Meta OAuth o incollare manualmente i token.
           </p>
         ) : (
           <>

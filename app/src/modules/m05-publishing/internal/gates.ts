@@ -19,9 +19,9 @@ export type SourceKind = "test" | "reminder" | "voucher" | "campaign" | "signup_
 /**
  * Gate 1: consenso RF-1.4 per canale.
  *
- * Security: il bypass con contactId=null e' consentito SOLO per sourceKind='test'.
+ * Security: il bypass con contactId=null è consentito SOLO per sourceKind='test'.
  * Ogni altro sourceKind (reminder/voucher/campaign/signup_welcome/manual) DEVE fornire
- * un contactId valido, altrimenti l'invio e' rifiutato (fail-closed).
+ * un contactId valido, altrimenti l'invio è rifiutato (fail-closed).
  */
 export async function gateConsent(
   organizationId: string,

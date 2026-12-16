@@ -1,6 +1,6 @@
 // Landing pubblica di disiscrizione.
 //
-// Vincolo tecnico assoluto: il consenso del canale e' revocato
+// Vincolo tecnico assoluto: il consenso del canale è revocato
 // SUBITO al load della pagina, PRIMA del render del form. Se l'utente
 // chiude la pagina a meta', la disiscrizione resta valida.
 

@@ -117,8 +117,8 @@ export async function upsertPartnerAction(
     const partner = await upsertPartner(payload);
 
     // RN-48: se il partner passa a 'attivo' per la prima volta, marca launched_at.
-    // markPartnerLaunched e' idempotente (setta solo se launched_at e' null),
-    // quindi e' sicuro chiamarlo anche su update successivi.
+    // markPartnerLaunched è idempotente (setta solo se launched_at è null),
+    // quindi è sicuro chiamarlo anche su update successivi.
     let launched = false;
     if (partner.onboardingStatus === "attivo") {
       launched = await markPartnerLaunched(session.organizationId, partner.id);

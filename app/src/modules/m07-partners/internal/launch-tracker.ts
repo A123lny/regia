@@ -1,5 +1,5 @@
 // RN-48 Workflow lancio nuovo ristorante.
-// Un ristorante e' "in fase di lancio" nei primi 30gg dopo il passaggio a
+// Un ristorante è "in fase di lancio" nei primi 30gg dopo il passaggio a
 // onboarding_status=attivo (campo launched_at). Durante quella finestra la
 // UI mostra una card dedicata con contatore giorni + sorveglianza ordini
 // vs mediana categoria. L'Owner decide cosa fare (contattare, promo, ecc.):
@@ -84,7 +84,7 @@ export async function getPartnerLaunchStatus(
   const ordersSoFar = (ordersRes.count ?? 0) as number;
 
   // Mediana categoria: ordini medi degli altri partner con stessa categoria
-  // nei primi 30gg dal loro launched_at (chi e' gia' passato dalla fase).
+  // nei primi 30gg dal loro launched_at (chi è gia' passato dalla fase).
   let categoryMedianAtWindow: number | null = null;
   if (partner.cuisine_category) {
     const { data: catPartners } = await admin
@@ -128,7 +128,7 @@ export async function getPartnerLaunchStatus(
 
   // Determina soglia sorveglianza
   const effectiveTarget = partner.launch_target_orders ?? categoryMedianAtWindow ?? null;
-  // Proiezione: a quale ritmo e' il partner? Se dayNum=10 e target=30 su 30gg,
+  // Proiezione: a quale ritmo è il partner? Se dayNum=10 e target=30 su 30gg,
   // pro-rata atteso = 10. ordersSoFar < 70% del pro-rata = sotto sorveglianza.
   let underSurveillance = false;
   if (effectiveTarget !== null && dayNum >= 7) {

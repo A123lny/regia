@@ -16,7 +16,7 @@ const InputSchema = z.object({
 export const listContactsTool: RobotTool = {
   name: "listContacts",
   description:
-    "Lista i contatti dell'organizzazione. Se brandId e' specificato filtra per quel brand; se omesso ritorna i contatti cross-brand (tutti i marchi). Per restringere a un brand specifico, chiama prima listBrands per ottenere l'id. Max 50 risultati.",
+    "Lista i contatti dell'organizzazione. Se brandId è specificato filtra per quel brand; se omesso ritorna i contatti cross-brand (tutti i marchi). Per restringere a un brand specifico, chiama prima listBrands per ottenere l'id. Max 50 risultati.",
   input_schema: {
     type: "object",
     properties: {

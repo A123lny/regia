@@ -59,7 +59,12 @@ function maskApiKey(raw: string | undefined): { present: boolean; masked: string
   return { present: true, masked: `${prefix}… (${key.length} char)` };
 }
 
-export default async function ImpostazioniPage() {
+export default async function ImpostazioniPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ meta_err?: string; meta_desc?: string }>;
+}) {
+  const sp = (await searchParams) ?? {};
   const session = await getSessionOrRedirect();
   const admin = getAdminClient();
 
@@ -115,6 +120,17 @@ export default async function ImpostazioniPage() {
         <HelpButton pageKey="impostazioni" />
       </div>
 
+      {sp.meta_err && (
+        <div className="rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+          <div className="font-medium">Collegamento Meta non riuscito</div>
+          {sp.meta_desc ? (
+            <p className="mt-1 text-xs text-danger/90">{sp.meta_desc}</p>
+          ) : (
+            <p className="mt-1 text-xs text-danger/90">Codice errore: {sp.meta_err}</p>
+          )}
+        </div>
+      )}
+
       {/* Sezione profilo */}
       <Card className="border-border bg-surface">
         <CardHeader>
@@ -167,7 +183,13 @@ export default async function ImpostazioniPage() {
       {canManageAiSafety && aiSpendSummaries && <AiBudgetsCard summaries={aiSpendSummaries} />}
 
       {/* Salute connessioni social — solo Owner */}
-      {canConfigureSocial && <ConnectionsHealthCard brands={brands} accounts={socialAccounts} />}
+      {canConfigureSocial && (
+        <ConnectionsHealthCard
+          brands={brands}
+          accounts={socialAccounts}
+          metaConfigured={Boolean(process.env["META_APP_ID"] && process.env["META_APP_SECRET"])}
+        />
+      )}
 
       {/* White label piattaforma — solo Owner */}
       {canManageAiSafety && platformBranding && <PlatformBrandingCard initial={platformBranding} />}

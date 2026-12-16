@@ -1,5 +1,5 @@
 // Core: funzioni server-side per il flusso async dei video fal.ai.
-// NON e' "use server": le funzioni qui NON devono essere esposte come
+// NON è "use server": le funzioni qui NON devono essere esposte come
 // Server Action RPC (altrimenti chiunque loggato potrebbe completare job
 // di altri tenant — broken access control).
 //
@@ -35,7 +35,7 @@ async function downloadAndSaveVideo(input: {
   if (!res.ok) throw new Error(`Download video fal fallito (${res.status}).`);
   const buf = Buffer.from(await res.arrayBuffer());
   // Blocco AG: alzato a 200MB per Veo 3.1 1080p 8s con audio (regolarmente
-  // 30-150MB). Il vincolo DB media_size_check e' allineato a 200MB.
+  // 30-150MB). Il vincolo DB media_size_check è allineato a 200MB.
   if (buf.byteLength > 200 * 1024 * 1024) {
     throw new Error("Video troppo grande (>200MB).");
   }
@@ -113,7 +113,7 @@ export async function completeFalVideoJob(
     };
   }
   // Failed: normalmente non riprovare. Con force:true riproviamo (il caller
-  // deve aver appurato che il video e' ancora recuperabile da fal — es.
+  // deve aver appurato che il video è ancora recuperabile da fal — es.
   // insert fallito per limite DB ora alzato, ma la queue fal ha il video).
   if (job.status === "failed" && !options.force) {
     return {
@@ -177,7 +177,7 @@ export async function completeFalVideoJob(
     if (job.draftId) {
       try {
         // No-overwrite guard: se la bozza ha gia' un media allegato (quello
-        // attualmente in media_asset_id) e quel media e' stato caricato
+        // attualmente in media_asset_id) e quel media è stato caricato
         // DOPO la creazione del job, non sovrascrivere. Il nuovo video
         // resta salvato solo in Libreria (asset.id gia' insertato sopra).
         // L'utente puo' allegarlo manualmente dal picker.
@@ -315,13 +315,13 @@ export async function completeFalVideoJob(
   }
 
   // in_progress o queued: safety-net timeout 15 min.
-  // Veo 3.1 e Kling 3 Pro completano entro ~10 min; oltre i 15 e' palese
-  // che qualcosa e' andato storto (fal queue bloccata, endpoint sbagliato
+  // Veo 3.1 e Kling 3 Pro completano entro ~10 min; oltre i 15 è palese
+  // che qualcosa è andato storto (fal queue bloccata, endpoint sbagliato
   // che fal non segnala, timeout implicito). Marca failed per evitare
   // "sparizione silenziosa" segnalata dall'utente.
   const MAX_PENDING_MS = 15 * 60 * 1000;
   if (ageMs > MAX_PENDING_MS) {
-    const msg = `Timeout: il video fal non si e' completato entro 15 minuti (stato fal: ${s.status}). Nessun video salvato.`;
+    const msg = `Timeout: il video fal non si è completato entro 15 minuti (stato fal: ${s.status}). Nessun video salvato.`;
     await updateFalVideoJobStatus({ jobId: job.id, status: "failed", errorMessage: msg });
     try {
       await logAuditEvent({

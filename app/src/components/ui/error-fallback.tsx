@@ -3,7 +3,7 @@
 // Error fallback riutilizzabile per i file app/*/error.tsx.
 // NON mostra il messaggio grezzo (potrebbe contenere errori tecnici tipo
 // "Minified React error #441" o dettagli infrastruttura/DB che confondono
-// l'utente). Il digest e' safe da esporre (identificativo breve per log).
+// l'utente). Il digest è safe da esporre (identificativo breve per log).
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";

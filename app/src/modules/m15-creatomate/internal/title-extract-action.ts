@@ -6,7 +6,7 @@
 //  - subtitle: UNA frase completa italiana, max 120 char, no troncamenti
 //  - cta: max 4 parole, imperativa ("Scopri", "Prenota", "Vieni")
 //
-// Il parsing e' tollerante a code fence ```json``` e a chiavi in italiano.
+// Il parsing è tollerante a code fence ```json``` e a chiavi in italiano.
 // Costo: ~$0.0001 per chiamata.
 
 import { getSessionOrRedirect } from "@/lib/auth/session";
@@ -20,7 +20,7 @@ export type ExtractTitlesResult =
 
 /** Rimuove eventuali markdown fence o preamboli dal testo e isola il primo
  * oggetto JSON ben formato. Gemini con responseMimeType application/json
- * di solito ritorna JSON pulito ma non e' garantito al 100%. */
+ * di solito ritorna JSON pulito ma non è garantito al 100%. */
 function extractJsonObject(raw: string): string | null {
   const trimmed = raw.trim();
   // Rimuove fence ```json ... ```
@@ -82,7 +82,7 @@ export async function extractVisualTitlesAction(input: {
       ? "\n- VIETATO: parole treno, treni, binari, ferrovia, pendolari del treno. " +
         "'Stazione' in questo contesto significa stazione di servizio carburante, mai ferroviaria."
       : isMechanic
-        ? "\n- CONTESTO: questo e' un'officina meccanica. Non menu, non ristorazione, non delivery."
+        ? "\n- CONTESTO: questo è un'officina meccanica. Non menu, non ristorazione, non delivery."
         : "";
 
   let result;

@@ -87,11 +87,11 @@ export async function getPublicLandingBySlug(
 > {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
-  // Protezione cross-tenant: lo slug e' UNIQUE per (organization_id, slug);
+  // Protezione cross-tenant: lo slug è UNIQUE per (organization_id, slug);
   // la migration 20261123000008 aggiunge anche UNIQUE globale, ma mentre non
-  // e' applicata facciamo il check runtime. Logica:
+  // è applicata facciamo il check runtime. Logica:
   //  (1) conta tutte le org che hanno quel slug, SENZA filtri di stato.
-  //      Se >1 e' collisione cross-tenant -> rifiutiamo (null).
+  //      Se >1 è collisione cross-tenant -> rifiutiamo (null).
   //  (2) solo dopo applichiamo is_active/brand_archived.
   const { data: ambRows, error: ambErr } = await admin
     .from("signup_landings")

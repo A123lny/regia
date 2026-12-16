@@ -1,8 +1,8 @@
 // RN-37/38/39 Analisi di mercato della rete per categoria.
 //
-// Capitolato: "Il problema della rete non e' chi va male, e' quanti fanno la
+// Capitolato: "Il problema della rete non è chi va male, è quanti fanno la
 // stessa cosa: il sistema indica quali categorie sono sature e quali mancano
-// rispetto alla domanda. E' una decisione da gestore di mercato, non da
+// rispetto alla domanda. È una decisione da gestore di mercato, non da
 // marketing."
 //
 // Scope F1 (senza connettori M1 reali, molti conteggi 0): aggrega ristoranti

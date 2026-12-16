@@ -1,5 +1,5 @@
 // Draft generator per risposte recensioni (guard RF-8.7).
-// Usa Gemini come gli altri testi della piattaforma (Anthropic non e'
+// Usa Gemini come gli altri testi della piattaforma (Anthropic non è
 // configurato in produzione: evitiamo la dipendenza).
 // Serious → mai bozza (RF-8.4). Retry max 2 su fail/guard, poi pending.
 

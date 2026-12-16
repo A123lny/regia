@@ -13,7 +13,7 @@ type ChannelConfig = {
 };
 
 // RF-5.5a: WA solo per utilita (voucher/richiami/avvisi/benvenuto).
-// dormant_reactivation e' promozionale per natura -> email obbligata.
+// dormant_reactivation è promozionale per natura -> email obbligata.
 const KIND_CHANNEL_MAP: Record<ReminderKind, ChannelConfig> = {
   welcome: { channel: "whatsapp", isPromotional: false },
   thanks_order: { channel: "whatsapp", isPromotional: false },
@@ -101,12 +101,12 @@ function buildEmailPayload(
       break;
     case "review_request":
       subject = "Com'e' andata? Lasciaci due righe";
-      html = `<p>Ciao ${firstName},</p><p>se ti e' piaciuta la nostra ospitalita', ci farebbe piacere una recensione.</p>${reminder.messageHint ? `<p>${reminder.messageHint}</p>` : ""}`;
+      html = `<p>Ciao ${firstName},</p><p>se ti è piaciuta la nostra ospitalita', ci farebbe piacere una recensione.</p>${reminder.messageHint ? `<p>${reminder.messageHint}</p>` : ""}`;
       break;
     case "quote_followup":
       // RN-74: recupero preventivi officina non riscontrati.
-      subject = "Il tuo preventivo e' ancora valido";
-      html = `<p>Ciao ${firstName},</p><p>ti avevamo preparato un preventivo e non abbiamo avuto notizie. E' ancora valido: se hai dubbi o vuoi fissare l'intervento, rispondi a questa email o chiamaci.</p>${reminder.messageHint ? `<p><em>${reminder.messageHint}</em></p>` : ""}`;
+      subject = "Il tuo preventivo è ancora valido";
+      html = `<p>Ciao ${firstName},</p><p>ti avevamo preparato un preventivo e non abbiamo avuto notizie. È ancora valido: se hai dubbi o vuoi fissare l'intervento, rispondi a questa email o chiamaci.</p>${reminder.messageHint ? `<p><em>${reminder.messageHint}</em></p>` : ""}`;
       break;
     default:
       // fallback generico (non dovrebbe capitare in v1 — gli altri kind vanno su WA)
@@ -195,7 +195,7 @@ export async function sendReminderNow(
     const contact = await loadContact(organizationId, reminder.contactId);
     if (!contact) {
       // loadContact ritorna null anche per contatti archiviati: non inviare
-      // comunicazioni su chi e' stato archiviato (consenso revocato).
+      // comunicazioni su chi è stato archiviato (consenso revocato).
       return { ok: false, error: "Contatto non più disponibile (potrebbe essere archiviato)" };
     }
 

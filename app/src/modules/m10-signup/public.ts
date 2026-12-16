@@ -25,5 +25,5 @@ export type { EventRow } from "./internal/events-repo";
 export { upsertLandingAction, archiveLandingAction } from "./internal/admin-actions";
 export type { UpsertLandingActionInput } from "./internal/admin-actions";
 
-// submitPublicSignup e' in ./server.ts (barrel server-only, trascina
+// submitPublicSignup è in ./server.ts (barrel server-only, trascina
 // m09-reminders/server + m05-publishing adapter twilio).

@@ -150,9 +150,9 @@ export async function submitVideoJob(input: SubmitVideoInput): Promise<SubmitVid
 
 export type VideoJobStatus =
   | { status: "queued" | "in_progress" }
-  // "not_found": fal.queue.status ha restituito 404. Non e' necessariamente
-  // fallito: la queue di fal e' eventually consistent, un 404 nei primi
-  // secondi dopo la submit e' normale. Il caller decide se marcare failed
+  // "not_found": fal.queue.status ha restituito 404. Non è necessariamente
+  // fallito: la queue di fal è eventually consistent, un 404 nei primi
+  // secondi dopo la submit è normale. Il caller decide se marcare failed
   // in base all'eta' del job.
   | { status: "not_found" }
   | { status: "succeeded"; videoUrl: string; durationSeconds?: number }
@@ -291,10 +291,10 @@ export async function getVideoJobStatus(
     });
     if (status === 401 || status === 403) throw new FalConfigError();
     if (status === 404) {
-      // 404: non e' detto che sia fallito. La queue di fal e' eventually
+      // 404: non è detto che sia fallito. La queue di fal è eventually
       // consistent nei primi secondi dopo la submit. Il caller decide in
       // base all'eta' del job (es. age < 60s -> aspetta; age > 60s ->
-      // allora e' davvero introvabile).
+      // allora è davvero introvabile).
       return { status: "not_found" };
     }
     return { status: "in_progress" };

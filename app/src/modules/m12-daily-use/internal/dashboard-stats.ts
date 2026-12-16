@@ -66,7 +66,7 @@ async function getLastBackupAt(): Promise<string | null> {
 function getEnvironment(): Environment {
   const env = process.env["REGIA_ENVIRONMENT"];
   if (env === "produzione" || env === "staging") return env;
-  // Fallback automatico su Vercel: VERCEL_ENV e' 'production' | 'preview' | 'development'.
+  // Fallback automatico su Vercel: VERCEL_ENV è 'production' | 'preview' | 'development'.
   // Senza questo, i deploy Vercel mostravano sempre 'Sviluppo locale'.
   const vercelEnv = process.env["VERCEL_ENV"];
   if (vercelEnv === "production") return "produzione";

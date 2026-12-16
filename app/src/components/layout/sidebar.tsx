@@ -1,7 +1,7 @@
 "use client";
 
 // Sidebar: 5 aree (Oggi · Contenuti · Clienti · Rete · Impostazioni).
-// Ogni vecchia voce e' raggiungibile come scheda dentro l'area, con la stessa
+// Ogni vecchia voce è raggiungibile come scheda dentro l'area, con la stessa
 // URL + ?scheda=... (vedi docs/inventario-funzioni.md per la mappa completa).
 // In cima: selettore marchio globale.
 

@@ -2,12 +2,12 @@
 // Next.js 16 ha rinominato `middleware` -> `proxy` (stesso comportamento, nome
 // piu' chiaro). Rinfresca la sessione cookie ad ogni navigazione — senza questo,
 // il JWT scade dopo 1h e l'utente viene disconnesso silenziosamente. Il client
-// Supabase e' creato tramite lib/db/middleware.ts (RS-2: un solo punto di accesso).
+// Supabase è creato tramite lib/db/middleware.ts (RS-2: un solo punto di accesso).
 //
 // RF-12.1: best-effort auth refresh — il proxy NON deve mai bloccare una request.
 // Il login (server action React 19 come multipart/form-data) passa da qui: se
-// getUser() e' lento o fallisce, il try/catch + timeout assicura che la response
-// venga comunque restituita. Se il token e' davvero scaduto lo gestira'
+// getUser() è lento o fallisce, il try/catch + timeout assicura che la response
+// venga comunque restituita. Se il token è davvero scaduto lo gestira'
 // getSessionOrRedirect lato pagina.
 
 import type { NextRequest } from "next/server";

@@ -25,8 +25,8 @@ type Props = {
   brandId: string;
   draftId: string;
   hasImage: boolean;
-  // Se true: la bozza ha un media ALLEGATO ma e' un video, non un'immagine.
-  // In questo caso "Dall'immagine allegata" e' disabilitata e il default
+  // Se true: la bozza ha un media ALLEGATO ma è un video, non un'immagine.
+  // In questo caso "Dall'immagine allegata" è disabilitata e il default
   // passa automaticamente a "Da testo".
   attachedIsVideo?: boolean;
   draftText?: string;
@@ -75,7 +75,7 @@ export function FalVideoPanel({
 }: Props) {
   const router = useRouter();
   // Default mode: image se c'e' davvero un'immagine; text altrimenti
-  // (incluso il caso in cui l'allegato esiste ma e' un video).
+  // (incluso il caso in cui l'allegato esiste ma è un video).
   const [mode, setMode] = useState<"image" | "text">(hasImage ? "image" : "text");
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
@@ -148,7 +148,7 @@ export function FalVideoPanel({
 
   function submit() {
     setError(null);
-    // submit() e' chiamato da onClick: Date.now qui non e' impuro durante
+    // submit() è chiamato da onClick: Date.now qui non è impuro durante
     // il render (false positive react-hooks/purity sulle funzioni nested
     // nel body del componente).
     // eslint-disable-next-line react-hooks/purity
@@ -322,7 +322,7 @@ export function FalVideoPanel({
         </div>
 
         {/* Adatta a 9:16: valido solo in image-to-video. In text mode l'aspect
-            ratio e' gia' scelto nella select "Formato". */}
+            ratio è gia' scelto nella select "Formato". */}
         {mode === "image" && (
           <label className="flex items-center gap-2 text-xs text-text">
             <input

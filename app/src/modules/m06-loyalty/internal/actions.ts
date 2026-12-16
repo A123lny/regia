@@ -319,7 +319,7 @@ export async function issueVoucherAction(
     const voucher = await insertVoucher(issueInput);
 
     // Event-driven: schedula il reminder voucher_expiring per 10gg prima della scadenza.
-    // Fallimento non bloccante — il voucher e' emesso con successo, al limite il
+    // Fallimento non bloccante — il voucher è emesso con successo, al limite il
     // reminder viene creato dalla scan periodica refreshVoucherExpiringReminders.
     try {
       await scheduleVoucherExpiringReminderOnIssue({

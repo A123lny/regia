@@ -4,7 +4,7 @@
 // Owner + Editor: entrambi possono uploadare/editare/eliminare (brand.kit.edit capability).
 // Storage: bucket 'content-media' con path 'media/{org}/{brand}/{yyyy}/{mm}/{uuid}.{ext}'.
 // Nota: 'use server' NON permette export di const (solo async fn). Il
-// maxDuration e' impostato sui PAGE che invocano queste action (page.tsx
+// maxDuration è impostato sui PAGE che invocano queste action (page.tsx
 // di /contenuti/[slug]/[draftId], /impostazioni/diagnostica, /marchi/[slug]/media).
 
 import { randomUUID } from "node:crypto";
@@ -117,7 +117,7 @@ export async function uploadMediaAsset(brandId: string, formData: FormData): Pro
     upsert: false,
   });
   if (uploadError) {
-    // Log server-side il dettaglio (utile se e' bucket mancante o RLS).
+    // Log server-side il dettaglio (utile se è bucket mancante o RLS).
     console.error("[media] storage.upload fallito", {
       bucket: MEDIA_BUCKET,
       path: storagePath,
@@ -276,144 +276,22 @@ export async function attachMediaAssetToDraft(
 export type GenerateFromTemplateResult =
   { ok: true; assetId: string } | { ok: false; error: string };
 
-export async function generateFromTemplate(input: {
+export async function generateFromTemplate(_input: {
   draftId: string;
   brandSlug: string;
   templateId: string;
   fields: Record<string, string>;
 }): Promise<GenerateFromTemplateResult> {
-  try {
-    const session = await getSessionOrRedirect();
-    try {
-      requireCapability(session, "content.generate");
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
-    }
-
-    const brand = await getBrandBySlug(session.organizationId, input.brandSlug);
-    if (!brand) return { ok: false, error: "Marchio non trovato." };
-
-    const def = getTemplateDefinition(input.templateId);
-    if (!def) return { ok: false, error: `Template "${input.templateId}" non trovato.` };
-
-    for (const f of def.fields) {
-      if (f.required && !(input.fields[f.key] ?? "").trim()) {
-        return { ok: false, error: `Campo obbligatorio mancante: ${f.label}` };
-      }
-    }
-
-    const { pngBytes, width, height } = await renderTemplateToPng(input.templateId, {
-      brandDisplayName: brand.displayName,
-      brandColor: brand.color,
-      brandLogoUrl: brand.logoUrl,
-      fields: input.fields,
-    });
-
-    const assetId = randomUUID();
-    const storagePath = pathForAsset(session.organizationId, brand.id, assetId, "png");
-    const admin = getAdminClient();
-    const { error: uploadError } = await admin.storage
-      .from(MEDIA_BUCKET)
-      .upload(storagePath, pngBytes, { contentType: "image/png", upsert: false });
-    if (uploadError) {
-      console.error("[media] template upload failed", {
-        path: storagePath,
-        msg: uploadError.message,
-      });
-      return {
-        ok: false,
-        error: "Impossibile salvare il template. Verifica la configurazione del bucket.",
-      };
-    }
-    const { data: signed, error: signError } = await admin.storage
-      .from(MEDIA_BUCKET)
-      .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-    if (signError || !signed) {
-      await admin.storage.from(MEDIA_BUCKET).remove([storagePath]);
-      return { ok: false, error: "Immagine salvata ma URL firmato non disponibile." };
-    }
-
-    const caption = `[template:${input.templateId}] ${(
-      input.fields["title"] ||
-      input.fields["headline"] ||
-      input.fields["service"] ||
-      input.fields["name"] ||
-      def.name
-    ).slice(0, 150)}`;
-
-    const asset = await insertMediaAsset({
-      organizationId: session.organizationId,
-      brandId: brand.id,
-      storagePath,
-      signedUrl: signed.signedUrl,
-      contentType: "image/png",
-      sizeBytes: pngBytes.byteLength,
-      width,
-      height,
-      tags: ["template", "auto-generated", input.templateId],
-      caption,
-      uploadedBy: session.userId,
-    });
-
-    await setDraftMediaAsset(session.organizationId, input.draftId, asset.id);
-    await logAuditEvent({
-      organizationId: session.organizationId,
-      actorUserId: session.userId,
-      actorKind: "user",
-      action: "media.template_generated",
-      target: `draft:${input.draftId}`,
-      details: {
-        assetId: asset.id,
-        templateId: input.templateId,
-        sizeBytes: pngBytes.byteLength,
-      },
-    });
-
-    revalidatePath(`/contenuti/${input.brandSlug}/${input.draftId}`);
-    revalidatePath(`/marchi/${input.brandSlug}/media`);
-    return { ok: true, assetId: asset.id };
-  } catch (err) {
-    // Rete di sicurezza: nessuna action deve lanciare un errore React
-    // grezzo (#441 "Returning an unserializable value from a Server Function").
-    // I redirect di next/navigation lanciano un errore che Next intercetta:
-    // re-throw per non spezzare la navigazione.
-    if (err && typeof err === "object" && "digest" in err) {
-      const digest = (err as { digest?: string }).digest ?? "";
-      if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
-        throw err;
-      }
-    }
-    console.error("[media] generateFromTemplate failed", {
-      draftId: input.draftId,
-      templateId: input.templateId,
-      err: err instanceof Error ? err.message : String(err),
-      stack: err instanceof Error ? err.stack : undefined,
-    });
-    // Sanificazione: NESSUN ENOENT, path, stack trace o messaggio tecnico
-    // deve arrivare all'utente. I path trapelano info strutturali (es.
-    // "/ROOT/app/src/modules/..."). Traduzione in italiano amichevole.
-    const raw = err instanceof Error ? err.message : String(err);
-    let friendly: string;
-    if (/ENOENT|no such file|not found.*\.(woff|ttf|wasm)/i.test(raw)) {
-      friendly =
-        "Rendering non riuscito: font o librerie di rendering non trovati nel bundle. " +
-        "Il deploy ha qualcosa di storto. Avvisa l'Owner.";
-    } else if (/font/i.test(raw) && /load|caricamento/i.test(raw)) {
-      friendly = "Rendering non riuscito: caricamento font fallito. Avvisa l'Owner.";
-    } else if (/satori/i.test(raw)) {
-      friendly = "Rendering non riuscito nel layout del template. Riprova; se persiste, avvisa l'Owner.";
-    } else if (/resvg/i.test(raw)) {
-      friendly = "Rendering non riuscito nella conversione in PNG. Avvisa l'Owner.";
-    } else if (/bucket|storage|signed/i.test(raw)) {
-      friendly = "Rendering OK ma salvataggio immagine fallito. Avvisa l'Owner.";
-    } else if (/timeout|lenta|lento|troppo lento/i.test(raw)) {
-      friendly =
-        "Rendering troppo lento (oltre 30s). Riprova; se persiste, c'è un problema sul server.";
-    } else {
-      friendly = "Errore nella generazione del template. Riprova; se persiste, avvisa l'Owner.";
-    }
-    return { ok: false, error: friendly };
-  }
+  // Blocco AL round 2: fast-fail definitivo. Il corpo originale (satori +
+  // resvg) e' stato cancellato in questo round: la UI che lo chiamava non
+  // esiste piu' da Blocco AI, e il body dead-code causava timeout 50s
+  // anche quando partivano chiamate residue (client cached). Il server
+  // ora risponde IMMEDIATO. Vedi media-picker.tsx per il razionale.
+  return {
+    ok: false,
+    error:
+      "Pipeline 'Da template' disattivata (timeout serverless). Usa 'Crea visual' (Creatomate) o 'Genera con AI' per le immagini. Ricarica la pagina per aggiornare la UI.",
+  };
 }
 
 export async function detachMediaAssetFromDraft(draftId: string, brandSlug: string): Promise<void> {

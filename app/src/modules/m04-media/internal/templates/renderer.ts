@@ -1,6 +1,6 @@
 // Renderer template: ImageResponse di next/og (satori+@vercel/og).
 //
-// Dopo 10 giri di debug, passo a ImageResponse (next/og): e' la soluzione
+// Dopo 10 giri di debug, passo a ImageResponse (next/og): è la soluzione
 // ufficialmente supportata e ottimizzata per Vercel, con caching interno
 // dei font e del runtime wasm. Usa internamente @vercel/og ma con tutte
 // le ottimizzazioni Next.js integrate.
@@ -83,7 +83,7 @@ async function renderTemplateToPngInner(
     );
   }
 
-  // Estrai gli ArrayBuffer (ImageResponse e' un Response).
+  // Estrai gli ArrayBuffer (ImageResponse è un Response).
   let pngBytes: Uint8Array;
   try {
     const arrayBuffer = await withTimeout(img.arrayBuffer(), 35_000, "ImageResponse.arrayBuffer");

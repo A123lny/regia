@@ -230,7 +230,7 @@ export async function startFalVideoAction(input: {
   // Modello: allowlist via FAL_VIDEO_MODEL_BY_KEY.
   const effectiveModel: FalVideoModelId =
     FAL_VIDEO_MODEL_BY_KEY[input.modelKey ?? "default"] ?? FAL_VIDEO_MODEL;
-  // Durata: Veo 3.1 e' fissa 8s (vincolo modello). Kling: 5 o 10.
+  // Durata: Veo 3.1 è fissa 8s (vincolo modello). Kling: 5 o 10.
   // Allow-list server-side anti-abuse.
   const { FAL_VIDEO_FIXED_DURATION } = await import("@/lib/ai/fal-config");
   const fixedForModel = FAL_VIDEO_FIXED_DURATION[effectiveModel];
@@ -359,7 +359,7 @@ export async function startFalVideoAction(input: {
     draftId: input.draftId,
     requestId: submit.requestId,
     modelId: effectiveModel,
-    // Salviamo il testo ITALIANO dell'utente (o default italiano): e' quello
+    // Salviamo il testo ITALIANO dell'utente (o default italiano): è quello
     // che poi viene usato nella caption del media. Il prompt tradotto in
     // inglese serve solo per il submit a fal, non serve conservarlo.
     prompt: rawPrompt || "Animazione cinematografica dell'immagine",

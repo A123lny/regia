@@ -336,7 +336,7 @@ export async function addBrandForbiddenWord(brandId: string, word: string): Prom
     .insert({ brand_id: brandId, word: trimmed });
   if (error) {
     // Parola gia' presente: redirect con query param per feedback utente
-    // (il form e' un server action, non possiamo mostrare toast client senza
+    // (il form è un server action, non possiamo mostrare toast client senza
     // useFormState). Caller mostra il banner leggendo ?forbiddenDup=<parola>.
     if (error.code === "23505") {
       revalidateBrandPage(brand.slug);

@@ -276,7 +276,7 @@ export function MediaLibraryClient({ brandId, initialAssets }: Props) {
                 className="relative overflow-hidden rounded-lg border border-border bg-surface"
               >
                 {/* Wrapper SOLO per l'immagine + overlay. L'info bar sotto
-                 non e' dentro questo group, cosi' l'overlay NON copre il
+                 non è dentro questo group, cosi' l'overlay NON copre il
                  bottone "Salva" del MetaEditor quando isEditing=true. */}
                 <div className="group relative">
                   {a.contentType.startsWith("video/") ? (

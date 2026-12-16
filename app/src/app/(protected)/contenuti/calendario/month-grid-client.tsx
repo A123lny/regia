@@ -181,7 +181,7 @@ function DroppableDayCell({
         ? "border-border/60 bg-surface-muted/40"
         : "border-border bg-surface";
 
-  // L'intera cella e' cliccabile: naviga al day-view con slot orari.
+  // L'intera cella è cliccabile: naviga al day-view con slot orari.
   // I click sulle pillole post fanno stopPropagation per aprire la preview.
   const openDay = () => router.push(`/contenuti/calendario/${ymd}`);
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {

@@ -4,7 +4,7 @@
 //   - userAccessToken (long-lived)
 //   - brandId
 //   - lista Pages (id, name, pageAccessToken, igBusinessId, igUsername)
-// Il cookie e' HTTPOnly + Secure + SameSite=Lax, firmato HMAC-SHA256.
+// Il cookie è HTTPOnly + Secure + SameSite=Lax, firmato HMAC-SHA256.
 // TTL 10 min — il tempo per selezionare la Page e cliccare "Collega".
 //
 // Scope: single browser tab dell'utente che ha appena fatto OAuth. Dopo

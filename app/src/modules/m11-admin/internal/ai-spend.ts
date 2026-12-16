@@ -69,7 +69,7 @@ export async function listBudgets(organizationId: string): Promise<AiSpendBudget
 /**
  * Somma spese del mese corrente per categoria. Se category='all', somma tutte le categorie.
  *
- * Regola di aggregazione: la spesa del robottino e' loggata sotto la categoria
+ * Regola di aggregazione: la spesa del robottino è loggata sotto la categoria
  * sintetica 'anthropic-robot' per avere una vista separata del costo del robot
  * in /impostazioni, ma il robottino usa Gemini come provider. Quindi quando si
  * controlla il cap 'gemini' si somma anche 'anthropic-robot', altrimenti la

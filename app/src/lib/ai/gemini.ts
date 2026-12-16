@@ -36,7 +36,7 @@ const PRICE_OUTPUT_PER_M_USD = 0.3;
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const EMBEDDING_MODEL = "gemini-embedding-2"; // default 3072d, supporta flexible dimensions 128-3072
-const EMBEDDING_DIM = 768; // il nostro schema manuale_chunks e' vector(768)
+const EMBEDDING_DIM = 768; // il nostro schema manuale_chunks è vector(768)
 
 /**
  * Generazione di testo semplice (non-streaming, no tools).
@@ -44,7 +44,7 @@ const EMBEDDING_DIM = 768; // il nostro schema manuale_chunks e' vector(768)
  * di generateSocialPost di m03, che usa Anthropic).
  */
 /**
- * Classifica se un errore del SDK e' transiente (rate limit / overload / 5xx) e
+ * Classifica se un errore del SDK è transiente (rate limit / overload / 5xx) e
  * merita retry con backoff. Gemini free tier ha ~10 RPM, quindi anche piccole
  * raffiche di generazioni superano il quota.
  */
@@ -111,7 +111,7 @@ export async function generateText(input: {
 
       // Usage calcolato una sola volta, usato anche sui path di errore sotto
       // cosi' il caller puo' sempre loggare la spesa effettiva (il billing
-      // Gemini e' avvenuto comunque, non possiamo "scartarlo").
+      // Gemini è avvenuto comunque, non possiamo "scartarlo").
       const usage = response.usageMetadata;
       const tokensIn = usage?.promptTokenCount ?? 0;
       const tokensOut = usage?.candidatesTokenCount ?? 0;

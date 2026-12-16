@@ -70,7 +70,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
   const [pending, startTransition] = useTransition();
   const [savingFinal, setSavingFinal] = useState(false);
   // FASE 2: finitura per il "Usa questa". Non usata nelle anteprime (restano
-  // veloci con FLUX schnell): e' solo il modello premium della variante finale.
+  // veloci con FLUX schnell): è solo il modello premium della variante finale.
   const [finishKey, setFinishKey] = useState<FinishKey>("photo");
   const selectedFinish = FINISH_OPTIONS.find((o) => o.value === finishKey) ?? FINISH_OPTIONS[0]!;
   // Dimensione finale usata (mostrata all'utente per trasparenza).
@@ -121,7 +121,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
     setError(null);
     setSavingFinal(true);
     startTransition(async () => {
-      // Round 2 (FASE 2 fix): la preview E' GIA' nel formato finale.
+      // Round 2 (FASE 2 fix): la preview È GIA' nel formato finale.
       // Salviamola direttamente (zero regenerate = zero drift + zero
       // nuovo addebito fal). Il server verifica l'HMAC token per non
       // accettare URL arbitrarie dal client.

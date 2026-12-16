@@ -146,7 +146,7 @@ export async function formatBrandContextForAI(brandId: string): Promise<string> 
   const slug = ((brandRow as { slug?: string } | null)?.slug ?? "").toLowerCase();
 
   // Hint di sistema per marchi noti che il modello interpreta male:
-  // "stazione" fa pensare a treni/autobus, ma per Eni in San Marino e'
+  // "stazione" fa pensare a treni/autobus, ma per Eni in San Marino è
   // una stazione di servizio carburante.
   const kindHint = (() => {
     if (/eni|carburant|stazione.*servizio|benzin/.test(slug + " " + displayName.toLowerCase())) {

@@ -39,7 +39,7 @@ export type SignalRow = AbandonmentSignal & {
 };
 
 // Mapping esplicito severity -> peso (0 = piu' urgente).
-// Non possiamo usare .order('severity') di Supabase perche' e' ordinamento
+// Non possiamo usare .order('severity') di Supabase perche' è ordinamento
 // alfabetico sulla stringa: desc=medium,low,high (sbagliato).
 const SEVERITY_WEIGHT: Record<AbandonmentSeverity, number> = {
   high: 0,
@@ -74,7 +74,7 @@ export async function listAbandonmentSignals(
     q = q.is("resolved_at", null);
     // Fix: le soglie da recuperare richiedono almeno 2 ordini. I signals
     // legacy con previous_orders_count<=1 (prima del rework) vengono
-    // nascosti anche se la migration di cleanup non e' stata applicata.
+    // nascosti anche se la migration di cleanup non è stata applicata.
     q = q.gte("previous_orders_count", 2);
   }
   // Niente .order severity qui: ordinamento alfabetico di Supabase sbaglia

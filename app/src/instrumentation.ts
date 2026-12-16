@@ -2,7 +2,7 @@
 // Setta il fuso orario del processo Node a Europe/Rome prima che qualsiasi
 // Date.toLocaleString(...) venga chiamato lato server.
 //
-// Fix bug: su Vercel il runtime default e' UTC, cosi' le pagine SSR
+// Fix bug: su Vercel il runtime default è UTC, cosi' le pagine SSR
 // (es. bozze, liste voucher, scadenze) mostravano l'ora UTC invece
 // che l'ora italiana.
 //

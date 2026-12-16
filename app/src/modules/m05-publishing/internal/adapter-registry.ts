@@ -2,7 +2,7 @@
 import type { PublishAdapter } from "./types";
 
 // Le importazioni degli adapter concreti sono lazy per non richiedere Twilio/Resend
-// SDK se il canale non e' configurato. Task 9-10 aggiungono le due implementazioni.
+// SDK se il canale non è configurato. Task 9-10 aggiungono le due implementazioni.
 
 export async function getAdapter(channel: string, provider: string): Promise<PublishAdapter> {
   if (channel === "email" && provider === "resend") {

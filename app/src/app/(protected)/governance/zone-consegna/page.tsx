@@ -30,7 +30,7 @@ export default async function DeliveryZonesPage() {
   ]);
 
   // Filtriamo i brand "food-like" per il form di nuova zona:
-  // in F1 e' Lenny ma lasciamo scegliere al titolare (brand editor piu avanti).
+  // in F1 è Lenny ma lasciamo scegliere al titolare (brand editor piu avanti).
   const deliveryBrands = brands
     .filter((b) => !b.isArchived)
     .map((b) => ({

@@ -1,5 +1,5 @@
 // M05 - accesso a Supabase Vault per credenziali provider (RNF-1).
-// Il vault schema e' esposto in config.toml (api.schemas). Usiamo le
+// Il vault schema è esposto in config.toml (api.schemas). Usiamo le
 // funzioni built-in `vault.create_secret` / `vault.update_secret` che
 // sono gia' SECURITY DEFINER come supabase_admin.
 
@@ -7,7 +7,7 @@ import { getAdminClient } from "@/lib/db/admin";
 
 /**
  * Crea un secret in vault.secrets. Ritorna l'id UUID.
- * Il nome e' descrittivo (es. "m05_email_resend_<org>_<timestamp>") per audit.
+ * Il nome è descrittivo (es. "m05_email_resend_<org>_<timestamp>") per audit.
  */
 export async function createVaultSecret(
   value: string,

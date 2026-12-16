@@ -7,15 +7,13 @@ export type FalImageModelId =
   | "fal-ai/flux-pro/v1.1"
   | "fal-ai/flux-lora"
   // ─── Blocco AH (FASE 2): finiture premium per "Usa questa" ────────────
-  // Imagen 4 Ultra (Google): foto realistiche, miglior resa di persone,
-  // luce, texture. Supporta aspect_ratio nativo 9:16.
+  // ID endpoint allineati alle pagine fal.ai/models/<id> (round 2026-12-16).
+  // Imagen 4 Ultra (Google): foto realistiche. Parametro: aspect_ratio.
   | "fal-ai/imagen4/preview/ultra"
-  // Nano Banana 2 (Google): migliore per grafiche con testo leggibile
-  // integrato (preserva typography richiesta nel prompt).
-  | "fal-ai/nano-banana-2/text-to-image"
-  // FLUX.2 [pro]: successore di flux-pro/v1.1 con fedelta' superiore ai
-  // prompt complessi, pricing medio.
-  | "fal-ai/flux-2/pro";
+  // Nano Banana 2 (Google, text-to-image + text editing). Parametro: aspect_ratio.
+  | "fal-ai/nano-banana-2"
+  // FLUX.2 [pro]. Parametro: image_size (preset string o oggetto {w,h}).
+  | "fal-ai/flux-2-pro";
 
 // Modello veloce per le 2–4 anteprime (Apache 2.0, ~2s, basso costo).
 export const FAL_PREVIEW_MODEL: FalImageModelId = "fal-ai/flux/schnell";
@@ -34,8 +32,8 @@ export const FAL_LORA_MODEL: FalImageModelId = "fal-ai/flux-lora";
 export type FalFinishKey = "photo" | "graphic" | "standard";
 export const FAL_FINISH_MODEL_BY_KEY: Record<FalFinishKey, FalImageModelId> = {
   photo: "fal-ai/imagen4/preview/ultra",
-  graphic: "fal-ai/nano-banana-2/text-to-image",
-  standard: "fal-ai/flux-2/pro",
+  graphic: "fal-ai/nano-banana-2",
+  standard: "fal-ai/flux-2-pro",
 };
 export const FAL_FINISH_LABEL_BY_KEY: Record<FalFinishKey, string> = {
   photo: "Foto realistica (Imagen 4 Ultra)",
@@ -60,9 +58,35 @@ export const FAL_COST_USD: Record<FalImageModelId, number> = {
   "fal-ai/flux-pro/v1.1": 0.04,
   "fal-ai/flux-lora": 0.025,
   "fal-ai/imagen4/preview/ultra": FAL_FINISH_COST_BY_KEY.photo,
-  "fal-ai/nano-banana-2/text-to-image": FAL_FINISH_COST_BY_KEY.graphic,
-  "fal-ai/flux-2/pro": FAL_FINISH_COST_BY_KEY.standard,
+  "fal-ai/nano-banana-2": FAL_FINISH_COST_BY_KEY.graphic,
+  "fal-ai/flux-2-pro": FAL_FINISH_COST_BY_KEY.standard,
 };
+
+// Parametro dimensione: modelli diversi accettano schemi diversi.
+// Imagen 4 Ultra / Nano Banana 2 (Google): aspect_ratio stringa (1:1, 9:16, ...)
+// FLUX schnell/pro/lora/2-pro: image_size oggetto {width, height} (o preset)
+export function buildFalSizeParam(
+  modelId: FalImageModelId,
+  size: { width: number; height: number },
+): Record<string, unknown> {
+  const isGoogleAspectRatio =
+    modelId === "fal-ai/imagen4/preview/ultra" || modelId === "fal-ai/nano-banana-2";
+  if (!isGoogleAspectRatio) {
+    return { image_size: { width: size.width, height: size.height } };
+  }
+  // Mappa width/height all'aspect_ratio supportato piu' vicino.
+  const r = size.width / size.height;
+  // Tolleranza per avvicinare 768x1344 (0.571) a 9:16 (0.5625).
+  if (Math.abs(r - 1) < 0.08) return { aspect_ratio: "1:1" };
+  if (Math.abs(r - 9 / 16) < 0.08) return { aspect_ratio: "9:16" };
+  if (Math.abs(r - 16 / 9) < 0.08) return { aspect_ratio: "16:9" };
+  if (Math.abs(r - 3 / 4) < 0.08) return { aspect_ratio: "3:4" };
+  if (Math.abs(r - 4 / 3) < 0.08) return { aspect_ratio: "4:3" };
+  // Facebook link 1200x628 (1.91:1) ricade su 16:9 come best effort.
+  if (r > 1.6) return { aspect_ratio: "16:9" };
+  if (r < 0.65) return { aspect_ratio: "9:16" };
+  return { aspect_ratio: "1:1" };
+}
 
 // ─── Video (image-to-video + text-to-video) ─────────────────────────────
 // Modelli esposti all'Owner:

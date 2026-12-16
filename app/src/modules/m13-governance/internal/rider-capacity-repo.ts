@@ -1,6 +1,6 @@
 // RF-6.18 + RN-41..43 Capacita rider (Lenny food).
 // Finestre ricorrenti settimanali + richieste quantificate.
-// La guard `assertRiderCapacityOk` e' il punto in cui il codice dispone (RA-8.6):
+// La guard `assertRiderCapacityOk` è il punto in cui il codice dispone (RA-8.6):
 // una promo food che punta a una fascia satura DEVE essere rifiutata o posticipata.
 
 import { getAdminClient } from "@/lib/db/admin";
@@ -312,7 +312,7 @@ export class RiderCapacityExceededError extends Error {
 /**
  * RF-6.18 guard: controlla se la fascia (brand, weekday, orario) ha capacita
  * residua >= soglia. Default soglia 10%: se slots_filled >= 90% di slots_total,
- * la finestra e' considerata satura e nessuna nuova promo food dovrebbe
+ * la finestra è considerata satura e nessuna nuova promo food dovrebbe
  * generare altra domanda in quella fascia.
  *
  * ritorna { ok: true } o { ok: false, reason, details }.

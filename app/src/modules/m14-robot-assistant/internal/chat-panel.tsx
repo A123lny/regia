@@ -163,7 +163,7 @@ export function RobotChatPanel({
   const [hydrated, setHydrated] = React.useState(false);
 
   // Hydration: carichiamo la persistenza dopo il mount per non divergere dal SSR.
-  // setState in effect e' intenzionale qui: stiamo sincronizzando con sessionStorage
+  // setState in effect è intenzionale qui: stiamo sincronizzando con sessionStorage
   // (external system), caso previsto dal pattern.
   /* eslint-disable react-hooks/set-state-in-effect */
   React.useEffect(() => {
@@ -188,7 +188,7 @@ export function RobotChatPanel({
     toolName: string;
     summary: string;
     // Testo da far rileggere all'utente prima di confermare (es. approveContentDraft).
-    // L'approvazione lato server e' legata a questo testo via hash: se il revisore
+    // L'approvazione lato server è legata a questo testo via hash: se il revisore
     // non lo vede, non puo' dare consenso informato. Fail-visible by design.
     reviewText?: string;
   } | null>(null);

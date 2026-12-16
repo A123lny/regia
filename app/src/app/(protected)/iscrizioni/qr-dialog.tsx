@@ -19,7 +19,7 @@ export function QrDialog({ slug, headline, onClose }: Props) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // typeof window check per evitare ReferenceError in render SSR; questo
-  // componente comunque e' "use client" + viene montato solo lato client.
+  // componente comunque è "use client" + viene montato solo lato client.
   const fullUrl =
     typeof window !== "undefined" ? `${window.location.origin}/iscriviti/${slug}` : "";
 

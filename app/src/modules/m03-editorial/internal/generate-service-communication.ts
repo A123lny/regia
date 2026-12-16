@@ -105,7 +105,7 @@ export async function runGenerateServiceCommunication(
   const themeInput = `[SERVIZIO] ${input.ownerInput.slice(0, 180)}`;
 
   // Post-check: se il modello ha scritto "martedì 24 dicembre" ma il 24/12
-  // e' giovedì, correggi in codice (vedi date-helpers.correctWeekdays).
+  // è giovedì, correggi in codice (vedi date-helpers.correctWeekdays).
   const cleanText = correctWeekdays(stripMarkdown(result.text).trim());
 
   const draft = await insertDraft({

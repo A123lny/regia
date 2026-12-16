@@ -56,4 +56,4 @@ export type {
 } from "./internal/actions";
 
 // System-level emissione voucher (usato da m10-signup per landing pubbliche)
-// e' in ./server.ts (barrel server-only, import da server component/action).
+// è in ./server.ts (barrel server-only, import da server component/action).

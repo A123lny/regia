@@ -84,7 +84,7 @@ function hashIp(ip: string): string {
 }
 
 /**
- * Applica la disiscrizione. Il flusso e' idempotente: se il token e' gia' used_at,
+ * Applica la disiscrizione. Il flusso è idempotente: se il token è gia' used_at,
  * ritorna comunque ok (il consenso potrebbe gia' essere revocato, ok).
  *
  * RN-64 vincolo assoluto: il click REVOCA IMMEDIATAMENTE. La chiamata a questa
@@ -155,7 +155,7 @@ export async function applyUnsubscribe(
 
 /**
  * Revoca immediata su click (vincolo assoluto RN-64), SENZA motivo ne' altri canali.
- * Chiamato dalla landing PRIMA del render del form, cosi' il consent e' revocato
+ * Chiamato dalla landing PRIMA del render del form, cosi' il consent è revocato
  * anche se l'utente chiude la pagina a meta'.
  */
 export async function revokeConsentFromToken(
@@ -204,7 +204,7 @@ export type PressureAlert = {
 
 /**
  * RN-67: aggrega disiscrizioni ultimi 30gg. Se >= 50% ha motivo "troppi messaggi",
- * il canale e' in allarme (pressione commerciale troppo alta).
+ * il canale è in allarme (pressione commerciale troppo alta).
  */
 export async function getUnsubscribePressureAlerts(
   organizationId: string,
