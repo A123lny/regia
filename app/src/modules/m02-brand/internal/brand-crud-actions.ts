@@ -140,6 +140,7 @@ export async function updateBrand(
     openingHours?: import("./opening-hours").OpeningHours | null;
     address?: string | null;
     phone?: string | null;
+    testModeEnabled?: boolean;
   },
 ): Promise<Brand> {
   const session = await requireBrandCrud();
@@ -160,6 +161,7 @@ export async function updateBrand(
     openingHours?: import("./opening-hours").OpeningHours | null;
     address?: string | null;
     phone?: string | null;
+    testModeEnabled?: boolean;
   } = {};
   if (patch.displayName !== undefined) {
     const dn = patch.displayName.trim();
@@ -218,6 +220,12 @@ export async function updateBrand(
   if (patch.phone !== undefined) {
     const v = patch.phone?.trim().slice(0, 40) || null;
     if (v !== current.phone) dbPatch.phone = v;
+  }
+  // Blocco AM: toggle modalità test pubblicazione.
+  if (patch.testModeEnabled !== undefined) {
+    if (patch.testModeEnabled !== current.testModeEnabled) {
+      dbPatch.testModeEnabled = patch.testModeEnabled;
+    }
   }
   // RN-76 Orari apertura: validazione shape runtime oltre al constraint DB.
   if (patch.openingHours !== undefined) {

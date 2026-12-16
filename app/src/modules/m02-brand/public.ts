@@ -72,6 +72,18 @@ export {
   saveBrandSocialAccount,
   disconnectBrandSocialAccount,
 } from "./internal/brand-social-actions";
+
+// Blocco AM: modalità test pubblicazione (repo + types). Le server actions
+// vivono in app/(protected)/contenuti/[slug]/[draftId]/test-publish-actions
+// per evitare dipendenze circolari m02→m03→m02.
+export type { MetaTestPost } from "./internal/meta-test-posts-repo";
+export {
+  insertMetaTestPost,
+  getMetaTestPostById,
+  listMetaTestPostsForBrand,
+  listMetaTestPostsForDraft,
+  markMetaTestPostDeleted,
+} from "./internal/meta-test-posts-repo";
 export {
   SOCIAL_PLATFORMS,
   getSchema as getSocialPlatformSchema,

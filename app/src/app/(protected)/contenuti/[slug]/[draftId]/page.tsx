@@ -35,6 +35,10 @@ import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";
 import { MaterialRequestForm } from "./material-request-form";
 import { DraftMediaPicker } from "./media-picker";
+import { TestPublishPanel } from "./test-publish-panel";
+// listMetaTestPostsForDraft resta nel public M02 (è un repo); le action
+// stanno in test-publish-actions co-locate alla pagina.
+import { listMetaTestPostsForDraft } from "@/modules/m02-brand/public";
 import { RejectDraftForm } from "./reject-draft-form";
 import { ChannelPreviews } from "./channel-previews";
 import { SeoHintsCard } from "./seo-hints-card";
@@ -88,6 +92,13 @@ export default async function DraftDetailPage({
   if (!UUID_RE.test(draftId)) notFound();
   const draft = await getContentDraft(draftId, session.organizationId);
   if (!draft) notFound();
+
+  // Blocco AM: test posts di questa bozza (per il pannello "Pubblica in test").
+  // Visibile solo se brand.testModeEnabled.
+  const testPosts = await listMetaTestPostsForDraft(
+    session.organizationId,
+    draftId,
+  ).catch(() => []);
 
   // Immagine allegata + libreria disponibile per il picker.
   // Plus: ultimo job video fal (per mostrare lo stato "in elaborazione"
@@ -233,6 +244,15 @@ export default async function DraftDetailPage({
           Video AI fallito: {pendingVideoJob.errorMessage ?? "errore sconosciuto"}. Riprova dal
           picker.
         </div>
+      )}
+
+      {/* Blocco AM: pannello pubblicazione di test (brand.testModeEnabled). */}
+      {brand?.testModeEnabled && (
+        <TestPublishPanel
+          draftId={draft.id}
+          brandDisplayName={brand.displayName}
+          initialTestPosts={testPosts}
+        />
       )}
 
       {/* +: media picker (non su rejected/published) */}

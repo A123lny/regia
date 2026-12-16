@@ -22,6 +22,9 @@ export type Brand = {
   // Blocco AI (FASE 3): mostrati nella closing scene dello Spot 15s premium.
   address: string | null;
   phone: string | null;
+  // Blocco AM: modalità test pubblicazione. Se true, le publish Facebook
+  // usano published=false e IG viene simulato (nessun post reale).
+  testModeEnabled: boolean;
   isArchived: boolean;
   createdAt: string;
 };
@@ -59,13 +62,14 @@ function rowToBrand(row: any): Brand {
     openingHours: (row.opening_hours as OpeningHours | null) ?? null,
     address: row.address ?? null,
     phone: row.phone ?? null,
+    testModeEnabled: Boolean(row.test_mode_enabled),
     isArchived: row.is_archived,
     createdAt: row.created_at,
   };
 }
 
 const SELECT_COLS =
-  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, is_archived, created_at";
+  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, test_mode_enabled, is_archived, created_at";
 
 /**
  * Tenant-scoped list marchi. Filtri mutuamente esclusivi:
@@ -174,6 +178,7 @@ export type UpdateBrandPatch = {
   openingHours?: OpeningHours | null;
   address?: string | null;
   phone?: string | null;
+  testModeEnabled?: boolean;
 };
 
 /**
@@ -196,6 +201,8 @@ export async function updateBrandRow(
   if (patch.googlePlaceId !== undefined) dbPatch["google_place_id"] = patch.googlePlaceId;
   if (patch.address !== undefined) dbPatch["address"] = patch.address;
   if (patch.phone !== undefined) dbPatch["phone"] = patch.phone;
+  if (patch.testModeEnabled !== undefined)
+    (dbPatch as Record<string, unknown>)["test_mode_enabled"] = patch.testModeEnabled;
   if (patch.openingHours !== undefined) {
     // jsonb può essere null o un oggetto strutturato
     (dbPatch as Record<string, unknown>)["opening_hours"] = patch.openingHours;

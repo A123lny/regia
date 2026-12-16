@@ -233,6 +233,11 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                   <td className="p-3">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-text">{b.displayName}</span>
+                      {b.testModeEnabled && (
+                        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-950">
+                          TEST
+                        </span>
+                      )}
                       {b.isArchived && (
                         <span className="rounded-full border border-text-muted/30 bg-text-muted/10 px-2 py-0.5 text-[10px] font-medium uppercase text-text-muted">
                           Archiviato
@@ -355,6 +360,7 @@ function BrandFormDialog({
   const [googlePlaceId, setGooglePlaceId] = useState(brand?.googlePlaceId ?? "");
   const [address, setAddress] = useState(brand?.address ?? "");
   const [phone, setPhone] = useState(brand?.phone ?? "");
+  const [testModeEnabled, setTestModeEnabled] = useState(brand?.testModeEnabled ?? false);
   const [openingHours, setOpeningHours] = useState<
     import("@/modules/m02-brand/public").OpeningHours | null
   >(brand?.openingHours ?? null);
@@ -426,6 +432,7 @@ function BrandFormDialog({
           googlePlaceId: googlePlaceId.trim() || null,
           address: address.trim() || null,
           phone: phone.trim() || null,
+          testModeEnabled,
           openingHours,
         });
       }
@@ -662,6 +669,34 @@ function BrandFormDialog({
                     maxLength={40}
                     className="mt-0.5 w-full rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-text focus:border-primary focus:outline-none"
                   />
+                </label>
+              </div>
+
+              {/* Blocco AM: modalità test pubblicazione */}
+              <div className="mt-3 border-t border-border pt-3">
+                <label className="flex cursor-pointer items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={testModeEnabled}
+                    onChange={(e) => setTestModeEnabled(e.target.checked)}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-text">
+                      Modalità test pubblicazione
+                      {testModeEnabled && (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-950">
+                          TEST
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Quando attiva: le pubblicazioni Facebook vanno con <code>published=false</code>{" "}
+                      (visibili solo agli admin della Pagina, in Strumenti di pubblicazione →
+                      Post non pubblicati); Instagram viene simulato (nessun post reale). Utile
+                      per testare mentre le Pagine sono disattivate.
+                    </p>
+                  </div>
                 </label>
               </div>
             </div>
