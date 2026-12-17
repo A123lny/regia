@@ -215,12 +215,28 @@ export async function saveFalImageToBucket(input: {
   uploadedBy: string;
   contentType: string;
 }): Promise<MediaAsset> {
-  const res = await fetch(input.imageUrl, { cache: "no-store" });
+  // Timeout esplicito: le URL fal.media sono CDN con TTL ~1h. Se scaduta
+  // il fetch pende. Usiamo AbortSignal.timeout.
+  const res = await fetch(input.imageUrl, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+    redirect: "follow",
+  });
   if (!res.ok) {
-    throw new Error(`Impossibile scaricare l'immagine generata (status ${res.status}).`);
+    throw new Error(
+      `Impossibile scaricare l'immagine generata dal CDN fal (status ${res.status}). La URL potrebbe essere scaduta — rigenera le anteprime.`,
+    );
   }
   const arrayBuf = await res.arrayBuffer();
   const bytes = new Uint8Array(arrayBuf);
+  if (bytes.byteLength === 0) {
+    throw new Error("Download fal ritorna 0 byte. Rigenera le anteprime.");
+  }
+  console.log("[fal save-bucket] fetched", {
+    bytes: bytes.byteLength,
+    contentTypeHeader: res.headers.get("content-type"),
+    host: new URL(input.imageUrl).host,
+  });
 
   // Normalizza il content-type: fal restituisce quasi sempre jpeg.
   const ct = input.contentType.startsWith("image/") ? input.contentType : "image/jpeg";
@@ -282,6 +298,9 @@ export async function runFalGeneration(input: {
   numImages: number;
   /** URL safetensors LoRA (opzionale). Valido solo se modelId=fal-ai/flux-lora. */
   loraUrl?: string;
+  /** Seed esplicito. Blocco AN round 2: usato per 2 chiamate parallele
+   *  con seed diversi quando il modello premium ignora num_images. */
+  seed?: number;
 }): Promise<GenerateImagesResult> {
   return generateImages({
     modelId: input.modelId,
@@ -289,5 +308,6 @@ export async function runFalGeneration(input: {
     size: input.size,
     numImages: input.numImages,
     ...(input.loraUrl ? { loraUrl: input.loraUrl } : {}),
+    ...(input.seed !== undefined ? { seed: input.seed } : {}),
   });
 }

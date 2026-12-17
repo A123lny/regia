@@ -292,13 +292,52 @@ export async function generateAiPreviews(input: {
   let effectiveModel = previewModel;
   let fallbackUsed = false;
   try {
-    result = await runFalGeneration({
-      modelId: previewModel,
-      prompt,
-      size,
-      numImages: previewCount,
-      ...(loraUrl && !premiumPreview ? { loraUrl } : {}),
-    });
+    // Modelli premium (FLUX.2 pro, Nano Banana 2, Imagen 4) possono
+    // ignorare num_images e ritornarne solo 1. Soluzione: 2 chiamate in
+    // parallelo con seed esplicitamente diversi. Costo totale uguale a
+    // num_images=2 ma garantisce 2 immagini distinte.
+    if (premiumPreview && previewCount >= 2) {
+      const results = await Promise.all([
+        runFalGeneration({
+          modelId: previewModel,
+          prompt,
+          size,
+          numImages: 1,
+          seed: Math.floor(Math.random() * 2_147_483_647),
+        }),
+        runFalGeneration({
+          modelId: previewModel,
+          prompt,
+          size,
+          numImages: 1,
+          seed: Math.floor(Math.random() * 2_147_483_647),
+        }),
+      ]);
+      // Merge: unisco images, sommo cost+latency, prendo primo seed non null.
+      const mergedImages = results.flatMap((r) => r.images);
+      const firstSeed = results.find((r) => r.seed !== undefined)?.seed;
+      result = {
+        images: mergedImages,
+        modelId: previewModel,
+        estimatedCostUsd:
+          results.reduce((acc, r) => acc + r.estimatedCostUsd, 0),
+        latencyMs: Math.max(...results.map((r) => r.latencyMs)),
+        ...(firstSeed !== undefined && { seed: firstSeed }),
+      };
+      console.log("[fal] premium previews via 2 parallel calls", {
+        modelId: previewModel,
+        images: mergedImages.length,
+        totalCostUsd: result.estimatedCostUsd,
+      });
+    } else {
+      result = await runFalGeneration({
+        modelId: previewModel,
+        prompt,
+        size,
+        numImages: previewCount,
+        ...(loraUrl && !premiumPreview ? { loraUrl } : {}),
+      });
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const status = (err as { status?: number })?.status;
@@ -347,12 +386,32 @@ export async function generateAiPreviews(input: {
       try {
         effectiveModel = "fal-ai/flux-pro/v1.1";
         fallbackUsed = true;
-        result = await runFalGeneration({
+        // Fallback: anche qui 2 chiamate parallele per sicurezza.
+        const fbResults = await Promise.all([
+          runFalGeneration({
+            modelId: effectiveModel,
+            prompt,
+            size,
+            numImages: 1,
+            seed: Math.floor(Math.random() * 2_147_483_647),
+          }),
+          runFalGeneration({
+            modelId: effectiveModel,
+            prompt,
+            size,
+            numImages: 1,
+            seed: Math.floor(Math.random() * 2_147_483_647),
+          }),
+        ]);
+        const fbMerged = fbResults.flatMap((r) => r.images);
+        const fbFirstSeed = fbResults.find((r) => r.seed !== undefined)?.seed;
+        result = {
+          images: fbMerged,
           modelId: effectiveModel,
-          prompt,
-          size,
-          numImages: previewCount,
-        });
+          estimatedCostUsd: fbResults.reduce((acc, r) => acc + r.estimatedCostUsd, 0),
+          latencyMs: Math.max(...fbResults.map((r) => r.latencyMs)),
+          ...(fbFirstSeed !== undefined && { seed: fbFirstSeed }),
+        };
       } catch (fallbackErr) {
         console.error("[fal] generateAiPreviews fallback failed", {
           draftId: input.draftId,
@@ -520,8 +579,11 @@ export async function saveAiPreviewAsFinal(input: {
   console.log("[fal save-preview] start", {
     draftId: input.draftId,
     brandSlug: brand.slug,
+    brandId: brand.id,
     finishKey: input.finishKey,
     previewUrlHost: new URL(input.previewUrl).host,
+    userId: session.userId,
+    orgId: session.organizationId,
   });
   let asset;
   try {
@@ -538,11 +600,12 @@ export async function saveAiPreviewAsFinal(input: {
       draftId: input.draftId,
       assetId: asset.id,
       sizeBytes: asset.sizeBytes,
+      storagePath: asset.storagePath,
     });
     // CRITICAL: setDraftMediaAsset ritorna false se la bozza non viene
     // trovata (tenant mismatch, bozza archiviata/eliminata). Prima
     // ignoravamo il risultato e ritornavamo ok=true anche quando il
-    // collegamento NON era stato fatto. Ora: throw esplicito.
+    // collegamento NON era stato fatto.
     const attached = await setDraftMediaAsset(
       session.organizationId,
       input.draftId,
@@ -553,7 +616,27 @@ export async function saveAiPreviewAsFinal(input: {
         `L'immagine è stata salvata in Libreria (asset ${asset.id}) ma NON è stata collegata alla bozza (${input.draftId}): la bozza potrebbe essere stata archiviata o pubblicata.`,
       );
     }
-    console.log("[fal save-preview] attach OK", {
+    console.log("[fal save-preview] attach update returned attached=true", {
+      draftId: input.draftId,
+      assetId: asset.id,
+    });
+    // HARD SELF-CHECK: ri-leggi la bozza dal DB e verifica che
+    // media_asset_id sia EFFETTIVAMENTE quello nuovo. Serve a catturare
+    // trigger / RLS policy che silenziosamente annulla l'update
+    // (sintomo prod: UI diceva "allegata" ma reload mostrava vecchio
+    // allegato, e in Libreria l'immagine non compariva).
+    const freshDraft = await getContentDraft(input.draftId, session.organizationId);
+    if (!freshDraft) {
+      throw new Error(
+        `L'immagine è stata salvata ma dopo l'update la bozza (${input.draftId}) non è più leggibile. Riporta questo errore all'Owner.`,
+      );
+    }
+    if (freshDraft.mediaAssetId !== asset.id) {
+      throw new Error(
+        `L'immagine è stata salvata (asset ${asset.id}) ma la bozza (${input.draftId}) risulta ancora con media_asset_id=${freshDraft.mediaAssetId ?? "NULL"}. C'è un trigger/RLS/altro update concorrente che ha annullato il collegamento. Riprova dalla bozza aggiornata.`,
+      );
+    }
+    console.log("[fal save-preview] self-check OK: draft.media_asset_id == asset.id", {
       draftId: input.draftId,
       assetId: asset.id,
     });
