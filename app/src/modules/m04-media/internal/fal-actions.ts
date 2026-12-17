@@ -517,6 +517,12 @@ export async function saveAiPreviewAsFinal(input: {
     };
   }
 
+  console.log("[fal save-preview] start", {
+    draftId: input.draftId,
+    brandSlug: brand.slug,
+    finishKey: input.finishKey,
+    previewUrlHost: new URL(input.previewUrl).host,
+  });
   let asset;
   try {
     asset = await saveFalImageToBucket({
@@ -528,12 +534,35 @@ export async function saveAiPreviewAsFinal(input: {
       uploadedBy: session.userId,
       contentType: "image/jpeg",
     });
-    await setDraftMediaAsset(session.organizationId, input.draftId, asset.id);
+    console.log("[fal save-preview] bucket + insert OK", {
+      draftId: input.draftId,
+      assetId: asset.id,
+      sizeBytes: asset.sizeBytes,
+    });
+    // CRITICAL: setDraftMediaAsset ritorna false se la bozza non viene
+    // trovata (tenant mismatch, bozza archiviata/eliminata). Prima
+    // ignoravamo il risultato e ritornavamo ok=true anche quando il
+    // collegamento NON era stato fatto. Ora: throw esplicito.
+    const attached = await setDraftMediaAsset(
+      session.organizationId,
+      input.draftId,
+      asset.id,
+    );
+    if (!attached) {
+      throw new Error(
+        `L'immagine è stata salvata in Libreria (asset ${asset.id}) ma NON è stata collegata alla bozza (${input.draftId}): la bozza potrebbe essere stata archiviata o pubblicata.`,
+      );
+    }
+    console.log("[fal save-preview] attach OK", {
+      draftId: input.draftId,
+      assetId: asset.id,
+    });
   } catch (err) {
     console.error("[fal] saveAiPreviewAsFinal: save/attach failed", {
       draftId: input.draftId,
       brandSlug: brand.slug,
       err: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined,
     });
     return { ok: false, error: mapFalError(err) };
   }

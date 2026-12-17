@@ -672,33 +672,39 @@ function BrandFormDialog({
                 </label>
               </div>
 
-              {/* Blocco AM: modalità test pubblicazione */}
-              <div className="mt-3 border-t border-border pt-3">
-                <label className="flex cursor-pointer items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={testModeEnabled}
-                    onChange={(e) => setTestModeEnabled(e.target.checked)}
-                    className="mt-1 h-4 w-4"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-text">
-                      Modalità test pubblicazione
-                      {testModeEnabled && (
-                        <span className="ml-2 inline-flex items-center rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-950">
-                          TEST
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-text-muted">
-                      Quando attiva: le pubblicazioni Facebook vanno con <code>published=false</code>{" "}
-                      (visibili solo agli admin della Pagina, in Strumenti di pubblicazione →
-                      Post non pubblicati); Instagram viene simulato (nessun post reale). Utile
-                      per testare mentre le Pagine sono disattivate.
-                    </p>
+            </div>
+          )}
+
+          {/* Blocco AM: Modalità test pubblicazione — card separata ben
+              visibile, piazzata subito dopo i contatti nel mode=edit. */}
+          {mode === "edit" && brand && (
+            <div className="rounded-md border-2 border-amber-400/70 bg-amber-50 p-3 dark:bg-amber-500/10">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={testModeEnabled}
+                  onChange={(e) => setTestModeEnabled(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-amber-500"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    Modalità test pubblicazione
+                    {testModeEnabled && (
+                      <span className="inline-flex items-center rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-950">
+                        TEST attivo
+                      </span>
+                    )}
                   </div>
-                </label>
-              </div>
+                  <p className="mt-1 text-[11px] text-amber-900/80 dark:text-amber-200/70">
+                    Quando attiva: le pubblicazioni Facebook vanno con{" "}
+                    <code>published=false</code> (visibili solo agli admin della Pagina, in
+                    Strumenti di pubblicazione → Post non pubblicati); Instagram viene
+                    simulato (nessun post reale). Utile per testare mentre le Pagine sono
+                    disattivate. Il pannello appare sulla bozza, sopra &quot;Allega
+                    un&apos;immagine&quot;.
+                  </p>
+                </div>
+              </label>
             </div>
           )}
           {mode === "create" && (

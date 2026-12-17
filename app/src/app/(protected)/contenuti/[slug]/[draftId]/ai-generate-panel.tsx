@@ -24,12 +24,18 @@ import {
 
 // Opzioni finitura (FASE 2). Costi aggiornati al listino fal.ai 2026-12.
 type FinishKey = "photo" | "graphic" | "standard";
-const FINISH_OPTIONS: { value: FinishKey; label: string; hint: string; costUsd: number }[] = [
+const FINISH_OPTIONS: {
+  value: FinishKey;
+  label: string;
+  hint: string;
+  costUsd: number;
+  disabled?: boolean;
+}[] = [
   {
-    value: "photo",
-    label: "Foto realistica (Imagen 4 Ultra)",
-    hint: "Default. Migliori persone, luce naturale, texture.",
-    costUsd: 0.06,
+    value: "standard",
+    label: "Standard (FLUX.2 [pro]) — default",
+    hint: "Bilanciato, affidabile, pronto per 9:16 1080×1920.",
+    costUsd: 0.05,
   },
   {
     value: "graphic",
@@ -38,10 +44,11 @@ const FINISH_OPTIONS: { value: FinishKey; label: string; hint: string; costUsd: 
     costUsd: 0.04,
   },
   {
-    value: "standard",
-    label: "Standard (FLUX.2 [pro])",
-    hint: "Bilanciato, piu' economico, fedelta' media.",
-    costUsd: 0.05,
+    value: "photo",
+    label: "Foto realistica (Imagen 4 Ultra) — in verifica",
+    hint: "Temporaneamente disabilitato: endpoint fal in verifica (errore 'Application imagen4 not found').",
+    costUsd: 0.06,
+    disabled: true,
   },
 ];
 
@@ -69,9 +76,11 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [savingFinal, setSavingFinal] = useState(false);
-  // FASE 2: finitura per il "Usa questa". Non usata nelle anteprime (restano
-  // veloci con FLUX schnell): è solo il modello premium della variante finale.
-  const [finishKey, setFinishKey] = useState<FinishKey>("photo");
+  // FASE 2: finitura per il "Usa questa". Default: "standard" (FLUX.2 pro).
+  // Imagen 4 Ultra temporaneamente disabilitato finche' il suo endpoint fal
+  // non è verificato (round del 2026-12-17: errore "Application imagen4
+  // not found" in produzione).
+  const [finishKey, setFinishKey] = useState<FinishKey>("standard");
   const selectedFinish = FINISH_OPTIONS.find((o) => o.value === finishKey) ?? FINISH_OPTIONS[0]!;
   // Dimensione finale usata (mostrata all'utente per trasparenza).
   const finalSizeLabel =
@@ -206,10 +215,12 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
             {FINISH_OPTIONS.map((o) => (
               <label
                 key={o.value}
-                className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
-                  finishKey === o.value
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/40"
+                className={`flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                  o.disabled
+                    ? "cursor-not-allowed border-border bg-surface-muted/50 opacity-60"
+                    : finishKey === o.value
+                      ? "cursor-pointer border-primary bg-primary/5"
+                      : "cursor-pointer border-border hover:border-primary/40"
                 }`}
               >
                 <input
@@ -218,7 +229,7 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                   value={o.value}
                   checked={finishKey === o.value}
                   onChange={() => setFinishKey(o.value)}
-                  disabled={pending || previews !== null}
+                  disabled={pending || previews !== null || o.disabled}
                   className="mt-0.5 h-3.5 w-3.5"
                 />
                 <div className="min-w-0 flex-1">
@@ -232,10 +243,11 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
             ))}
           </div>
           <p className="mt-2 text-[10px] text-text-muted">
-            Le 2 anteprime vengono generate direttamente con{" "}
-            <strong>{selectedFinish.label}</strong> a{" "}
-            <span className="font-medium">{finalSizeLabel}</span>:
-            l&apos;immagine che scegli e&apos; identica a quella che vedi.
+            Le 2 anteprime vengono generate con <strong>{selectedFinish.label}</strong>.
+            Richiediamo <span className="font-medium">{finalSizeLabel}</span>, ma alcuni
+            modelli (es. Nano Banana 2, FLUX.2 pro) ritornano risoluzioni standard più
+            piccole (es. 768×1376 per 9:16): &quot;Usa questa&quot; salva comunque la
+            miniatura così com&apos;è, senza drift ma senza upscale.
           </p>
         </div>
 

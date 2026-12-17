@@ -47,7 +47,12 @@ export const FAL_FINISH_COST_BY_KEY: Record<FalFinishKey, number> = {
   graphic: 0.04,
   standard: 0.05,
 };
-export const FAL_FINISH_DEFAULT: FalFinishKey = "photo";
+// Default temporaneamente spostato da "photo" (Imagen 4 Ultra) a "standard"
+// (FLUX.2 pro) perche' l'endpoint fal "imagen4/preview/ultra" risponde
+// "Application 'imagen4' not found" in produzione. Finche' non verifichiamo
+// la pagina fal del modello (potrebbe essere cambiato ID: imagen-4-ultra,
+// imagen4/ultra, ecc.), il default stabile è FLUX.2 pro.
+export const FAL_FINISH_DEFAULT: FalFinishKey = "standard";
 
 // Numero di anteprime generate al click "Genera anteprime".
 export const FAL_PREVIEW_COUNT = 4;

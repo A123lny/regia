@@ -283,7 +283,7 @@ export async function generateFromTemplate(_input: {
   fields: Record<string, string>;
 }): Promise<GenerateFromTemplateResult> {
   // Blocco AL round 2: fast-fail definitivo. Il corpo originale (satori +
-  // resvg) e' stato cancellato in questo round: la UI che lo chiamava non
+  // resvg) è stato cancellato in questo round: la UI che lo chiamava non
   // esiste piu' da Blocco AI, e il body dead-code causava timeout 50s
   // anche quando partivano chiamate residue (client cached). Il server
   // ora risponde IMMEDIATO. Vedi media-picker.tsx per il razionale.
