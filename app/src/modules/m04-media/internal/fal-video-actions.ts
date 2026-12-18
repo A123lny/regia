@@ -300,9 +300,9 @@ export async function startFalVideoAction(input: {
   // completamento. Senza webhook il video viene salvato solo quando
   // l'utente riapre la bozza (auto-recover on page load) o tramite
   // Diagnostica orfani.
-  const appUrl =
-    process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
-    (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
+  // Round 5: usa getAppBaseUrl (APP_BASE_URL/NEXT_PUBLIC_APP_URL/
+  // VERCEL_PROJECT_PRODUCTION_URL) invece di VERCEL_URL — dominio stabile.
+  const appUrl = (await import("@/lib/app-url")).getAppBaseUrl();
   const webhookSecret = process.env["FAL_WEBHOOK_SECRET"];
   const webhookUrl =
     appUrl && webhookSecret

@@ -281,14 +281,14 @@ export async function startCreatomateRender(input: {
   const pre = await preflight(session.organizationId, estimatedUsd);
   if (!pre.ok) return pre;
 
-  const appUrl =
-    process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
-    (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
+  // Round 5: usa getAppBaseUrl invece di VERCEL_URL (dominio del singolo
+  // deployment, cambia a ogni push).
+  const appUrl = (await import("@/lib/app-url")).getAppBaseUrl();
   if (!appUrl) {
     return {
       ok: false,
       error:
-        "URL app non configurato (NEXT_PUBLIC_APP_URL): impossibile ricevere il webhook di Creatomate.",
+        "URL app non configurato: imposta APP_BASE_URL (o NEXT_PUBLIC_APP_URL) su Vercel — serve per ricevere il webhook di Creatomate.",
     };
   }
 
@@ -588,14 +588,14 @@ export async function startCreatomateDefaultRender(input: {
   const pre = await preflight(session.organizationId, estimatedUsd);
   if (!pre.ok) return pre;
 
-  const appUrl =
-    process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
-    (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
+  // Round 5: usa getAppBaseUrl invece di VERCEL_URL (dominio del singolo
+  // deployment, cambia a ogni push).
+  const appUrl = (await import("@/lib/app-url")).getAppBaseUrl();
   if (!appUrl) {
     return {
       ok: false,
       error:
-        "URL app non configurato (NEXT_PUBLIC_APP_URL): impossibile ricevere il webhook di Creatomate.",
+        "URL app non configurato: imposta APP_BASE_URL (o NEXT_PUBLIC_APP_URL) su Vercel — serve per ricevere il webhook di Creatomate.",
     };
   }
 

@@ -12,6 +12,7 @@
 
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { getAppBaseUrlOrThrow } from "@/lib/app-url";
 
 export const META_GRAPH_VERSION = "v23.0";
 export const META_GRAPH_BASE = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
@@ -25,6 +26,9 @@ export const META_DIALOG_BASE = `https://www.facebook.com/${META_GRAPH_VERSION}/
 // instagram_basic: profilo IG Business.
 // instagram_content_publish: futura pubblicazione IG (App Review per live).
 // business_management: solo se l'app è collegata a un portfolio business.
+// business_management (Blocco AN round 5): le Pagine Lenny e Stazione sono
+// sotto un portfolio business. Senza questo scope /me/accounts torna la
+// lista vuota per i Business Users e le Pagine non appaiono nel picker.
 export const META_SCOPES = [
   "public_profile",
   "email",
@@ -34,6 +38,7 @@ export const META_SCOPES = [
   "pages_manage_metadata",
   "instagram_basic",
   "instagram_content_publish",
+  "business_management",
 ];
 
 export class MetaConfigError extends Error {
@@ -60,12 +65,21 @@ export function getMetaCreds(): { appId: string; appSecret: string } {
 }
 
 export function buildRedirectUri(): string {
-  const appUrl =
-    process.env["NEXT_PUBLIC_APP_URL"]?.replace(/\/$/, "") ??
-    (process.env["VERCEL_URL"] ? `https://${process.env["VERCEL_URL"]}` : "");
+  // Round 5: MAI piu' VERCEL_URL (dominio del singolo deployment) perche'
+  // genera redirect_uri tipo "regia-xxx-refi5.vercel.app" che non matcha
+  // quello registrato in Meta. Usa getAppBaseUrl (APP_BASE_URL prima,
+  // poi NEXT_PUBLIC_APP_URL, poi VERCEL_PROJECT_PRODUCTION_URL).
+  let appUrl: string;
+  try {
+    appUrl = getAppBaseUrlOrThrow("Meta OAuth buildRedirectUri");
+  } catch {
+    throw new MetaConfigError(
+      "URL app non configurato: imposta APP_BASE_URL su Vercel (es. https://regia-sigma.vercel.app).",
+    );
+  }
   if (!appUrl) {
     throw new MetaConfigError(
-      "URL app non configurato: imposta NEXT_PUBLIC_APP_URL nelle env.",
+      "URL app non configurato: imposta APP_BASE_URL su Vercel.",
     );
   }
   return `${appUrl}/api/auth/meta/callback`;
