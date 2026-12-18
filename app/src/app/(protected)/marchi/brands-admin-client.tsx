@@ -222,6 +222,7 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
               <th className="w-16 p-3">Logo</th>
               <th className="p-3">Marchio</th>
               <th className="p-3">Slug</th>
+              <th className="p-3">Test mode</th>
               <th className="p-3">Colore</th>
               <th className="p-3">Brand kit</th>
               <th className="p-3">Creato</th>
@@ -231,7 +232,7 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
           <tbody>
             {brands.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-6 text-center text-text-muted">
+                <td colSpan={8} className="p-6 text-center text-text-muted">
                   {showArchived
                     ? "Nessun marchio archiviato."
                     : "Nessun marchio attivo. Clicca 'Aggiungi marchio' per crearne uno."}
@@ -265,6 +266,28 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                   </td>
                   <td className="p-3">
                     <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs">{b.slug}</code>
+                  </td>
+                  {/* Blocco AN round 4: Modalità test come colonna
+                      dedicata con bottone toggle DIRETTO in riga.
+                      Impossibile da mancare come richiesto Andrea. */}
+                  <td className="p-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTestMode(b)}
+                      disabled={busyId === b.id || b.isArchived}
+                      className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest transition-colors disabled:opacity-50 ${
+                        b.testModeEnabled
+                          ? "border-amber-500 bg-amber-400 text-amber-950 hover:bg-amber-300"
+                          : "border-border bg-surface text-text-muted hover:border-amber-400 hover:text-amber-800"
+                      }`}
+                      title={
+                        b.testModeEnabled
+                          ? "Modalità test ATTIVA — clicca per spegnerla"
+                          : "Modalità test SPENTA — clicca per attivarla"
+                      }
+                    >
+                      {b.testModeEnabled ? "TEST ON" : "Test OFF"}
+                    </button>
                   </td>
                   <td className="p-3">
                     <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs">

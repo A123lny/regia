@@ -222,6 +222,123 @@ export async function testStorageAction(): Promise<DiagResult> {
 // disattivata (timeout 50s cronici in serverless Vercel). Vedi
 // media-picker.tsx per il ragionamento sulla dismissione.
 
+// ─────────────────────────────────────────── fal.ai — Imagen REAL submit
+// Chiamata VERA (non OPTIONS/status) ai 2 ID candidati più probabili per
+// Imagen 4 Ultra. COSTO: ~$0.06 per endpoint = $0.12 totali se entrambi
+// girano. Ritorna il primo ID che accetta la submit e completa il job con
+// un'immagine (verifica fino a 60s). Usare con parsimonia (non è un ping).
+export async function testImagenRealSubmitAction(): Promise<DiagResult> {
+  await requireOwner();
+  const key = process.env["FAL_KEY"];
+  if (!key || !key.trim()) {
+    return { ok: false, message: "Chiave fal.ai non impostata (FAL_KEY)." };
+  }
+  const CANDIDATES = ["fal-ai/imagen4/preview/ultra", "fal-ai/imagen-4-ultra"];
+  const results: string[] = [];
+  let firstWorking: string | null = null;
+
+  for (const modelId of CANDIDATES) {
+    try {
+      // Submit minimo: prompt "test", aspect_ratio 1:1.
+      const submitRes = await fetch(`https://queue.fal.run/${modelId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Key ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt: "a plain white square", aspect_ratio: "1:1" }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const submitBody = await submitRes.text().catch(() => "");
+      if (!submitRes.ok) {
+        const lower = submitBody.toLowerCase();
+        if (lower.includes("application") && lower.includes("not found")) {
+          results.push(`✗ ${modelId}: Application not found`);
+        } else {
+          results.push(`✗ ${modelId}: submit ${submitRes.status} — ${submitBody.slice(0, 100)}`);
+        }
+        continue;
+      }
+      let requestId: string | null = null;
+      try {
+        const j = JSON.parse(submitBody) as { request_id?: string; status_url?: string };
+        requestId = j.request_id ?? null;
+      } catch {
+        // ignore
+      }
+      if (!requestId) {
+        results.push(`✗ ${modelId}: submit OK ma request_id mancante`);
+        continue;
+      }
+      // Poll fino a completamento (max 60s, 5s intervals).
+      const start = Date.now();
+      let done = false;
+      let imageFound = false;
+      let lastStatus = "unknown";
+      while (Date.now() - start < 40_000) {
+        await new Promise((r) => setTimeout(r, 5_000));
+        const statusRes = await fetch(
+          `https://queue.fal.run/${modelId}/requests/${requestId}/status`,
+          {
+            headers: { Authorization: `Key ${key}` },
+            signal: AbortSignal.timeout(10_000),
+          },
+        );
+        if (!statusRes.ok) {
+          lastStatus = `status ${statusRes.status}`;
+          continue;
+        }
+        const statusBody = await statusRes.json().catch(() => null);
+        const st = String(
+          (statusBody as { status?: string })?.status ?? "",
+        ).toUpperCase();
+        lastStatus = st;
+        if (st === "COMPLETED" || st === "OK") {
+          const resultRes = await fetch(
+            `https://queue.fal.run/${modelId}/requests/${requestId}`,
+            {
+              headers: { Authorization: `Key ${key}` },
+              signal: AbortSignal.timeout(10_000),
+            },
+          );
+          const resultBody = await resultRes.json().catch(() => null);
+          const images =
+            (resultBody as { images?: unknown[]; data?: { images?: unknown[] } })
+              ?.images ??
+            (resultBody as { data?: { images?: unknown[] } })?.data?.images;
+          imageFound = Array.isArray(images) && images.length > 0;
+          done = true;
+          break;
+        }
+        if (st === "FAILED" || st === "ERROR") {
+          done = true;
+          break;
+        }
+      }
+      if (done && imageFound) {
+        results.push(`✓ ${modelId}: submit + result OK (immagine generata, $0.06 addebitato)`);
+        if (!firstWorking) firstWorking = modelId;
+      } else if (done) {
+        results.push(`✗ ${modelId}: status finale ${lastStatus}, nessuna immagine`);
+      } else {
+        results.push(`~ ${modelId}: timeout 40s (status ${lastStatus}) — potrebbe comunque funzionare, ritesta`);
+      }
+    } catch (err) {
+      results.push(
+        `✗ ${modelId}: ${err instanceof Error ? err.message.slice(0, 60) : "errore"}`,
+      );
+    }
+  }
+
+  const header = firstWorking
+    ? `✓ ENDPOINT FUNZIONANTE: ${firstWorking}\n\nAggiorna fal-config.ts → FAL_FINISH_MODEL_BY_KEY.photo con questo valore e riabilita l'opzione "Foto realistica".\n\n`
+    : "✗ Nessuno dei 2 endpoint Imagen candidati ha prodotto un'immagine.\nRimuovi l'opzione dall'UI oppure prova un ID diverso dalla pagina fal.ai/models.\n\n";
+  return {
+    ok: !!firstWorking,
+    message: header + results.join("\n"),
+  };
+}
+
 // ─────────────────────────────────────────── fal.ai — ricerca endpoint Imagen
 // Testa in sequenza una lista di endpoint ID candidati per Imagen 4 Ultra:
 // fal.ai periodicamente rinomina i modelli Google (es. /preview/ultra → /ultra).

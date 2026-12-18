@@ -660,7 +660,7 @@ export async function startCreatomateDefaultRender(input: {
 
   // Log diagnostico STRUTTURALE (no URL firmati, no token). Verifica che
   // foto siano type=image, CTA+logo presenti, numero clip, musica.
-  if (input.variant === "reel_15s_multi") {
+  if (isMultiClipVariant) {
     const els = (source["elements"] ?? []) as Array<Record<string, unknown>>;
     const summary = els.map((e) => ({
       name: String(e["name"] ?? ""),
@@ -669,6 +669,13 @@ export async function startCreatomateDefaultRender(input: {
       time: typeof e["time"] === "number" ? e["time"] : undefined,
       duration: typeof e["duration"] === "number" ? e["duration"] : undefined,
       hasSource: Boolean(e["source"]),
+      // Per gli elementi "text" logghiamo il testo effettivo (truncato a
+      // 60 char) così possiamo capire se il badge prezzo arriva vuoto
+      // oppure con il valore giusto.
+      textPreview:
+        e["type"] === "text" && typeof e["text"] === "string"
+          ? (e["text"] as string).slice(0, 60)
+          : undefined,
       sourceHost: typeof e["source"] === "string"
         ? (() => {
             try {
@@ -679,11 +686,16 @@ export async function startCreatomateDefaultRender(input: {
           })()
         : null,
     }));
-    console.log("[creatomate] reel_15s_multi structure", {
+    console.log(`[creatomate] ${input.variant} structure`, {
       brandSlug: brand.slug,
       clips: resolvedClips.length,
       clipTypes: resolvedClips.map((c) => c.type),
       hasMusic: Boolean(input.musicKey && input.musicKey !== "none"),
+      priceOrOfferReceived: input.priceOrOffer ?? null,
+      ctaTextReceived: input.ctaText ?? null,
+      brandLogoUrlPresent: !!brand.logoUrl,
+      brandAddressPresent: !!brand.address,
+      brandPhonePresent: !!brand.phone,
       elements: summary,
     });
   }

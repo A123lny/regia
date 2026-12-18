@@ -13,11 +13,30 @@ type Props = {
   draftId: string;
   currentLabel: string | null;
   disabled?: boolean; // per drafts published/rejected → view-only
+  brandSlug?: string; // Blocco AN round 4: whitelist topics per brand
 };
 
-export function TopicLabelEditor({ draftId, currentLabel, disabled }: Props) {
+// Whitelist topics per brand slug. Se un brand non è in questa mappa,
+// mostriamo tutti i topic (retrocompat). I "lenny" (food delivery) non
+// devono vedere Officina/Bar: non sono pertinenti.
+const TOPICS_BY_BRAND_SLUG: Record<string, readonly TopicLabel[]> = {
+  lenny: ["consegna", "promozione", "avviso", "ricorrenza", "altro"],
+  "eni-cafe": ["bar", "promozione", "avviso", "ricorrenza", "altro"],
+  officina: ["officina", "promozione", "avviso", "ricorrenza", "altro"],
+  stazione: ["promozione", "avviso", "ricorrenza", "altro"],
+};
+
+export function TopicLabelEditor({ draftId, currentLabel, disabled, brandSlug }: Props) {
   const current = (currentLabel ?? "altro") as TopicLabel;
   const currentUi = TOPIC_LABEL_UI[current];
+  const allowedTopics: readonly TopicLabel[] = brandSlug
+    ? (TOPICS_BY_BRAND_SLUG[brandSlug] ?? TOPIC_LABELS)
+    : TOPIC_LABELS;
+  // Includi sempre il topic corrente (anche se non in whitelist, per non
+  // nascondere drafts legacy del brand).
+  const topicsToShow: TopicLabel[] = Array.from(
+    new Set([current, ...allowedTopics]),
+  );
 
   if (disabled) {
     return (
@@ -61,7 +80,7 @@ export function TopicLabelEditor({ draftId, currentLabel, disabled }: Props) {
         defaultValue={current}
         className="rounded-md border border-border bg-bg px-2 py-1 text-xs text-text focus:border-primary focus:outline-none"
       >
-        {TOPIC_LABELS.map((l) => (
+        {topicsToShow.map((l) => (
           <option key={l} value={l}>
             {TOPIC_LABEL_UI[l].label}
           </option>

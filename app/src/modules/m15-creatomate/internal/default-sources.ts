@@ -947,6 +947,28 @@ function splitBodyIntoChunks(text: string, count: number): string[] {
 // sovrapposte di 0.3s). Musica low-volume (0.15) con fade-out finale.
 // ────────────────────────────────────────────────────────────────────────
 
+// Blocco AN round 4: whitelist dei font Creatomate GARANTITI. "Bricolage"
+// e altri font non in questa lista fanno fallback a Montserrat (sempre
+// disponibile), evitando testi minuscoli o resi male perché il font
+// serverless non viene caricato.
+const CREATOMATE_SAFE_FONTS = new Set([
+  "Montserrat",
+  "Roboto",
+  "Inter",
+  "Open Sans",
+  "Lato",
+  "Poppins",
+  "Playfair Display",
+  "Oswald",
+  "Raleway",
+  "PT Sans",
+]);
+function safeFont(requested: string | null | undefined): string {
+  const name = (requested ?? "").trim();
+  if (name && CREATOMATE_SAFE_FONTS.has(name)) return name;
+  return "Montserrat";
+}
+
 export function spot15sPremiumSource(
   brand: DefaultBrandContext,
   draft: ReelMultiClipDraftContext,
@@ -956,7 +978,10 @@ export function spot15sPremiumSource(
     throw new Error("Spot 15s premium richiede almeno 1 media.");
   }
   const elements: Array<Record<string, unknown>> = [];
-  const brandFont = brand.fontFamily?.trim() || "Bricolage";
+  // Round 4: brandFont con fallback su Montserrat se non in whitelist.
+  // Prima "Bricolage" causava testi renderizzati minuscoli perché
+  // Creatomate non lo aveva.
+  const brandFont = safeFont(brand.fontFamily);
   const hasMusic = Boolean(draft.musicUrl);
   const clipVol = hasMusic ? 0.2 : 0.7;
 
@@ -987,39 +1012,46 @@ export function spot15sPremiumSource(
     if (!clip) return;
     const duration = scene.end - scene.start;
     if (clip.type === "video") {
+      // Round 4: loop:true — se il video sorgente dura meno della scena
+      // (es. Veo 8s in una scena 7.3s è OK, ma clip Kling 5s in scena 7.3s
+      // lasciava schermo nero). loop:true fa ripartire il video.
+      // Omettiamo trim_duration: Creatomate usa la duration della scena.
       elements.push({
         name: `bg_${i}`,
         type: "video",
         track: 1,
         time: scene.start,
         duration,
-        x_anchor: "50%",
-        y_anchor: "50%",
-        x: "50%",
-        y: "50%",
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
         width: "100%",
         height: "100%",
         fit: "cover",
         source: clip.url,
         volume: clipVol,
+        loop: true,
         trim_start: 0,
-        trim_duration: duration,
         animations: [
           { time: 0, duration: 0.4, easing: "linear", type: "fade" },
           { time: duration - 0.4, duration: 0.4, easing: "linear", type: "fade", reversed: true },
         ],
       });
     } else {
+      // Round 4: anchor top-left (0%,0%) + fit:cover affidabile per
+      // riempire il frame 1080x1920. Prima con 50%,50% le immagini
+      // piccole apparivano al centro invece che scalare a tutto frame.
       elements.push({
         name: `bg_${i}`,
         type: "image",
         track: 1,
         time: scene.start,
         duration,
-        x_anchor: "50%",
-        y_anchor: "50%",
-        x: "50%",
-        y: "50%",
+        x_anchor: "0%",
+        y_anchor: "0%",
+        x: "0%",
+        y: "0%",
         width: "100%",
         height: "100%",
         fit: "cover",
@@ -1032,8 +1064,8 @@ export function spot15sPremiumSource(
             type: "scale",
             x_scale: 1.0,
             y_scale: 1.0,
-            x_scale_end: 1.15,
-            y_scale_end: 1.15,
+            x_scale_end: 1.12,
+            y_scale_end: 1.12,
           },
           { time: 0, duration: 0.4, easing: "linear", type: "fade" },
           { time: duration - 0.4, duration: 0.4, easing: "linear", type: "fade", reversed: true },
@@ -1314,13 +1346,36 @@ export function spot15sPremiumSource(
     });
   }
 
-  // ─── CLOSING (11.7-15s): logo/brand big + CTA pulsante animato + contatti.
-  // Round 2 fix: prima brand_name, cta e contacts erano TUTTI su track 4
-  // sovrapposti → regola Creatomate: stesso track + tempo sovrapposto =
-  // sostituzione, l'ultimo "vince". Ora ogni elemento ha track unico.
+  // ─── CLOSING (11.7-15s) — Round 4 redesign ────────────────────────────
+  // Problema: era un fondo verde piatto con "Officina" piccolo in alto a
+  // sx + un rettangolo bianco con "PRENOTA ORA" minuscolo.
+  // Nuovo layout centrato, grosso, leggibile:
+  //  - Sfondo: shape brand.color + overlay gradient (shape nero semi-trasp
+  //    in alto per profondità).
+  //  - Logo (se presente): grande 75% width centrato 25% dall'alto.
+  //  - Nome brand: SOTTO il logo se c'è logo, altrimenti GIGANTE al 30%.
+  //  - CTA: pill bianca 80% width, 13% height, con testo brand.color
+  //    molto grosso al 65% y.
+  //  - Contatti: se presenti, sotto il bottone al 85% y.
   const closingDuration = SCENE.closingEnd - SCENE.closingStart;
+  // Gradient overlay scuro sopra lo sfondo brand (dà profondità,
+  // altrimenti era un piatto verde).
+  elements.push({
+    name: "closing_gradient",
+    type: "shape",
+    track: 19,
+    time: SCENE.closingStart,
+    duration: closingDuration,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "0%",
+    width: "100%",
+    height: "40%",
+    fill_color: "rgba(0,0,0,0.25)",
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
   if (brand.logoUrl) {
-    // Logo grande (55%x25%) in alto.
     elements.push({
       name: "closing_logo",
       type: "image",
@@ -1330,8 +1385,8 @@ export function spot15sPremiumSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "28%",
-      width: "65%",
+      y: "25%",
+      width: "75%",
       height: "28%",
       fit: "contain",
       source: brand.logoUrl,
@@ -1349,7 +1404,6 @@ export function spot15sPremiumSource(
         { time: 0, duration: 0.4, easing: "linear", type: "fade" },
       ],
     });
-    // Nome brand sotto il logo, piu' piccolo (cornice informativa).
     elements.push({
       name: "closing_brand_name",
       type: "text",
@@ -1359,23 +1413,23 @@ export function spot15sPremiumSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "50%",
+      y: "45%",
       width: "92%",
-      height: "8%",
+      height: "10%",
       fill_color: "#ffffff",
       font_family: brandFont,
-      font_weight: "700",
-      font_size: "52px",
-      font_size_minimum: "28px",
-      font_size_maximum: "60px",
+      font_weight: "800",
+      font_size: "72px",
+      font_size_minimum: "40px",
+      font_size_maximum: "80px",
       line_height: "100%",
       text_wrap: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
-      text: brand.displayName,
+      text: brand.displayName.toUpperCase(),
     });
   } else {
-    // Nessun logo: nome brand GIGANTE col font brand, centrato.
+    // No logo → nome brand GIGANTE centrato in alto.
     elements.push({
       name: "closing_brand_name_big",
       type: "text",
@@ -1385,20 +1439,20 @@ export function spot15sPremiumSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "35%",
+      y: "30%",
       width: "92%",
-      height: "28%",
+      height: "32%",
       fill_color: "#ffffff",
       font_family: brandFont,
       font_weight: "900",
-      font_size: "140px",
-      font_size_minimum: "56px",
-      font_size_maximum: "160px",
-      line_height: "105%",
+      font_size: "180px",
+      font_size_minimum: "80px",
+      font_size_maximum: "220px",
+      line_height: "100%",
       text_wrap: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
-      text: brand.displayName,
+      text: brand.displayName.toUpperCase(),
       animations: [
         {
           time: 0,
@@ -1414,7 +1468,8 @@ export function spot15sPremiumSource(
       ],
     });
   }
-  // CTA pulsante animato: pill bianca con testo brand color sopra.
+  // CTA pulsante — ridisegno aggressivo: pill bianca grande + testo
+  // brand.color molto grosso (prima era "minuscolo" per Andrea).
   elements.push({
     name: "closing_cta_button_bg",
     type: "shape",
@@ -1424,9 +1479,9 @@ export function spot15sPremiumSource(
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
-    y: "72%",
-    width: "78%",
-    height: "10%",
+    y: "68%",
+    width: "80%",
+    height: "13%",
     fill_color: "#ffffff",
     path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
     animations: [
@@ -1452,15 +1507,15 @@ export function spot15sPremiumSource(
     x_anchor: "50%",
     y_anchor: "50%",
     x: "50%",
-    y: "72%",
-    width: "74%",
-    height: "10%",
+    y: "68%",
+    width: "76%",
+    height: "13%",
     fill_color: brand.color,
     font_family: brandFont,
-    font_weight: "800",
-    font_size: "60px",
-    font_size_minimum: "28px",
-    font_size_maximum: "68px",
+    font_weight: "900",
+    font_size: "84px",
+    font_size_minimum: "44px",
+    font_size_maximum: "96px",
     line_height: "100%",
     text_wrap: true,
     horizontal_alignment: "center",
@@ -1479,15 +1534,15 @@ export function spot15sPremiumSource(
       x_anchor: "50%",
       y_anchor: "50%",
       x: "50%",
-      y: "88%",
+      y: "86%",
       width: "92%",
       height: "10%",
       fill_color: "#ffffff",
       font_family: "Inter",
-      font_weight: "500",
-      font_size: "40px",
-      font_size_minimum: "22px",
-      font_size_maximum: "48px",
+      font_weight: "600",
+      font_size: "44px",
+      font_size_minimum: "26px",
+      font_size_maximum: "52px",
       line_height: "120%",
       text_wrap: true,
       horizontal_alignment: "center",

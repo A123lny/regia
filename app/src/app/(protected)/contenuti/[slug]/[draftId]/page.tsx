@@ -210,6 +210,7 @@ export default async function DraftDetailPage({
               draftId={draft.id}
               currentLabel={draft.topicLabel}
               disabled={draft.status === "published" || draft.status === "rejected"}
+              brandSlug={slug}
             />
           </div>
           <div className="mt-4">

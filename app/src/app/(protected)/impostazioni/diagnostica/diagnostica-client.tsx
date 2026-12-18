@@ -9,6 +9,7 @@ import {
   testStorageAction,
   testPremiumImageModelsAction,
   testImagenEndpointsAction,
+  testImagenRealSubmitAction,
 } from "./diagnostica-actions";
 
 type TestKey =
@@ -16,6 +17,7 @@ type TestKey =
   | "fal"
   | "fal-premium"
   | "fal-imagen-scan"
+  | "fal-imagen-real"
   | "creatomate"
   | "storage";
 type TestOutcome = { ok: boolean; message: string } | null;
@@ -51,6 +53,12 @@ const TESTS: Array<{
     action: testImagenEndpointsAction,
   },
   {
+    key: "fal-imagen-real",
+    label: "fal.ai · Imagen submit REALE (~$0.12)",
+    hint: "Submit vero a imagen4/preview/ultra + imagen-4-ultra. Attesa fino 60s per completamento. Costa ~$0.06 per endpoint che gira.",
+    action: testImagenRealSubmitAction,
+  },
+  {
     key: "creatomate",
     label: "Creatomate (grafiche e video da template)",
     hint: "GET /v2/templates?limit=1. Zero credito.",
@@ -73,6 +81,7 @@ export function DiagnosticaClient() {
     fal: null,
     "fal-premium": null,
     "fal-imagen-scan": null,
+    "fal-imagen-real": null,
     creatomate: null,
     storage: null,
   });

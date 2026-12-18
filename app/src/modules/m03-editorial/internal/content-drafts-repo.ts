@@ -18,6 +18,45 @@ export function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
+// Blocco AN round 4: se il testo generato è JSON grezzo (adapter buggato
+// che ha restituito l'oggetto invece del campo contenuto), estraiamo
+// il campo leggibile al volo in lettura. Robusto: accetta JSON object
+// e array, cerca i campi noti, fallback al testo originale.
+function extractReadableText(raw: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  // Fast path: non inizia con bracket → già testo.
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && !trimmed.startsWith("```")) {
+    return raw;
+  }
+  // Rimuovi fenced code block ```json ... ```
+  let body = trimmed;
+  if (body.startsWith("```")) {
+    body = body.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  }
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    const KEYS = ["post", "content", "text", "body", "message", "caption", "generatedText"];
+    const extract = (o: unknown): string | null => {
+      if (typeof o === "string") return o;
+      if (!o || typeof o !== "object") return null;
+      const obj = o as Record<string, unknown>;
+      for (const k of KEYS) {
+        const v = obj[k];
+        if (typeof v === "string" && v.trim().length > 0) return v;
+      }
+      // Se è un array, prova il primo elemento.
+      if (Array.isArray(o) && o.length > 0) return extract(o[0]);
+      return null;
+    };
+    const text = extract(parsed);
+    if (text) return text;
+  } catch {
+    // Non è JSON valido → lascia il raw.
+  }
+  return raw;
+}
+
 // Row snake_case da DB → ContentDraft camelCase.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function rowToDraft(row: any): ContentDraft {
@@ -27,7 +66,10 @@ function rowToDraft(row: any): ContentDraft {
     brandId: row.brand_id,
     channel: row.channel as ContentChannel,
     themeInput: row.theme_input,
-    generatedText: row.generated_text,
+    // generated_text: se è JSON grezzo, estraiamo il testo leggibile
+    // (campo "post", "content", "text"...). Non invasivo: se non è JSON
+    // o manca il campo, resta come è.
+    generatedText: extractReadableText(row.generated_text),
     promptVersion: row.prompt_version,
     modelUsed: row.model_used,
     tokensIn: row.tokens_in,

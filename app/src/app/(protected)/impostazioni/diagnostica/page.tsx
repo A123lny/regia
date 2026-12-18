@@ -10,8 +10,8 @@ import { FalVideoOrphansPanel } from "./fal-video-orphans-panel";
 
 export const metadata: Metadata = { title: "Diagnostica" };
 
-// testTemplateRenderAction è CPU-bound: 60s per permettere il render
-// anche su cold-start.
+// Diagnostica actions: alcuni test lunghi (Imagen real submit polling
+// serverless). Hobby plan Vercel limita a 60s.
 export const maxDuration = 60;
 
 export default async function DiagnosticaPage() {
