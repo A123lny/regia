@@ -178,15 +178,23 @@ export async function generateImages(input: GenerateImagesInput): Promise<Genera
           input: {
             prompt: input.prompt,
             ...buildFalSizeParam(input.modelId, input.size),
-            // num_images: non tutti i modelli accettano, Imagen 4 usa
-            // "num_images" ma Nano Banana 2 accetta "num_images" nel Text
-            // mode. FLUX classici lo accettano.
             num_images: input.numImages,
             enable_safety_checker: true,
             ...(input.seed !== undefined ? { seed: input.seed } : {}),
             // loras[] è valido solo su fal-ai/flux-lora.
             ...(input.modelId === "fal-ai/flux-lora" && input.loraUrl
               ? { loras: [{ path: input.loraUrl, scale: 1 }] }
+              : {}),
+            // Blocco AN round 3: negative_prompt supportato da FLUX schnell/
+            // pro/2-pro/lora. Imagen e Nano Banana lo ignorano silenziosamente.
+            // Lista di marchi auto espliciti per contrastare la tendenza del
+            // modello a inferire design riconoscibili (BMW grille, Mercedes
+            // star, Audi rings) quando il prompt menziona "car".
+            ...(input.modelId.startsWith("fal-ai/flux")
+              ? {
+                  negative_prompt:
+                    "BMW, Mercedes, Mercedes-Benz, Audi, Volkswagen, VW, Ferrari, Porsche, logo, badge, emblem, brand mark, manufacturer logo, text, watermark, signature, license plate, kidney grille",
+                }
               : {}),
           },
           logs: false,

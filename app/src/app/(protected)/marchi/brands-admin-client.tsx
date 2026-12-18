@@ -150,6 +150,24 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
     });
   }
 
+  // Blocco AN round 3: toggle Modalità test direttamente dalla lista marchi.
+  // Andrea cercava il toggle nel modal di Modifica — adesso lo trova anche
+  // direttamente come pulsante accanto al nome del marchio.
+  function handleToggleTestMode(brand: Brand) {
+    setBusyId(brand.id);
+    const next = !brand.testModeEnabled;
+    startTransition(async () => {
+      try {
+        await updateBrand(brand.id, { testModeEnabled: next });
+        router.refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Errore toggle Modalità test");
+      } finally {
+        setBusyId(null);
+      }
+    });
+  }
+
   return (
     <>
       {error && (
@@ -269,7 +287,7 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                           <MoreVertical className="h-4 w-4" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52">
+                      <DropdownMenuContent align="end" className="w-60">
                         <DropdownMenuItem asChild>
                           <Link href={`/marchi/${b.slug}`}>
                             <ExternalLink className="mr-2 h-4 w-4" /> Apri brand kit
@@ -278,6 +296,27 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                         <DropdownMenuItem onSelect={() => setEditing(b)}>
                           <Pencil className="mr-2 h-4 w-4" /> Modifica
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {/* Blocco AN round 3: toggle Modalità test in menu
+                            diretto, no bisogno di aprire Modifica */}
+                        {!b.isArchived && (
+                          <DropdownMenuItem
+                            onSelect={() => handleToggleTestMode(b)}
+                            className={
+                              b.testModeEnabled
+                                ? "text-amber-700 focus:text-amber-700"
+                                : "text-amber-700/70 focus:text-amber-700"
+                            }
+                          >
+                            <span className="mr-2 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[9px] font-bold text-amber-950">
+                              T
+                            </span>
+                            Modalità test:{" "}
+                            <strong className="ml-1">
+                              {b.testModeEnabled ? "attiva — spegni" : "spenta — attiva"}
+                            </strong>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         {b.isArchived ? (
                           <DropdownMenuItem onSelect={() => handleRestore(b)}>

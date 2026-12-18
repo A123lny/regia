@@ -109,6 +109,11 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
       });
       if (r.ok) {
         setPreviews(r.items);
+        // UX fix (Blocco AN round 3): preseleziona la Variante 1 così
+        // "Usa questa" è subito cliccabile; l'utente capisce che ci sono
+        // 2 opzioni ma non deve "scoprire" che bisogna cliccare per
+        // selezionare.
+        setSelectedIdx(r.items.length > 0 ? 0 : null);
         setPrompt(r.prompt);
         setCost(r.costUsd);
       } else {
@@ -285,8 +290,10 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
 
         {previews && previews.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs text-text-muted">
-              Clicca una variante, poi &quot;Usa questa&quot;.
+            <p className="text-xs font-medium text-primary">
+              {selectedIdx !== null
+                ? `Variante ${selectedIdx + 1} selezionata. Clicca "Usa questa" o scegli un'altra variante.`
+                : `Clicca una variante per sceglierla, poi "Usa questa".`}
             </p>
             <div className="grid grid-cols-2 gap-2">
               {previews.map((p, i) => (
@@ -295,10 +302,10 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                   type="button"
                   onClick={() => setSelectedIdx(i)}
                   disabled={pending}
-                  className={`relative overflow-hidden rounded-md border-2 transition-all disabled:opacity-50 ${
+                  className={`relative overflow-hidden rounded-md border-4 transition-all disabled:opacity-50 ${
                     selectedIdx === i
-                      ? "border-primary ring-2 ring-primary/20"
-                      : "border-border hover:border-primary/40"
+                      ? "border-primary shadow-lg ring-4 ring-primary/30"
+                      : "border-border hover:border-primary/60"
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -307,9 +314,19 @@ export function AiGeneratePanel({ draftId, initialPrompt, onClose }: Props) {
                     alt={`Variante ${i + 1}`}
                     className="aspect-square w-full object-cover"
                   />
+                  {/* Badge numero variante sempre visibile */}
+                  <span
+                    className={`absolute left-1 top-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      selectedIdx === i
+                        ? "bg-primary text-white"
+                        : "bg-white/90 text-text"
+                    }`}
+                  >
+                    Variante {i + 1}
+                  </span>
                   {selectedIdx === i && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-primary/20">
-                      <Check className="h-8 w-8 text-white drop-shadow" />
+                    <div className="absolute inset-0 flex items-center justify-center bg-primary/30">
+                      <Check className="h-10 w-10 text-white drop-shadow-lg" />
                     </div>
                   )}
                 </button>

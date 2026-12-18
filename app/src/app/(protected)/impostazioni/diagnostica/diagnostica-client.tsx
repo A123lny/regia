@@ -8,9 +8,16 @@ import {
   testCreatomateAction,
   testStorageAction,
   testPremiumImageModelsAction,
+  testImagenEndpointsAction,
 } from "./diagnostica-actions";
 
-type TestKey = "gemini" | "fal" | "fal-premium" | "creatomate" | "storage";
+type TestKey =
+  | "gemini"
+  | "fal"
+  | "fal-premium"
+  | "fal-imagen-scan"
+  | "creatomate"
+  | "storage";
 type TestOutcome = { ok: boolean; message: string } | null;
 
 const TESTS: Array<{
@@ -38,6 +45,12 @@ const TESTS: Array<{
     action: testPremiumImageModelsAction,
   },
   {
+    key: "fal-imagen-scan",
+    label: "fal.ai · scansione endpoint Imagen",
+    hint: "Prova tutti gli ID Imagen candidati (fal cambia spesso). Zero costo.",
+    action: testImagenEndpointsAction,
+  },
+  {
     key: "creatomate",
     label: "Creatomate (grafiche e video da template)",
     hint: "GET /v2/templates?limit=1. Zero credito.",
@@ -59,6 +72,7 @@ export function DiagnosticaClient() {
     gemini: null,
     fal: null,
     "fal-premium": null,
+    "fal-imagen-scan": null,
     creatomate: null,
     storage: null,
   });

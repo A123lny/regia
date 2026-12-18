@@ -284,10 +284,12 @@ export async function startFalVideoAction(input: {
   // Mercedes) anche se nel prompt diciamo "no logos". Appendiamo esplicito
   // un filtro anti-brand in inglese che il modello rispetta meglio della
   // negazione generica. Idempotente: skip se gia' presente.
-  // Wording esatto richiesto dall'Owner (ripetizione round 17-12-26):
-  // "unbranded generic car, no logos, no brand badges" + estensione nostra.
+  // Wording esatto richiesto dall'Owner (round 18-12-26):
+  // "generic unbranded car, no logos, no badges, no recognizable
+  // manufacturer design" + esplicito elenco marchi noti per contrastare
+  // la tendenza di Veo/Kling a riprodurre BMW grille / Mercedes star.
   const ANTI_BRAND_SUFFIX =
-    "Unbranded generic car, no logos, no brand badges, no real car brands, no license plates, no readable text.";
+    "Generic unbranded car, no logos, no badges, no recognizable manufacturer design. No BMW, no Mercedes, no Audi, no Volkswagen, no real car brands, no license plates, no readable text.";
   if (!prompt.toLowerCase().includes("unbranded")) {
     prompt = `${prompt.trim()} ${ANTI_BRAND_SUFFIX}`.trim();
   }

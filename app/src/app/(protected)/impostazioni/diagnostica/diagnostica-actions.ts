@@ -222,6 +222,68 @@ export async function testStorageAction(): Promise<DiagResult> {
 // disattivata (timeout 50s cronici in serverless Vercel). Vedi
 // media-picker.tsx per il ragionamento sulla dismissione.
 
+// ─────────────────────────────────────────── fal.ai — ricerca endpoint Imagen
+// Testa in sequenza una lista di endpoint ID candidati per Imagen 4 Ultra:
+// fal.ai periodicamente rinomina i modelli Google (es. /preview/ultra → /ultra).
+// Ritorna il primo ID che risponde 404 (= auth OK, model path valido).
+// Zero costo (GET status dummy requestId).
+export async function testImagenEndpointsAction(): Promise<DiagResult> {
+  await requireOwner();
+  const key = process.env["FAL_KEY"];
+  if (!key || !key.trim()) {
+    return { ok: false, message: "Chiave fal.ai non impostata (FAL_KEY)." };
+  }
+  // Ordine di preferenza: dall'ID originale al più nuovo possibile.
+  const CANDIDATES = [
+    "fal-ai/imagen4/preview/ultra",
+    "fal-ai/imagen4/ultra",
+    "fal-ai/imagen-4-ultra",
+    "fal-ai/imagen-4/ultra",
+    "fal-ai/imagen4",
+    "fal-ai/imagen-4",
+    "fal-ai/imagen4/preview",
+    "fal-ai/imagen-4/preview",
+  ];
+  const dummyId = "00000000-0000-0000-0000-000000000000";
+  const results: string[] = [];
+  let firstWorking: string | null = null;
+  for (const modelId of CANDIDATES) {
+    try {
+      const res = await fetch(
+        `https://queue.fal.run/${modelId}/requests/${dummyId}/status`,
+        {
+          method: "GET",
+          headers: { Authorization: `Key ${key}` },
+          signal: AbortSignal.timeout(8_000),
+        },
+      );
+      const bodyText = await res.text().catch(() => "");
+      const lower = bodyText.toLowerCase();
+      if (lower.includes("application") && lower.includes("not found")) {
+        results.push(`✗ ${modelId}`);
+      } else if (res.status === 404) {
+        results.push(`✓ ${modelId} (funzionante!)`);
+        if (!firstWorking) firstWorking = modelId;
+      } else if (res.status === 401 || res.status === 403) {
+        results.push(`✗ ${modelId}: auth negata ${res.status}`);
+      } else {
+        results.push(`~ ${modelId}: status ${res.status}`);
+      }
+    } catch (err) {
+      results.push(
+        `✗ ${modelId}: ${err instanceof Error ? err.message.slice(0, 50) : "errore"}`,
+      );
+    }
+  }
+  const header = firstWorking
+    ? `✓ Endpoint Imagen funzionante trovato: ${firstWorking}\nAggiorna fal-config.ts FAL_FINISH_MODEL_BY_KEY.photo con questo valore.\n\n`
+    : "✗ Nessun endpoint Imagen funzionante tra i candidati testati.\nControlla la pagina del modello su fal.ai/models per il nuovo ID.\n\n";
+  return {
+    ok: !!firstWorking,
+    message: header + results.join("\n"),
+  };
+}
+
 // ─────────────────────────────────────────── fal.ai — modelli premium FASE 2
 // Verifica che gli endpoint ID dei tre modelli premium siano VALIDI (cioe'
 // che l'app fal.ai li esponga / l'account abbia accesso). Usa lo stesso

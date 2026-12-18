@@ -175,15 +175,19 @@ export async function composePromptFromDraft(input: {
   const forbiddenBit =
     allForbidden.length > 0 ? `Avoid imagery suggesting: ${allForbidden.join(", ")}.` : "";
 
+  // Anti-brand rafforzato (Blocco AN round 3): oltre al generico "no logos",
+  // elenchiamo ESPLICITAMENTE i marchi auto noti perche' FLUX/Nano tendono
+  // a riprodurre la "double kidney grille" BMW anche quando chiediamo "no
+  // logos" semplice. Il wording richiesto da Andrea.
   const parts: string[] = [
     styleBit,
     `Subject: ${subject}`,
     brand?.color ? `Dominant color palette: ${brand.color}` : "",
     `Composition suited to ${FAL_SIZE_BY_CHANNEL[input.channel].label}`,
-    // Vincoli negativi forti - niente scritte né segnaletica né loghi finti,
-    // ne' marchi di auto/prodotti riconoscibili (Veo/FLUX tendono a
-    // "completare" con BMW/Mercedes/Coca-Cola se non glielo vietiamo).
-    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags, no license plates, generic unbranded vehicles and products only, no real car brand, no badges",
+    // Vincoli negativi forti - niente scritte, loghi, marchi di auto.
+    "No text, no letters, no words, no logos, no signage, no brand names, no watermark, no storefront names, no price tags, no license plates",
+    // Wording esatto richiesto Andrea:
+    "Generic unbranded car, no logos, no badges, no recognizable manufacturer design. No BMW double kidney grille, no Mercedes star, no Audi rings, no Volkswagen VW emblem.",
     forbiddenBit.replace(/\.$/, ""),
   ];
 
