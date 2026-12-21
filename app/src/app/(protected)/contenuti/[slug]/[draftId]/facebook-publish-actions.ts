@@ -92,6 +92,14 @@ export async function linkDraftToExistingFacebookPostAction(input: {
       error: `La bozza e' gia' collegata al post ${draft.publishedPlatformPostId}.`,
     };
   }
+  // Workflow gate: solo bozze in stato "pronto a pubblicare" (approved o
+  // scheduled). Impedisce di collegare bozze draft/rejected o gia' published.
+  if (draft.status !== "approved" && draft.status !== "scheduled") {
+    return {
+      ok: false,
+      error: `La bozza e' in stato ${draft.status}, non collegabile a un post Facebook.`,
+    };
+  }
   const brand = await getBrandById(session.organizationId, draft.brandId);
   if (!brand) return { ok: false, error: "Marchio non trovato." };
   const accounts = await listBrandSocialAccounts(session.organizationId, brand.id);
@@ -101,8 +109,8 @@ export async function linkDraftToExistingFacebookPostAction(input: {
   if (!pageToken || !pageId) {
     return { ok: false, error: "Pagina Facebook non collegata al marchio." };
   }
-  // Safety check: l'id deve iniziare con il page_id, altrimenti e' di
-  // un'altra Pagina. Previene errore di copia-incolla cross-brand.
+  // Safety check 1 (pagina): l'id deve iniziare con il page_id del brand.
+  // Previene errori cross-brand su Pagina altrui.
   if (!cleanPostId.startsWith(pageId + "_")) {
     return {
       ok: false,
@@ -121,6 +129,44 @@ export async function linkDraftToExistingFacebookPostAction(input: {
       ok: false,
       error: `Meta non riconosce questo post: ${err instanceof Error ? err.message : String(err)}`,
     };
+  }
+
+  // Safety check 2 (contenuto): il post FB deve essere "lo stesso" della
+  // bozza, non un altro post della Pagina. Altrimenti il bottone "Elimina da
+  // Facebook" piu' tardi cancellerebbe un post non correlato. Richiediamo:
+  //   a) created_time > approved_at (il post FB e' posteriore all'approvazione)
+  //   b) match del testo: i primi 40 caratteri non-whitespace del testo bozza
+  //      devono comparire nel message FB (foto senza caption → message null, in
+  //      quel caso saltiamo il check b).
+  if (!draft.approvedAt) {
+    return {
+      ok: false,
+      error: "La bozza non ha una data di approvazione: collegamento non sicuro.",
+    };
+  }
+  if (info.createdTime) {
+    const createdMs = Date.parse(info.createdTime);
+    const approvedMs = Date.parse(draft.approvedAt);
+    if (Number.isFinite(createdMs) && Number.isFinite(approvedMs) && createdMs < approvedMs) {
+      return {
+        ok: false,
+        error: `Il post FB (${info.createdTime}) e' precedente all'approvazione della bozza (${draft.approvedAt}): sembra un post diverso.`,
+      };
+    }
+  }
+  if (info.message) {
+    const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+    const expected = normalize(draft.generatedText || draft.themeInput || "").slice(0, 40);
+    if (expected.length >= 10) {
+      const actual = normalize(info.message);
+      if (!actual.includes(expected)) {
+        return {
+          ok: false,
+          error:
+            "Il testo del post FB non corrisponde al testo della bozza (primi 40 caratteri): sembra un post diverso. Verifica il post_id.",
+        };
+      }
+    }
   }
 
   await markDraftFacebookOutcome({
