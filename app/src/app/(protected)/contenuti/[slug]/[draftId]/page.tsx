@@ -102,20 +102,20 @@ export default async function DraftDetailPage({
     draftId,
   ).catch(() => []);
 
-  // Blocco AO: verifica collegamento Facebook del brand (per pannello
-  // "Pubblica ora").
-  const facebookConnected = draft.brandId
-    ? await listBrandSocialAccounts(session.organizationId, draft.brandId)
-        .then((accs) =>
-          accs.some(
-            (a) =>
-              a.platform === "facebook" &&
-              a.isConnected &&
-              !!a.credentials?.["page_access_token"],
-          ),
-        )
-        .catch(() => false)
-    : false;
+  // Blocco AO: verifica collegamento Facebook/Instagram del brand (per
+  // pannello "Pubblica ora" + indicatore canali destinazione).
+  const socialAccounts = draft.brandId
+    ? await listBrandSocialAccounts(session.organizationId, draft.brandId).catch(() => [])
+    : [];
+  const facebookConnected = socialAccounts.some(
+    (a) =>
+      a.platform === "facebook" &&
+      a.isConnected &&
+      !!a.credentials?.["page_access_token"],
+  );
+  const instagramConnected = socialAccounts.some(
+    (a) => a.platform === "instagram" && a.isConnected,
+  );
 
   // Immagine allegata + libreria disponibile per il picker.
   // Plus: ultimo job video fal (per mostrare lo stato "in elaborazione"
@@ -198,8 +198,16 @@ export default async function DraftDetailPage({
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Contenuti
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={draft.status} />
+          {brand?.testModeEnabled && (
+            <span
+              className="inline-flex items-center rounded-full border-2 border-amber-500 bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-amber-950"
+              title="Modalità test attiva per questo marchio: le pubblicazioni Facebook sono con published=false, Instagram simulato."
+            >
+              TEST
+            </span>
+          )}
           <h1 className="font-serif text-2xl font-semibold text-text">{draft.themeInput}</h1>
         </div>
       </header>
@@ -281,6 +289,8 @@ export default async function DraftDetailPage({
           brandDisplayName={brand.displayName}
           brandTestMode={brand.testModeEnabled}
           facebookConnected={facebookConnected}
+          instagramConnected={instagramConnected}
+          instagramPublishEnabled={brand.instagramPublishEnabled}
           publishedPlatformPostId={draft.publishedPlatformPostId}
           publishedPermalinkUrl={draft.publishedPermalinkUrl}
           publishErrorCode={draft.publishErrorCode}

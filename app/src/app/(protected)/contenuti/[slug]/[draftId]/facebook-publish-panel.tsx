@@ -20,6 +20,8 @@ type Props = {
   brandDisplayName: string;
   brandTestMode: boolean;
   facebookConnected: boolean;
+  instagramConnected: boolean;
+  instagramPublishEnabled: boolean;
   publishedPlatformPostId: string | null;
   publishedPermalinkUrl: string | null;
   publishErrorCode: string | null;
@@ -139,6 +141,40 @@ export function FacebookPublishPanel(props: Props) {
       {!props.facebookConnected && (
         <div className="mb-3 rounded-md border border-danger/30 bg-danger/10 p-2 text-xs text-danger">
           Pagina Facebook non collegata al marchio. Collegala in Impostazioni → Account social.
+        </div>
+      )}
+
+      {/* Canali destinazione: cosa esce DAVVERO al clic "Pubblica ora" */}
+      {props.facebookConnected && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+          <span>Canali destinazione:</span>
+          <span
+            className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium"
+            style={{ borderColor: "#1877F2", color: "#1877F2" }}
+          >
+            <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: "#1877F2" }} />
+            Facebook
+          </span>
+          {props.instagramPublishEnabled && props.instagramConnected ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-pink-500 px-1.5 py-0.5 font-medium text-pink-700 dark:text-pink-400">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-pink-500" />
+              Instagram
+            </span>
+          ) : props.instagramPublishEnabled && !props.instagramConnected ? (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-pink-400/60 px-1.5 py-0.5 text-pink-700/70 dark:text-pink-400/70"
+              title="IG attivato per il marchio ma account non collegato"
+            >
+              Instagram (da collegare)
+            </span>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-1.5 py-0.5 text-text-muted/60"
+              title="Attivabile in Marchi → Modifica → Pubblica anche su Instagram"
+            >
+              Instagram (spento)
+            </span>
+          )}
         </div>
       )}
 

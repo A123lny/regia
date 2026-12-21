@@ -423,6 +423,9 @@ function BrandFormDialog({
   const [address, setAddress] = useState(brand?.address ?? "");
   const [phone, setPhone] = useState(brand?.phone ?? "");
   const [testModeEnabled, setTestModeEnabled] = useState(brand?.testModeEnabled ?? false);
+  const [instagramPublishEnabled, setInstagramPublishEnabled] = useState(
+    brand?.instagramPublishEnabled ?? false,
+  );
   const [openingHours, setOpeningHours] = useState<
     import("@/modules/m02-brand/public").OpeningHours | null
   >(brand?.openingHours ?? null);
@@ -495,6 +498,7 @@ function BrandFormDialog({
           address: address.trim() || null,
           phone: phone.trim() || null,
           testModeEnabled,
+          instagramPublishEnabled,
           openingHours,
         });
       }
@@ -769,6 +773,37 @@ function BrandFormDialog({
               </label>
             </div>
           )}
+
+          {/* Blocco AO: toggle "Pubblica anche su Instagram". Separato dal
+              test mode: oggi vogliamo FB attivo, IG preparato ma spento. */}
+          {mode === "edit" && brand && (
+            <div className="rounded-md border-2 border-pink-400/50 bg-pink-50 p-3 dark:bg-pink-500/5">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={instagramPublishEnabled}
+                  onChange={(e) => setInstagramPublishEnabled(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-pink-500"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-pink-900 dark:text-pink-200">
+                    Pubblica anche su Instagram
+                    {instagramPublishEnabled && (
+                      <span className="inline-flex items-center rounded-full bg-pink-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-pink-950">
+                        IG attivo
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-pink-900/80 dark:text-pink-200/70">
+                    Spento di default: oggi stiamo testando solo Facebook. Quando lo accendi, se
+                    l&apos;account IG Business &egrave; collegato in Impostazioni &rarr; Account
+                    social, la pubblicazione uscir&agrave; anche su Instagram (via container{" "}
+                    <code>/{"{ig-user-id}"}/media</code> + <code>/media_publish</code>).
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
           {mode === "create" && (
             <div className="rounded-md border border-border bg-surface-muted/40 p-3">
               <div className="mb-2 flex items-center justify-between">
@@ -895,7 +930,20 @@ function BrandLogoUploader({
         <span className="text-[10px] text-text-muted">PNG · JPEG · WebP · SVG · max 2MB</span>
       </div>
       <div className="flex items-center gap-3">
-        <BrandLogo logoUrl={currentLogoUrl} name={brand.displayName} size="xl" rounded="md" />
+        {/* Preview con sfondo a griglia trasparenza + fondo brand per
+            vedere se il PNG è davvero trasparente (clip sul brand color
+            nello Spot rivela subito un PNG con sfondo pieno). */}
+        <div
+          className="rounded-md p-2"
+          style={{
+            backgroundImage:
+              "linear-gradient(45deg, #ddd 25%, transparent 25%), linear-gradient(-45deg, #ddd 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ddd 75%), linear-gradient(-45deg, transparent 75%, #ddd 75%)",
+            backgroundSize: "12px 12px",
+            backgroundPosition: "0 0, 0 6px, 6px -6px, -6px 0px",
+          }}
+        >
+          <BrandLogo logoUrl={currentLogoUrl} name={brand.displayName} size="xl" rounded="md" />
+        </div>
         <div className="flex-1 space-y-2">
           <label
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:border-primary/40 ${
@@ -926,6 +974,10 @@ function BrandLogoUploader({
               <Trash2 className="h-3.5 w-3.5" /> Rimuovi
             </button>
           )}
+          <p className="text-[10px] leading-snug text-text-muted">
+            Consigliato: <strong>PNG trasparente</strong> quadrato &ge;512&times;512. Niente
+            sfondo bianco: lo useremo anche nello Spot chiusura sopra il colore del marchio.
+          </p>
         </div>
       </div>
     </div>

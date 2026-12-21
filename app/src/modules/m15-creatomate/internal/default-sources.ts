@@ -999,6 +999,26 @@ export function spot15sPremiumSource(
     closingEnd: 15,
   };
 
+  // Round 5 fix: backdrop brand.color a tutta pagina su track 0 sotto i
+  // bg_i. Serve a evitare bordi neri su scene con immagini ad aspect
+  // ratio diverso (es. quadrata 1:1 su canvas 9:16): se fit:cover fallisce
+  // o l'immagine ha trasparenza, il brand color riempie invece del nero.
+  elements.push({
+    name: "spot_backdrop",
+    type: "shape",
+    track: 0,
+    time: 0,
+    duration: SCENE.closingEnd,
+    x_anchor: "0%",
+    y_anchor: "0%",
+    x: "0%",
+    y: "0%",
+    width: "100%",
+    height: "100%",
+    fill_color: brand.color,
+    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+  });
+
   // ─── Backround media stream (track 1): clip in sequenza con overlap ──
   // Usiamo i clip disponibili ruotandoli. L'ultima scena (closing) ha
   // sfondo colorato del brand con fade-in del logo sopra, niente media.
@@ -1169,21 +1189,19 @@ export function spot15sPremiumSource(
     fill_color: "rgba(0,0,0,0.5)",
     path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
   });
-  // Badge prezzo in alto a destra. Round 2 fix: il badge era VUOTO perche'
-  // text_wrap: false con priceOrOffer lunghi tipo "Cambio gomme 50 € —
-  // deposito delle estive incluso" faceva overflow e Creatomate nascondeva
-  // il testo. Soluzione:
-  //  - Dividiamo priceOrOffer su "—"/"-" "·" : il pezzo SHORT (prezzo
-  //    monetario tipo "50 €") va in badge, il RESTO va nel subtitle.
-  //  - Box piu' alto (14%) e text_wrap: true + min 22px per sicurezza.
+  // Badge prezzo in alto a destra. Round 5 fix: il badge continuava a
+  // uscire VUOTO anche dopo round 2. Il round 2 splittava priceOrOffer su
+  // "—"/"-"/"·" ma con regex che consumava il separatore → se Andrea
+  // scriveva "50 €" era ok, ma "- 50 €" o "·50€" diventava badge vuoto
+  // (head="" → fallback a slice(0,30) ma la stringa originale e' corta
+  // e il test_wrap:true su 46% con min 22px andava comunque in overflow
+  // per font Bricolage/Montserrat con glyph €). Soluzione:
+  //   1) niente split: tutto il priceOrOffer va nel badge intero;
+  //   2) font Inter (sans-serif completo, buon supporto €$£¥%);
+  //   3) min 18px per forzare il fit su qualsiasi lunghezza <=40 char;
+  //   4) la "coda" diventa semplicemente irrilevante: 40 char al massimo.
   if (draft.priceOrOffer) {
-    const splitPrice = (() => {
-      const parts = draft.priceOrOffer.split(/\s*[—–\-·|]\s*/, 2);
-      const head = (parts[0] ?? "").trim();
-      const tail = (parts[1] ?? "").trim();
-      return { head, tail };
-    })();
-    const badgeText = splitPrice.head || draft.priceOrOffer.slice(0, 30);
+    const badgeText = draft.priceOrOffer.trim().slice(0, 40);
     elements.push({
       name: "price_badge_bg",
       type: "shape",
@@ -1224,50 +1242,18 @@ export function spot15sPremiumSource(
       width: "46%",
       height: "14%",
       fill_color: "#ffffff",
-      font_family: brandFont,
+      // Round 5: font Inter per garantire glyph € $ £ ¥ % su qualsiasi brand.
+      font_family: "Inter",
       font_weight: "800",
       font_size: "72px",
-      font_size_minimum: "22px",
-      font_size_maximum: "80px",
+      font_size_minimum: "18px",
+      font_size_maximum: "88px",
       line_height: "100%",
       text_wrap: true,
       horizontal_alignment: "center",
       vertical_alignment: "50%",
       text: badgeText,
     });
-    // Se c'era una "coda" (es. "deposito delle estive incluso") la
-    // passiamo al subtitle sotto con un marker speciale che lo fa
-    // apparire in primo piano. Vedi offer_subtitle sotto.
-    if (splitPrice.tail) {
-      // Memorizzo in draft.body prefisso solo se vuoto: altrimenti il
-      // body della bozza ha precedenza (gia' presente).
-      // In pratica lascio sotto il body originale; il tail del prezzo
-      // lo mostriamo come "offer_subtitle_tail" sopra il subtitle.
-      elements.push({
-        name: "offer_subtitle_tail",
-        type: "text",
-        track: 5,
-        time: SCENE.offerStart + 0.2,
-        duration: SCENE.offerEnd - SCENE.offerStart - 0.2,
-        x_anchor: "100%",
-        y_anchor: "0%",
-        x: "95%",
-        y: "23%",
-        width: "46%",
-        height: "6%",
-        fill_color: "#ffffff",
-        font_family: "Inter",
-        font_weight: "600",
-        font_size: "32px",
-        font_size_minimum: "18px",
-        font_size_maximum: "36px",
-        line_height: "110%",
-        text_wrap: true,
-        horizontal_alignment: "right",
-        vertical_alignment: "0%",
-        text: splitPrice.tail.slice(0, 80),
-      });
-    }
   }
   // Sottotitolo offerta: fino a 3 righe con auto-fit.
   elements.push({
@@ -1468,8 +1454,13 @@ export function spot15sPremiumSource(
       ],
     });
   }
-  // CTA pulsante — ridisegno aggressivo: pill bianca grande + testo
-  // brand.color molto grosso (prima era "minuscolo" per Andrea).
+  // Round 5: CTA pill ARROTONDATA (SVG path con corner radius 15% per
+  // effetto capsula) + shadow per profondita' + pulse animation discreto
+  // (scale 1.0→1.04→1.0 ogni 1.4s) per chiamare all'azione.
+  // Path pill: rettangolo con 4 angoli arrotondati via quadratic bezier.
+  // La "15" % qui approssima height/2 su un rapporto ~80%×13% in 9:16.
+  const PILL_PATH =
+    "M 15 0 L 85 0 Q 100 0 100 50 Q 100 100 85 100 L 15 100 Q 0 100 0 50 Q 0 0 15 0 Z";
   elements.push({
     name: "closing_cta_button_bg",
     type: "shape",
@@ -1483,7 +1474,11 @@ export function spot15sPremiumSource(
     width: "80%",
     height: "13%",
     fill_color: "#ffffff",
-    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
+    path: PILL_PATH,
+    shadow_color: "rgba(0,0,0,0.35)",
+    shadow_blur: "20px",
+    shadow_x: "0px",
+    shadow_y: "8px",
     animations: [
       {
         time: 0,
@@ -1496,6 +1491,18 @@ export function spot15sPremiumSource(
         y_scale_end: 1.0,
       },
       { time: 0, duration: 0.3, easing: "linear", type: "fade" },
+      // Pulse sottile continuo: 4% zoom in/out ogni 1.4s.
+      {
+        time: 0.4,
+        duration: closingDuration - 1.0,
+        easing: "sinusoidal",
+        type: "scale",
+        x_scale: 1.0,
+        y_scale: 1.0,
+        x_scale_end: 1.04,
+        y_scale_end: 1.04,
+        repeat: true,
+      },
     ],
   });
   elements.push({

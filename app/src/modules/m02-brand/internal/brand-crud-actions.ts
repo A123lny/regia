@@ -141,6 +141,7 @@ export async function updateBrand(
     address?: string | null;
     phone?: string | null;
     testModeEnabled?: boolean;
+    instagramPublishEnabled?: boolean;
   },
 ): Promise<Brand> {
   const session = await requireBrandCrud();
@@ -162,6 +163,7 @@ export async function updateBrand(
     address?: string | null;
     phone?: string | null;
     testModeEnabled?: boolean;
+    instagramPublishEnabled?: boolean;
   } = {};
   if (patch.displayName !== undefined) {
     const dn = patch.displayName.trim();
@@ -225,6 +227,12 @@ export async function updateBrand(
   if (patch.testModeEnabled !== undefined) {
     if (patch.testModeEnabled !== current.testModeEnabled) {
       dbPatch.testModeEnabled = patch.testModeEnabled;
+    }
+  }
+  // Blocco AO: toggle "Pubblica anche su Instagram".
+  if (patch.instagramPublishEnabled !== undefined) {
+    if (patch.instagramPublishEnabled !== current.instagramPublishEnabled) {
+      dbPatch.instagramPublishEnabled = patch.instagramPublishEnabled;
     }
   }
   // RN-76 Orari apertura: validazione shape runtime oltre al constraint DB.

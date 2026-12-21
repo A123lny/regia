@@ -25,6 +25,10 @@ export type Brand = {
   // Blocco AM: modalità test pubblicazione. Se true, le publish Facebook
   // usano published=false e IG viene simulato (nessun post reale).
   testModeEnabled: boolean;
+  // Blocco AO: toggle per marchio "Pubblica anche su Instagram". Default
+  // false: oggi stiamo testando solo Facebook e la Pagina Lenny e' nascosta.
+  // Se true E l'account IG e' connesso, la publish uscira' anche su IG.
+  instagramPublishEnabled: boolean;
   isArchived: boolean;
   createdAt: string;
 };
@@ -63,13 +67,14 @@ function rowToBrand(row: any): Brand {
     address: row.address ?? null,
     phone: row.phone ?? null,
     testModeEnabled: Boolean(row.test_mode_enabled),
+    instagramPublishEnabled: Boolean(row.instagram_publish_enabled),
     isArchived: row.is_archived,
     createdAt: row.created_at,
   };
 }
 
 const SELECT_COLS =
-  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, test_mode_enabled, is_archived, created_at";
+  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, test_mode_enabled, instagram_publish_enabled, is_archived, created_at";
 
 /**
  * Tenant-scoped list marchi. Filtri mutuamente esclusivi:
@@ -179,6 +184,7 @@ export type UpdateBrandPatch = {
   address?: string | null;
   phone?: string | null;
   testModeEnabled?: boolean;
+  instagramPublishEnabled?: boolean;
 };
 
 /**
@@ -203,6 +209,8 @@ export async function updateBrandRow(
   if (patch.phone !== undefined) dbPatch["phone"] = patch.phone;
   if (patch.testModeEnabled !== undefined)
     (dbPatch as Record<string, unknown>)["test_mode_enabled"] = patch.testModeEnabled;
+  if (patch.instagramPublishEnabled !== undefined)
+    (dbPatch as Record<string, unknown>)["instagram_publish_enabled"] = patch.instagramPublishEnabled;
   if (patch.openingHours !== undefined) {
     // jsonb può essere null o un oggetto strutturato
     (dbPatch as Record<string, unknown>)["opening_hours"] = patch.openingHours;
