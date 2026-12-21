@@ -40,6 +40,11 @@ export type FacebookPublishResult =
       platformPostId: string;
       permalinkUrl: string | null;
       isTest: boolean;
+      // Blocco AO hotfix: true quando il post e' uscito su Meta MA il
+      // salvataggio locale (status/published_at) e' fallito. La UI mostra
+      // un warning giallo invece di un success verde pieno.
+      savedLocally: boolean;
+      saveWarning?: string;
     }
   | {
       ok: false;
@@ -170,27 +175,80 @@ export async function publishDraftToFacebookCore(input: {
     }
     // markOutcome usa guard "published_platform_post_id IS NULL" per
     // non sovrascrivere un'altra run arrivata prima.
-    const updated = await markDraftFacebookOutcome({
-      draftId: input.draftId,
-      organizationId: input.organizationId,
-      platformPostId: r.platformPostId,
-      permalinkUrl: permalink,
-      isTest,
-    });
-    if (!updated) {
-      // Caso raro: un'altra run ha vinto il write. Non duplichiamo audit.
-      console.warn("[fb-publish] markOutcome returned null (concurrent write?)", {
+    let savedLocally = true;
+    let saveWarning: string | undefined;
+    try {
+      const updated = await markDraftFacebookOutcome({
+        draftId: input.draftId,
+        organizationId: input.organizationId,
+        platformPostId: r.platformPostId,
+        permalinkUrl: permalink,
+        isTest,
+      });
+      if (!updated) {
+        // Caso raro: un'altra run ha vinto il write. Non duplichiamo audit.
+        console.warn("[fb-publish] markOutcome returned null (concurrent write?)", {
+          draftId: input.draftId,
+          platformPostId: r.platformPostId,
+        });
+      } else {
+        await logAuditEvent({
+          organizationId: input.organizationId,
+          actorUserId: input.actorUserId ?? null,
+          actorKind: input.triggeredBy === "cron" ? "system" : "user",
+          action: isTest
+            ? "editorial.draft_published_on_facebook_test"
+            : "editorial.draft_published_on_facebook",
+          target: `brand:${brand.slug}`,
+          details: {
+            draftId: input.draftId,
+            pageId,
+            platformPostId: r.platformPostId,
+            permalinkUrl: permalink,
+            isTest,
+            triggeredBy: input.triggeredBy,
+            hasImage: !!imageUrl,
+            hasVideo: !!videoUrl,
+          },
+        });
+      }
+    } catch (saveErr) {
+      // Meta ha accettato il post, ma il salvataggio locale e' fallito.
+      // NON e' un fallimento di pubblicazione — e' una desincronia.
+      // Fallback: proviamo un save-light (solo id/permalink, no status) in
+      // modo da registrare il platformPostId e prevenire doppia pubblicazione
+      // al prossimo tentativo. Audit evento dedicato per log forensico.
+      savedLocally = false;
+      saveWarning = saveErr instanceof Error ? saveErr.message : String(saveErr);
+      console.error("[fb-publish] META OK BUT LOCAL SAVE FAILED", {
         draftId: input.draftId,
         platformPostId: r.platformPostId,
+        permalink,
+        saveWarning,
       });
-    } else {
+      try {
+        await markDraftFacebookOutcome({
+          draftId: input.draftId,
+          organizationId: input.organizationId,
+          platformPostId: r.platformPostId,
+          permalinkUrl: permalink,
+          isTest,
+          skipStatusChange: true,
+          errorMessage: `Pubblicato su Facebook (${r.platformPostId}) ma salvataggio status locale fallito: ${saveWarning}`,
+        });
+      } catch (lightErr) {
+        // Anche il save-light e' fallito: possiamo solo loggare, e segnalare
+        // alla UI. L'audit event sotto conserva la prova forense.
+        console.error("[fb-publish] FALLBACK SAVE-LIGHT ALSO FAILED", {
+          draftId: input.draftId,
+          err: lightErr instanceof Error ? lightErr.message : String(lightErr),
+        });
+      }
       await logAuditEvent({
         organizationId: input.organizationId,
         actorUserId: input.actorUserId ?? null,
         actorKind: input.triggeredBy === "cron" ? "system" : "user",
-        action: isTest
-          ? "editorial.draft_published_on_facebook_test"
-          : "editorial.draft_published_on_facebook",
+        action: "editorial.draft_facebook_publish_save_failed",
         target: `brand:${brand.slug}`,
         details: {
           draftId: input.draftId,
@@ -198,9 +256,8 @@ export async function publishDraftToFacebookCore(input: {
           platformPostId: r.platformPostId,
           permalinkUrl: permalink,
           isTest,
+          saveWarning,
           triggeredBy: input.triggeredBy,
-          hasImage: !!imageUrl,
-          hasVideo: !!videoUrl,
         },
       });
     }
@@ -208,8 +265,16 @@ export async function publishDraftToFacebookCore(input: {
       draftId: input.draftId,
       platformPostId: r.platformPostId,
       isTest,
+      savedLocally,
     });
-    return { ok: true, platformPostId: r.platformPostId, permalinkUrl: permalink, isTest };
+    return {
+      ok: true,
+      platformPostId: r.platformPostId,
+      permalinkUrl: permalink,
+      isTest,
+      savedLocally,
+      ...(saveWarning ? { saveWarning } : {}),
+    };
   } catch (err) {
     const code = err instanceof MetaOauthError ? String(err.status) : "0";
     const message = err instanceof Error ? err.message : "Errore Meta sconosciuto.";

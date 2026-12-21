@@ -513,6 +513,11 @@ export async function markDraftFacebookOutcome(input: {
   isTest?: boolean;
   errorCode?: string;
   errorMessage?: string;
+  // Blocco AO hotfix: fallback save-light. Se true e c'e' platformPostId,
+  // salviamo id/permalink/in_test SENZA toccare status/published_at. Usato
+  // quando il write "pulito" ha violato un invariant e serve almeno
+  // registrare che Meta ha ricevuto il post, per evitare doppia pubblicazione.
+  skipStatusChange?: boolean;
 }): Promise<ContentDraft | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
@@ -521,12 +526,20 @@ export async function markDraftFacebookOutcome(input: {
     patch["published_platform_post_id"] = input.platformPostId;
     patch["published_permalink_url"] = input.permalinkUrl ?? null;
     patch["published_in_test"] = !!input.isTest;
-    patch["publish_error_code"] = null;
-    patch["publish_error_message"] = null;
+    // Se abbiamo un errorMessage insieme a platformPostId, e' un save-light
+    // fallback: tenerlo per debug UI. Altrimenti reset normale.
+    if (input.errorMessage) {
+      patch["publish_error_code"] = input.errorCode ?? null;
+      patch["publish_error_message"] = input.errorMessage;
+    } else {
+      patch["publish_error_code"] = null;
+      patch["publish_error_message"] = null;
+    }
     // In modalità test manteniamo lo status corrente (approved/scheduled)
-    // perche' il post NON e' pubblico. Solo il publishing REALE
-    // transita a 'published'.
-    if (!input.isTest) {
+    // perche' il post NON e' pubblico. Solo il publishing REALE transita
+    // a 'published'. Nel fallback save-light (skipStatusChange) lo lasciamo
+    // all'eventuale valore corrente per non violare invarianti.
+    if (!input.isTest && !input.skipStatusChange) {
       patch["status"] = "published";
       patch["published_at"] = new Date().toISOString();
     }

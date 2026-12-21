@@ -1,6 +1,8 @@
 // RS-3 RF-3.5: CHECK constraint su content_drafts per stati scheduled/published.
 // - schedule_has_timestamp: status='scheduled' → scheduled_at NOT NULL
-// - publish_has_timestamp: status='published' → published_at + scheduled_at NOT NULL
+// - publish_has_timestamp: status='published' → published_at NOT NULL
+//   (scheduled_at opzionale: pubblicazione istantanea senza schedule e' legittima,
+//   es. Blocco AO "Pubblica ora" da bozza approved).
 // - schedule_after_approve: scheduled_at deve essere > approved_at
 import { describe, it, expect, beforeAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
@@ -80,6 +82,34 @@ describe("content_drafts: CHECK invariants su scheduling (RS-3, RF-3.5)", () => 
     });
     expect(res.error).not.toBeNull();
     expect(res.error?.message.toLowerCase()).toMatch(/publish_has_timestamp|check/);
+  });
+
+  // Blocco AO: pubblicazione istantanea senza schedule (Pubblica ora da bozza approved).
+  it("publish_has_timestamp: INSERT status='published' con published_at ma scheduled_at NULL passa", async () => {
+    const approvedAt = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const res = await admin
+      .from("content_drafts")
+      .insert({
+        organization_id: orgId,
+        brand_id: brandId,
+        channel: "social",
+        theme_input: "test publish instant",
+        generated_text: "testo",
+        prompt_version: "v1",
+        model_used: "m",
+        tokens_in: 0,
+        tokens_out: 0,
+        cost_usd: 0,
+        latency_ms: 0,
+        status: "published",
+        approved_at: approvedAt.toISOString(),
+        scheduled_at: null,
+        published_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+    expect(res.error).toBeNull();
+    expect(res.data).toBeTruthy();
   });
 
   it("schedule_after_approve: scheduled_at prima di approved_at fallisce", async () => {

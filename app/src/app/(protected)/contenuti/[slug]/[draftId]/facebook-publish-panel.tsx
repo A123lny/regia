@@ -6,10 +6,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Send, Trash2, ExternalLink, AlertCircle, Check } from "lucide-react";
+import { Loader2, Send, Trash2, ExternalLink, AlertCircle, Check, Link2 } from "lucide-react";
 import {
   publishDraftToFacebookNowAction,
   deleteFacebookPostOfDraftAction,
+  linkDraftToExistingFacebookPostAction,
   type FacebookPublishResult,
 } from "./facebook-publish-actions";
 
@@ -30,19 +31,32 @@ export function FacebookPublishPanel(props: Props) {
   const router = useRouter();
   const [lastResult, setLastResult] = useState<FacebookPublishResult | null>(null);
   const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
+  const [linkInput, setLinkInput] = useState("");
+  const [linkStatus, setLinkStatus] = useState<string | null>(null);
+  const [showLinkForm, setShowLinkForm] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const canPublish =
     (props.status === "approved" || props.status === "scheduled") &&
     props.facebookConnected;
   const hasPublished = !!props.publishedPlatformPostId;
+  // Mostra il recovery link se c'e' un errore di pubblicazione e non abbiamo
+  // ancora salvato un post_id: possibile Meta OK + save fallito.
+  const canRecover =
+    !hasPublished &&
+    !!props.publishErrorMessage &&
+    props.facebookConnected &&
+    (props.status === "approved" || props.status === "scheduled");
 
   function publish() {
     setLastResult(null);
     setDeleteStatus(null);
+    setLinkStatus(null);
     startTransition(async () => {
       const r = await publishDraftToFacebookNowAction({ draftId: props.draftId });
       setLastResult(r);
+      // Refresh sia su successo pieno sia su "Meta OK + save fallito": in
+      // entrambi i casi lo stato DB e' cambiato (platformPostId salvato).
       if (r.ok) router.refresh();
     });
   }
@@ -56,7 +70,29 @@ export function FacebookPublishPanel(props: Props) {
     });
   }
 
-  if (!canPublish && !hasPublished && !props.publishErrorMessage) {
+  function linkExisting() {
+    const cleaned = linkInput.trim();
+    if (!cleaned) {
+      setLinkStatus("✗ Inserisci il post_id FB nel formato {page_id}_{status_id}.");
+      return;
+    }
+    setLinkStatus("⏳ verifica su Meta…");
+    startTransition(async () => {
+      const r = await linkDraftToExistingFacebookPostAction({
+        draftId: props.draftId,
+        platformPostId: cleaned,
+      });
+      if (r.ok) {
+        setLinkStatus("✓ collegato");
+        setShowLinkForm(false);
+        router.refresh();
+      } else {
+        setLinkStatus(`✗ ${r.error ?? ""}`);
+      }
+    });
+  }
+
+  if (!canPublish && !hasPublished && !props.publishErrorMessage && !canRecover) {
     // Niente da mostrare qui.
     return null;
   }
@@ -117,7 +153,7 @@ export function FacebookPublishPanel(props: Props) {
       {/* Esito ultima pubblicazione */}
       {lastResult && (
         <div className="mb-3">
-          {lastResult.ok ? (
+          {lastResult.ok && lastResult.savedLocally ? (
             <div className="flex items-start gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div>
@@ -138,13 +174,41 @@ export function FacebookPublishPanel(props: Props) {
                 )}
               </div>
             </div>
+          ) : lastResult.ok && !lastResult.savedLocally ? (
+            <div className="flex items-start gap-2 rounded-md border border-amber-400/50 bg-amber-100/60 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div>
+                <strong>Pubblicato su Facebook</strong>{lastResult.isTest ? " (TEST)" : ""}
+                , <strong>ma salvataggio esito fallito.</strong> ID{" "}
+                <code>{lastResult.platformPostId}</code>
+                {lastResult.permalinkUrl && (
+                  <>
+                    {" · "}
+                    <a
+                      href={lastResult.permalinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      Vedi su Facebook
+                    </a>
+                  </>
+                )}
+                {lastResult.saveWarning && (
+                  <div className="mt-1 opacity-75">Dettaglio: {lastResult.saveWarning}</div>
+                )}
+                <div className="mt-1 opacity-75">
+                  Il post non verr&agrave; ri-pubblicato: il post_id &egrave; registrato come fallback.
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div>
                 <strong>Pubblicazione rifiutata.</strong>{" "}
-                {lastResult.errorCode && <code>[{lastResult.errorCode}] </code>}
-                {lastResult.errorMessage}
+                {!lastResult.ok && lastResult.errorCode && <code>[{lastResult.errorCode}] </code>}
+                {!lastResult.ok && lastResult.errorMessage}
               </div>
             </div>
           )}
@@ -184,6 +248,60 @@ export function FacebookPublishPanel(props: Props) {
             {props.publishErrorCode && <code>[{props.publishErrorCode}] </code>}
             {props.publishErrorMessage}
           </div>
+        </div>
+      )}
+
+      {/* Recovery: Meta forse OK ma save fallito, collega a post esistente */}
+      {canRecover && !lastResult && (
+        <div className="mb-3 rounded-md border border-amber-400/50 bg-amber-50/70 px-3 py-2 text-xs dark:bg-amber-500/5">
+          {!showLinkForm ? (
+            <button
+              type="button"
+              onClick={() => setShowLinkForm(true)}
+              className="inline-flex items-center gap-1 font-medium text-amber-900 hover:underline dark:text-amber-200"
+            >
+              <Link2 className="h-3 w-3" />
+              Il post &egrave; uscito su Facebook? Collegalo manualmente
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <div className="text-amber-900 dark:text-amber-200">
+                Apri il post sulla Pagina Facebook, copia l&apos;URL (es.{" "}
+                <code>facebook.com/{"{page}"}/posts/{"{status}"}</code>) e incolla sotto
+                il post_id nel formato <code>{"{page_id}_{status_id}"}</code> (entrambi numerici).
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  placeholder="es. 101234567890_112233445566"
+                  className="flex-1 rounded border border-amber-400/50 bg-white px-2 py-1 font-mono text-[11px] text-text dark:bg-surface"
+                />
+                <button
+                  type="button"
+                  onClick={linkExisting}
+                  disabled={pending}
+                  className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-medium text-amber-950 hover:bg-amber-400 disabled:opacity-50"
+                >
+                  {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
+                  Collega
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLinkForm(false);
+                    setLinkInput("");
+                    setLinkStatus(null);
+                  }}
+                  className="text-[11px] text-muted hover:underline"
+                >
+                  Annulla
+                </button>
+              </div>
+              {linkStatus && <div className="text-[11px]">{linkStatus}</div>}
+            </div>
+          )}
         </div>
       )}
 

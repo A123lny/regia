@@ -14,8 +14,11 @@ import {
   getBrandById,
   listBrandSocialAccounts,
 } from "@/modules/m02-brand/public";
-import { getContentDraft } from "@/modules/m03-editorial/public";
-import { deleteFacebookPost } from "@/lib/meta/publisher";
+import {
+  getContentDraft,
+  markDraftFacebookOutcome,
+} from "@/modules/m03-editorial/public";
+import { deleteFacebookPost, verifyFacebookPostExists } from "@/lib/meta/publisher";
 import {
   publishDraftToFacebookCore,
   type FacebookPublishResult,
@@ -52,6 +55,98 @@ export async function publishDraftToFacebookNowAction(input: {
     }
   }
   return r;
+}
+
+/**
+ * Blocco AO hotfix: recupero bozza pubblicata su Facebook ma non salvata
+ * localmente (es. constraint violation storica). L'utente incolla il
+ * post_id dalla Pagina FB (formato {page_id}_{status_id}); il server
+ * verifica che Meta lo restituisca e che il page token lo veda, poi
+ * salva id+permalink nel content_drafts. Non pubblica nulla, solo link.
+ */
+export async function linkDraftToExistingFacebookPostAction(input: {
+  draftId: string;
+  platformPostId: string;
+}): Promise<{ ok: boolean; error?: string; permalinkUrl?: string | null }> {
+  const session = await getSessionOrRedirect();
+  try {
+    requireCapability(session, "content.publish");
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
+  }
+
+  const cleanPostId = input.platformPostId.trim();
+  if (!cleanPostId || !/^\d+_\d+$/.test(cleanPostId)) {
+    return {
+      ok: false,
+      error:
+        "Formato post_id non valido. Atteso: {page_id}_{status_id} (solo cifre e underscore).",
+    };
+  }
+
+  const draft = await getContentDraft(input.draftId, session.organizationId);
+  if (!draft) return { ok: false, error: "Bozza non trovata." };
+  if (draft.publishedPlatformPostId) {
+    return {
+      ok: false,
+      error: `La bozza e' gia' collegata al post ${draft.publishedPlatformPostId}.`,
+    };
+  }
+  const brand = await getBrandById(session.organizationId, draft.brandId);
+  if (!brand) return { ok: false, error: "Marchio non trovato." };
+  const accounts = await listBrandSocialAccounts(session.organizationId, brand.id);
+  const fb = accounts.find((a) => a.platform === "facebook" && a.isConnected);
+  const pageToken = fb?.credentials?.["page_access_token"] ?? "";
+  const pageId = fb?.credentials?.["page_id"] ?? "";
+  if (!pageToken || !pageId) {
+    return { ok: false, error: "Pagina Facebook non collegata al marchio." };
+  }
+  // Safety check: l'id deve iniziare con il page_id, altrimenti e' di
+  // un'altra Pagina. Previene errore di copia-incolla cross-brand.
+  if (!cleanPostId.startsWith(pageId + "_")) {
+    return {
+      ok: false,
+      error: `Il post_id non appartiene alla Pagina collegata al marchio (atteso prefisso ${pageId}_).`,
+    };
+  }
+
+  let info;
+  try {
+    info = await verifyFacebookPostExists({
+      platformPostId: cleanPostId,
+      pageAccessToken: pageToken,
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Meta non riconosce questo post: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  await markDraftFacebookOutcome({
+    draftId: input.draftId,
+    organizationId: session.organizationId,
+    platformPostId: cleanPostId,
+    permalinkUrl: info.permalinkUrl,
+    isTest: brand.testModeEnabled === true,
+  });
+  await logAuditEvent({
+    organizationId: session.organizationId,
+    actorUserId: session.userId,
+    actorKind: "user",
+    action: "editorial.draft_facebook_post_linked_manually",
+    target: `brand:${brand.slug}`,
+    details: {
+      draftId: input.draftId,
+      platformPostId: cleanPostId,
+      permalinkUrl: info.permalinkUrl,
+      fbCreatedTime: info.createdTime,
+      fbMessagePreview: info.message?.slice(0, 120) ?? null,
+    },
+  });
+  revalidatePath(`/contenuti/${brand.slug}/${input.draftId}`);
+  revalidatePath(`/contenuti/${brand.slug}`);
+  return { ok: true, permalinkUrl: info.permalinkUrl };
 }
 
 export async function deleteFacebookPostOfDraftAction(input: {

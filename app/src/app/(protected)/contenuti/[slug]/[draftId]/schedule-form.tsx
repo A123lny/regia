@@ -54,8 +54,9 @@ export function ScheduleDraftForm({ draftId }: { draftId: string }) {
           disabled={pending}
         />
         <p className="text-xs text-text-muted">
-          Il sistema non pubblica automaticamente. Quando arriva il momento, apri la bozza e clicca
-          &quot;Segna come pubblicato&quot;.
+          Se il marchio ha la Pagina Facebook collegata, il sistema pubblica da solo sul feed
+          all&apos;orario scelto. Oggi su piano Vercel Hobby il controllo &egrave; una volta al giorno
+          (ore 03:00). Puoi comunque pubblicare in anticipo con &quot;Pubblica ora&quot; dalla scheda bozza.
         </p>
       </div>
 

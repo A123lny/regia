@@ -237,6 +237,51 @@ export async function getFacebookPostPermalink(input: {
 }
 
 /**
+ * Blocco AO hotfix: verifica che un post FB esista e appartenga alla Page.
+ * Usato dall'azione di "Collega a post esistente" per recuperare manualmente
+ * una bozza quando la pubblicazione e' avvenuta su Meta ma non salvata localmente.
+ * Throw se non raggiungibile (token scaduto, id invalido, cross-page).
+ */
+export async function verifyFacebookPostExists(input: {
+  platformPostId: string;
+  pageAccessToken: string;
+}): Promise<{ permalinkUrl: string | null; message: string | null; createdTime: string | null }> {
+  const url = new URL(`${META_GRAPH_BASE}/${encodeURIComponent(input.platformPostId)}`);
+  url.searchParams.set("fields", "permalink_url,message,created_time");
+  url.searchParams.set("access_token", input.pageAccessToken);
+  const res = await fetch(url.toString(), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = text.slice(0, 500);
+    try {
+      const j = JSON.parse(text) as {
+        error?: { message?: string; code?: number };
+      };
+      if (j.error?.message) {
+        const code = j.error.code !== undefined ? `[code ${j.error.code}] ` : "";
+        msg = `${code}${j.error.message}`;
+      }
+    } catch {
+      // ignore
+    }
+    throw new MetaOauthError(msg, res.status);
+  }
+  const data = JSON.parse(text) as {
+    permalink_url?: string;
+    message?: string;
+    created_time?: string;
+  };
+  return {
+    permalinkUrl: data.permalink_url ?? null,
+    message: data.message ?? null,
+    createdTime: data.created_time ?? null,
+  };
+}
+
+/**
  * Cancella un post Facebook per ID. ATTENZIONE: cancella sia i post
  * published=true sia i draft (published=false). Serve pages_manage_posts.
  */

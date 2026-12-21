@@ -369,9 +369,20 @@ export default async function DraftDetailPage({
       {draft.status === "scheduled" && draft.scheduledAt && (
         <div className="space-y-3">
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
-            <strong>Programmato</strong> per {formatDateTime(draft.scheduledAt)}. Il sistema non
-            pubblica automaticamente: quando avrai pubblicato manualmente sul canale, torna qui e
-            clicca &quot;Segna come pubblicato&quot;.
+            <strong>Programmato</strong> per {formatDateTime(draft.scheduledAt)}.
+            {facebookConnected ? (
+              <>
+                {" "}Facebook pubblica da solo all&apos;orario (controllo giornaliero alle 03:00
+                sul piano Hobby di Vercel). Puoi anticipare con &quot;Pubblica ora&quot; nel
+                riquadro Facebook qui sotto.
+              </>
+            ) : (
+              <>
+                {" "}Pagina Facebook non collegata: la pubblicazione automatica non partir&agrave;.
+                Collega la Pagina in Impostazioni &rarr; Account social, oppure segna la bozza
+                come pubblicata manualmente.
+              </>
+            )}
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <form action={unscheduleContentDraft.bind(null, draft.id)} className="flex-1">
@@ -380,8 +391,8 @@ export default async function DraftDetailPage({
               </Button>
             </form>
             <form action={markContentDraftPublished.bind(null, draft.id)} className="flex-1">
-              <Button type="submit" className="w-full bg-primary text-white hover:bg-primary-hover">
-                <Check className="mr-2 h-4 w-4" /> Segna come pubblicato adesso
+              <Button type="submit" variant="outline" className="w-full">
+                <Check className="mr-2 h-4 w-4" /> Segna manualmente pubblicato
               </Button>
             </form>
           </div>
