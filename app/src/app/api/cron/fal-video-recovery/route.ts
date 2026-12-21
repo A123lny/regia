@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { listPendingFalVideoJobs, completeFalVideoJob } from "@/modules/m04-media/server";
 import { listScheduledDue } from "@/modules/m03-editorial/public";
-import { publishDraftToFacebookCore } from "@/app/(protected)/contenuti/[slug]/[draftId]/facebook-publish-actions";
+import { publishDraftToFacebookCore } from "@/lib/meta/facebook-publish-core";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

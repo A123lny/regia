@@ -22,6 +22,8 @@ export {
   searchArchive,
   // Blocco AO: publisher Facebook.
   markDraftFacebookOutcome,
+  claimDraftForFacebookPublish,
+  releaseDraftFacebookPublishLock,
   listScheduledDue,
 } from "./internal/content-drafts-repo";
 export type { ArchiveSearchInput } from "./internal/content-drafts-repo";

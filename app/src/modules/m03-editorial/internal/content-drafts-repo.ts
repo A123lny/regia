@@ -452,6 +452,52 @@ export async function markPublished(
 }
 
 /**
+ * Blocco AO hardening: claim atomico per prevenire double-publish.
+ * Setta publish_locked_at=NOW() se e solo se:
+ *  - stato in approved/scheduled
+ *  - nessun post FB già salvato
+ *  - nessun lock attivo o lock scaduto (>5 min)
+ * Ritorna la bozza se il claim riesce, null se qualcun altro l'ha già
+ * presa in carico o se non è publishable.
+ */
+export async function claimDraftForFacebookPublish(input: {
+  draftId: string;
+  organizationId: string;
+}): Promise<ContentDraft | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  // 5 min TTL: se un worker ha crashato dopo il lock ma prima del
+  // markOutcome, il lock scade e permette retry.
+  const fiveMinAgoIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const { data, error } = await admin
+    .from("content_drafts")
+    .update({ publish_locked_at: new Date().toISOString() })
+    .eq("id", input.draftId)
+    .eq("organization_id", input.organizationId)
+    .in("status", ["approved", "scheduled"])
+    .is("published_platform_post_id", null)
+    .or(`publish_locked_at.is.null,publish_locked_at.lt.${fiveMinAgoIso}`)
+    .select(SELECT_COLS)
+    .maybeSingle();
+  if (error) throw new Error(`Errore claim publish lock: ${error.message}`);
+  return data ? rowToDraft(data) : null;
+}
+
+/** Rilascia il lock (dopo markOutcome o su errore). Idempotente. */
+export async function releaseDraftFacebookPublishLock(input: {
+  draftId: string;
+  organizationId: string;
+}): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  await admin
+    .from("content_drafts")
+    .update({ publish_locked_at: null })
+    .eq("id", input.draftId)
+    .eq("organization_id", input.organizationId);
+}
+
+/**
  * Blocco AO: marca una bozza pubblicata su Facebook con l'esito.
  * - Se platformPostId: success → status = 'published', salva ID + permalink.
  * - Se errorMessage: fallimento → status resta 'scheduled' o 'approved',
@@ -489,13 +535,19 @@ export async function markDraftFacebookOutcome(input: {
     patch["publish_error_message"] = input.errorMessage;
   }
   if (Object.keys(patch).length === 0) return null;
-  const { data, error } = await admin
+  // Rilasciamo sempre il lock (vedi claimDraftForFacebookPublish).
+  patch["publish_locked_at"] = null;
+  let q = admin
     .from("content_drafts")
     .update(patch)
     .eq("id", input.draftId)
-    .eq("organization_id", input.organizationId)
-    .select(SELECT_COLS)
-    .maybeSingle();
+    .eq("organization_id", input.organizationId);
+  // Guard di idempotenza sul SUCCESSO: non sovrascrivere un
+  // published_platform_post_id già scritto da una run concorrente.
+  if (input.platformPostId) {
+    q = q.is("published_platform_post_id", null);
+  }
+  const { data, error } = await q.select(SELECT_COLS).maybeSingle();
   if (error) throw new Error(`Errore update facebook outcome: ${error.message}`);
   return data ? rowToDraft(data) : null;
 }
