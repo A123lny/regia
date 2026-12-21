@@ -106,6 +106,136 @@ export async function publishFacebookTestPost(
   };
 }
 
+// ────────────────────────────────────────────────────────────────────────
+// Blocco AO: pubblicazione REALE (non test). Accetta message, imageUrl
+// OPPURE videoUrl (mutually exclusive). Published=true di default; il
+// caller passa published=false per modalità test.
+// ────────────────────────────────────────────────────────────────────────
+export type FacebookPublishInput = {
+  pageId: string;
+  pageAccessToken: string;
+  message: string;
+  // Esattamente uno tra imageUrl e videoUrl (o nessuno per text-only).
+  imageUrl?: string;
+  videoUrl?: string;
+  published?: boolean; // default true
+};
+
+export type FacebookPublishResult = {
+  platformPostId: string;
+  permalinkUrl: string | null;
+};
+
+export async function publishFacebookPost(
+  input: FacebookPublishInput,
+): Promise<FacebookPublishResult> {
+  const published = input.published ?? true;
+  const hasVideo = Boolean(input.videoUrl?.trim());
+  const hasImage = Boolean(input.imageUrl?.trim());
+  if (hasVideo && hasImage) {
+    throw new MetaOauthError(
+      "publishFacebookPost: imageUrl e videoUrl sono mutuamente esclusivi.",
+      400,
+    );
+  }
+  const endpoint = hasVideo
+    ? `${META_GRAPH_BASE}/${encodeURIComponent(input.pageId)}/videos`
+    : hasImage
+      ? `${META_GRAPH_BASE}/${encodeURIComponent(input.pageId)}/photos`
+      : `${META_GRAPH_BASE}/${encodeURIComponent(input.pageId)}/feed`;
+
+  const body = new URLSearchParams();
+  body.set("access_token", input.pageAccessToken);
+  body.set("published", String(published));
+  if (hasVideo) {
+    body.set("file_url", input.videoUrl!);
+    body.set("description", input.message.slice(0, 5000));
+  } else if (hasImage) {
+    body.set("url", input.imageUrl!);
+    body.set("caption", input.message.slice(0, 5000));
+  } else {
+    body.set("message", input.message.slice(0, 5000));
+  }
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+    cache: "no-store",
+    // I video possono richiedere 30-60s di processing lato Meta prima del
+    // 200 (anche se il successo del POST è immediato). 60s come margine.
+    signal: AbortSignal.timeout(60_000),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = text.slice(0, 500);
+    let errorCode: number | undefined;
+    try {
+      const j = JSON.parse(text) as {
+        error?: { message?: string; code?: number; error_subcode?: number; type?: string };
+      };
+      const e = j.error;
+      if (e) {
+        errorCode = e.code;
+        const parts: string[] = [];
+        if (e.code !== undefined) parts.push(`code ${e.code}`);
+        if (e.error_subcode !== undefined) parts.push(`subcode ${e.error_subcode}`);
+        if (e.type) parts.push(e.type);
+        const head = parts.length > 0 ? `[${parts.join(" · ")}] ` : "";
+        msg = `${head}${e.message ?? text.slice(0, 300)}`;
+      }
+    } catch {
+      // body non-JSON
+    }
+    const err = new MetaOauthError(msg, res.status);
+    if (errorCode !== undefined) {
+      (err as unknown as { errorCode?: number }).errorCode = errorCode;
+    }
+    throw err;
+  }
+  const data = JSON.parse(text) as {
+    id?: string;
+    post_id?: string;
+    permalink_url?: string;
+  };
+  const platformPostId = data.post_id ?? data.id;
+  if (!platformPostId) {
+    throw new MetaOauthError(
+      `Meta ha accettato la richiesta ma non ha restituito il post_id: ${text.slice(0, 200)}`,
+      502,
+    );
+  }
+  return {
+    platformPostId,
+    permalinkUrl: data.permalink_url ?? null,
+  };
+}
+
+// Helper: fetcha permalink_url per un post FB già pubblicato.
+// L'endpoint /feed/photos POST non sempre ritorna permalink; se mancante,
+// chiamiamo /{post_id}?fields=permalink_url per averlo.
+export async function getFacebookPostPermalink(input: {
+  platformPostId: string;
+  pageAccessToken: string;
+}): Promise<string | null> {
+  const url = new URL(
+    `${META_GRAPH_BASE}/${encodeURIComponent(input.platformPostId)}`,
+  );
+  url.searchParams.set("fields", "permalink_url");
+  url.searchParams.set("access_token", input.pageAccessToken);
+  try {
+    const res = await fetch(url.toString(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { permalink_url?: string };
+    return data.permalink_url ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Cancella un post Facebook per ID. ATTENZIONE: cancella sia i post
  * published=true sia i draft (published=false). Serve pages_manage_posts.

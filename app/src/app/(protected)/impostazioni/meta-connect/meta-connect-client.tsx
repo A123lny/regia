@@ -17,11 +17,23 @@ type PageItem = {
   category: string | null;
   igLinked: boolean;
   igUsername: string | null;
+  linkedToOtherBrand?: string | null;
 };
 
-export function MetaConnectClient({ pages }: { pages: PageItem[] }) {
+export function MetaConnectClient({
+  pages,
+  preselectedId,
+}: {
+  pages: PageItem[];
+  preselectedId: string | null;
+}) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState<string | null>(pages[0]?.id ?? null);
+  // Blocco AO: preselezione per name similarity server-side (es. brand
+  // "Stazione" → Pagina "Stazione Eni ..."). Se nessun match ragionevole,
+  // null — l'utente deve scegliere esplicitamente.
+  const [selectedId, setSelectedId] = useState<string | null>(preselectedId);
+  const selectedPage = pages.find((p) => p.id === selectedId) ?? null;
+  const duplicateWarning = selectedPage?.linkedToOtherBrand ?? null;
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ pageName: string; igUsername: string | null } | null>(
     null,
@@ -30,6 +42,14 @@ export function MetaConnectClient({ pages }: { pages: PageItem[] }) {
 
   function handleConnect() {
     if (!selectedId) return;
+    // Blocco AO: se la Pagina è già collegata a un ALTRO brand della
+    // stessa org, chiedi conferma esplicita.
+    if (duplicateWarning) {
+      const ok = confirm(
+        `La Pagina "${selectedPage?.name ?? ""}" è già collegata al marchio "${duplicateWarning}".\n\nSe la colleghi anche qui, le pubblicazioni di entrambi i marchi andranno sulla stessa Pagina Facebook.\n\nContinuare?`,
+      );
+      if (!ok) return;
+    }
     setError(null);
     startTransition(async () => {
       const r = await completeMetaConnectionAction({ pageId: selectedId });
@@ -153,6 +173,17 @@ export function MetaConnectClient({ pages }: { pages: PageItem[] }) {
                 ) : (
                   <div className="mt-0.5 text-[11px] text-text-muted/70">
                     Nessun account Instagram Business collegato alla Pagina.
+                  </div>
+                )}
+                {p.linkedToOtherBrand && (
+                  <div className="mt-1 flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
+                    Già collegata al marchio <strong>{p.linkedToOtherBrand}</strong>
+                  </div>
+                )}
+                {preselectedId === p.id && (
+                  <div className="mt-1 text-[10px] italic text-primary">
+                    ⤷ preselezionata perché il nome somiglia al marchio
                   </div>
                 )}
               </div>

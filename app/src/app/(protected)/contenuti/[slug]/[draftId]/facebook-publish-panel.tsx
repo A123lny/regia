@@ -1,0 +1,207 @@
+"use client";
+
+// Pannello Facebook: "Pubblica ora" + stato post + link + "Elimina da Facebook".
+// Visibile se la bozza è approved/scheduled (per pubblicare) oppure se ha
+// già un published_platform_post_id (per gestire test post).
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Send, Trash2, ExternalLink, AlertCircle, Check } from "lucide-react";
+import {
+  publishDraftToFacebookNowAction,
+  deleteFacebookPostOfDraftAction,
+  type FacebookPublishResult,
+} from "./facebook-publish-actions";
+
+type Props = {
+  draftId: string;
+  status: string;
+  brandDisplayName: string;
+  brandTestMode: boolean;
+  facebookConnected: boolean;
+  publishedPlatformPostId: string | null;
+  publishedPermalinkUrl: string | null;
+  publishErrorCode: string | null;
+  publishErrorMessage: string | null;
+  publishedInTest: boolean;
+};
+
+export function FacebookPublishPanel(props: Props) {
+  const router = useRouter();
+  const [lastResult, setLastResult] = useState<FacebookPublishResult | null>(null);
+  const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const canPublish =
+    (props.status === "approved" || props.status === "scheduled") &&
+    props.facebookConnected;
+  const hasPublished = !!props.publishedPlatformPostId;
+
+  function publish() {
+    setLastResult(null);
+    setDeleteStatus(null);
+    startTransition(async () => {
+      const r = await publishDraftToFacebookNowAction({ draftId: props.draftId });
+      setLastResult(r);
+      if (r.ok) router.refresh();
+    });
+  }
+
+  function deletePost() {
+    setDeleteStatus("⏳ elimino…");
+    startTransition(async () => {
+      const r = await deleteFacebookPostOfDraftAction({ draftId: props.draftId });
+      setDeleteStatus(r.ok ? "✓ eliminato da Facebook" : `✗ ${r.error ?? ""}`);
+      if (r.ok) router.refresh();
+    });
+  }
+
+  if (!canPublish && !hasPublished && !props.publishErrorMessage) {
+    // Niente da mostrare qui.
+    return null;
+  }
+
+  return (
+    <div
+      className={`rounded-lg border p-4 ${
+        props.brandTestMode
+          ? "border-amber-400/50 bg-amber-50/50 dark:bg-amber-500/5"
+          : "border-primary/30 bg-primary/5"
+      }`}
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
+          <span
+            className="inline-block h-3 w-3 shrink-0 rounded-full"
+            style={{ backgroundColor: "#1877F2" }}
+            aria-hidden="true"
+          />
+          Facebook — {props.brandDisplayName}
+          {props.brandTestMode && (
+            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-950">
+              TEST
+            </span>
+          )}
+        </h3>
+        {canPublish && (
+          <button
+            type="button"
+            onClick={publish}
+            disabled={pending}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
+              props.brandTestMode
+                ? "bg-amber-500 text-amber-950 hover:bg-amber-400"
+                : "bg-[#1877F2] text-white hover:bg-[#166fe5]"
+            }`}
+          >
+            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            {props.brandTestMode ? "Pubblica in test" : "Pubblica ora"}
+          </button>
+        )}
+      </div>
+
+      {!props.facebookConnected && (
+        <div className="mb-3 rounded-md border border-danger/30 bg-danger/10 p-2 text-xs text-danger">
+          Pagina Facebook non collegata al marchio. Collegala in Impostazioni → Account social.
+        </div>
+      )}
+
+      {props.brandTestMode && canPublish && (
+        <p className="mb-3 text-[11px] text-amber-900/80 dark:text-amber-200/70">
+          Modalità test attiva: il post sarà creato con <code>published=false</code>, visibile
+          solo agli admin della Pagina in Strumenti di pubblicazione → Post non pubblicati.
+          Nessuna visibilità pubblica.
+        </p>
+      )}
+
+      {/* Esito ultima pubblicazione */}
+      {lastResult && (
+        <div className="mb-3">
+          {lastResult.ok ? (
+            <div className="flex items-start gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div>
+                <strong>Pubblicato{lastResult.isTest ? " (TEST)" : ""}</strong> — ID{" "}
+                <code>{lastResult.platformPostId}</code>
+                {lastResult.permalinkUrl && (
+                  <>
+                    {" · "}
+                    <a
+                      href={lastResult.permalinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline hover:text-text"
+                    >
+                      Vedi su Facebook
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div>
+                <strong>Pubblicazione rifiutata.</strong>{" "}
+                {lastResult.errorCode && <code>[{lastResult.errorCode}] </code>}
+                {lastResult.errorMessage}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stato persistente (dal DB) */}
+      {hasPublished && !lastResult && (
+        <div className="mb-3 flex items-start gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
+          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div>
+            <strong>Pubblicato{props.publishedInTest ? " in TEST" : ""}</strong> — ID{" "}
+            <code>{props.publishedPlatformPostId}</code>
+            {props.publishedPermalinkUrl && (
+              <>
+                {" · "}
+                <a
+                  href={props.publishedPermalinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 underline hover:text-text"
+                >
+                  Vedi su Facebook <ExternalLink className="h-3 w-3" />
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Errore persistente */}
+      {props.publishErrorMessage && !lastResult && !hasPublished && (
+        <div className="mb-3 flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div>
+            <strong>Ultima pubblicazione fallita.</strong>{" "}
+            {props.publishErrorCode && <code>[{props.publishErrorCode}] </code>}
+            {props.publishErrorMessage}
+          </div>
+        </div>
+      )}
+
+      {/* Elimina (solo se pubblicato) */}
+      {hasPublished && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={deletePost}
+            disabled={pending}
+            className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-danger/5 px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+          >
+            <Trash2 className="h-3 w-3" />
+            {props.publishedInTest ? "Elimina post di test da Facebook" : "Elimina post da Facebook"}
+          </button>
+          {deleteStatus && <span className="text-[11px]">{deleteStatus}</span>}
+        </div>
+      )}
+    </div>
+  );
+}

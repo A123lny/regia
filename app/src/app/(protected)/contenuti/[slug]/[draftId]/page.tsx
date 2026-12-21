@@ -36,6 +36,8 @@ import { ScheduleDraftForm } from "./schedule-form";
 import { MaterialRequestForm } from "./material-request-form";
 import { DraftMediaPicker } from "./media-picker";
 import { TestPublishPanel } from "./test-publish-panel";
+import { FacebookPublishPanel } from "./facebook-publish-panel";
+import { listBrandSocialAccounts } from "@/modules/m02-brand/public";
 // listMetaTestPostsForDraft resta nel public M02 (è un repo); le action
 // stanno in test-publish-actions co-locate alla pagina.
 import { listMetaTestPostsForDraft } from "@/modules/m02-brand/public";
@@ -99,6 +101,21 @@ export default async function DraftDetailPage({
     session.organizationId,
     draftId,
   ).catch(() => []);
+
+  // Blocco AO: verifica collegamento Facebook del brand (per pannello
+  // "Pubblica ora").
+  const facebookConnected = draft.brandId
+    ? await listBrandSocialAccounts(session.organizationId, draft.brandId)
+        .then((accs) =>
+          accs.some(
+            (a) =>
+              a.platform === "facebook" &&
+              a.isConnected &&
+              !!a.credentials?.["page_access_token"],
+          ),
+        )
+        .catch(() => false)
+    : false;
 
   // Immagine allegata + libreria disponibile per il picker.
   // Plus: ultimo job video fal (per mostrare lo stato "in elaborazione"
@@ -253,6 +270,22 @@ export default async function DraftDetailPage({
           draftId={draft.id}
           brandDisplayName={brand.displayName}
           initialTestPosts={testPosts}
+        />
+      )}
+
+      {/* Blocco AO: pannello Facebook publish ora + stato post. */}
+      {brand && (
+        <FacebookPublishPanel
+          draftId={draft.id}
+          status={draft.status}
+          brandDisplayName={brand.displayName}
+          brandTestMode={brand.testModeEnabled}
+          facebookConnected={facebookConnected}
+          publishedPlatformPostId={draft.publishedPlatformPostId}
+          publishedPermalinkUrl={draft.publishedPermalinkUrl}
+          publishErrorCode={draft.publishErrorCode}
+          publishErrorMessage={draft.publishErrorMessage}
+          publishedInTest={draft.publishedInTest}
         />
       )}
 

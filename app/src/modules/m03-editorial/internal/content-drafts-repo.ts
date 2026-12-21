@@ -87,6 +87,12 @@ function rowToDraft(row: any): ContentDraft {
     planBatchId: row.plan_batch_id ?? null,
     mediaAssetId: row.media_asset_id ?? null,
     topicLabel: row.topic_label ?? null,
+    // Blocco AO: pubblicazione Facebook.
+    publishedPlatformPostId: row.published_platform_post_id ?? null,
+    publishedPermalinkUrl: row.published_permalink_url ?? null,
+    publishErrorCode: row.publish_error_code ?? null,
+    publishErrorMessage: row.publish_error_message ?? null,
+    publishedInTest: Boolean(row.published_in_test),
   };
 }
 
@@ -94,7 +100,9 @@ const SELECT_COLS =
   "id, organization_id, brand_id, channel, theme_input, generated_text, " +
   "prompt_version, model_used, tokens_in, tokens_out, cost_usd, latency_ms, " +
   "status, rejection_reason, created_by, created_at, approved_at, rejected_at, " +
-  "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label";
+  "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label, " +
+  "published_platform_post_id, published_permalink_url, publish_error_code, " +
+  "publish_error_message, published_in_test";
 
 /**
  * Tenant-scoped: filtra su organization_id per prevenire IDOR cross-tenant (RN-87).
@@ -441,6 +449,87 @@ export async function markPublished(
     .maybeSingle();
   if (error) throw new Error(`Errore marcatura pubblicato: ${error.message}`);
   return data ? rowToDraft(data) : null;
+}
+
+/**
+ * Blocco AO: marca una bozza pubblicata su Facebook con l'esito.
+ * - Se platformPostId: success → status = 'published', salva ID + permalink.
+ * - Se errorMessage: fallimento → status resta 'scheduled' o 'approved',
+ *   salva codice/messaggio per diagnostica.
+ * Idempotente: se la bozza ha gia' published_platform_post_id, ritorna
+ * senza modificare.
+ */
+export async function markDraftFacebookOutcome(input: {
+  draftId: string;
+  organizationId: string;
+  platformPostId?: string;
+  permalinkUrl?: string | null;
+  isTest?: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+}): Promise<ContentDraft | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const patch: Record<string, unknown> = {};
+  if (input.platformPostId) {
+    patch["published_platform_post_id"] = input.platformPostId;
+    patch["published_permalink_url"] = input.permalinkUrl ?? null;
+    patch["published_in_test"] = !!input.isTest;
+    patch["publish_error_code"] = null;
+    patch["publish_error_message"] = null;
+    // In modalità test manteniamo lo status corrente (approved/scheduled)
+    // perche' il post NON e' pubblico. Solo il publishing REALE
+    // transita a 'published'.
+    if (!input.isTest) {
+      patch["status"] = "published";
+      patch["published_at"] = new Date().toISOString();
+    }
+  } else if (input.errorMessage) {
+    patch["publish_error_code"] = input.errorCode ?? null;
+    patch["publish_error_message"] = input.errorMessage;
+  }
+  if (Object.keys(patch).length === 0) return null;
+  const { data, error } = await admin
+    .from("content_drafts")
+    .update(patch)
+    .eq("id", input.draftId)
+    .eq("organization_id", input.organizationId)
+    .select(SELECT_COLS)
+    .maybeSingle();
+  if (error) throw new Error(`Errore update facebook outcome: ${error.message}`);
+  return data ? rowToDraft(data) : null;
+}
+
+/**
+ * Lista drafts scheduled scaduti (scheduled_at <= now) con page token
+ * disponibile, da pubblicare dal cron. Include i campi brand per il
+ * publisher. Tenant NON-scoped (il cron gira cross-org).
+ * Filtra out quelli già pubblicati (published_platform_post_id presente).
+ */
+export async function listScheduledDue(): Promise<
+  Array<{
+    draft: ContentDraft;
+    brandId: string;
+    organizationId: string;
+  }>
+> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const nowIso = new Date().toISOString();
+  const { data, error } = await admin
+    .from("content_drafts")
+    .select(SELECT_COLS)
+    .eq("status", "scheduled")
+    .lte("scheduled_at", nowIso)
+    .is("published_platform_post_id", null)
+    .limit(50);
+  if (error) throw new Error(`Errore lettura scheduled due: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((row) => ({
+    draft: rowToDraft(row),
+    brandId: row.brand_id as string,
+    organizationId: row.organization_id as string,
+  }));
 }
 
 /**

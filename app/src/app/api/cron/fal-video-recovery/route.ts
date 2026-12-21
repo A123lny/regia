@@ -14,6 +14,8 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { listPendingFalVideoJobs, completeFalVideoJob } from "@/modules/m04-media/server";
+import { listScheduledDue } from "@/modules/m03-editorial/public";
+import { publishDraftToFacebookCore } from "@/app/(protected)/contenuti/[slug]/[draftId]/facebook-publish-actions";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -70,11 +72,59 @@ export async function GET(req: Request) {
     failed,
     errors,
   });
+
+  // Blocco AO: Facebook publisher integrato nello stesso cron (Vercel
+  // Hobby limita a 2 cron total, già tutti usati). Il publisher processa
+  // le bozze status='scheduled' con scheduled_at scaduto e brand FB
+  // collegato. In modalità test del brand pubblica con published=false.
+  let fbPublished = 0;
+  let fbTestPublished = 0;
+  let fbFailed = 0;
+  let fbErrors = 0;
+  try {
+    const due = await listScheduledDue();
+    for (const row of due.slice(0, 20)) {
+      try {
+        const r = await publishDraftToFacebookCore({
+          draftId: row.draft.id,
+          organizationId: row.organizationId,
+          triggeredBy: "cron",
+        });
+        if (r.ok) {
+          if (r.isTest) fbTestPublished++;
+          else fbPublished++;
+        } else {
+          fbFailed++;
+        }
+      } catch (err) {
+        fbErrors++;
+        console.error("[cron/facebook-publisher] draft error", {
+          draftId: row.draft.id,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    console.log("[cron/facebook-publisher] done", {
+      due: due.length,
+      fbPublished,
+      fbTestPublished,
+      fbFailed,
+      fbErrors,
+    });
+  } catch (err) {
+    console.error("[cron/facebook-publisher] top-level error", {
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+
   return NextResponse.json({
     ok: true,
-    totalPending: jobs.length,
-    succeeded,
-    failed,
-    errors,
+    falVideo: { totalPending: jobs.length, succeeded, failed, errors },
+    facebookPublisher: {
+      published: fbPublished,
+      testPublished: fbTestPublished,
+      failed: fbFailed,
+      errors: fbErrors,
+    },
   });
 }

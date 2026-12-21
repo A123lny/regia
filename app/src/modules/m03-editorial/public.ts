@@ -20,6 +20,9 @@ export {
   listByOrgOnDay,
   listDraftsByPlanBatch,
   searchArchive,
+  // Blocco AO: publisher Facebook.
+  markDraftFacebookOutcome,
+  listScheduledDue,
 } from "./internal/content-drafts-repo";
 export type { ArchiveSearchInput } from "./internal/content-drafts-repo";
 

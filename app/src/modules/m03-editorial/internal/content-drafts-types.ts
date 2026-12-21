@@ -32,4 +32,10 @@ export type ContentDraft = {
   planBatchId: string | null; // raggruppamento per RF-3.1 piano multi-post
   mediaAssetId: string | null; // FK opzionale a brand_media_assets (RF-4.1)
   topicLabel: string | null; // RF-12.2 etichetta di argomento (classifier heuristico)
+  // Blocco AO: pubblicazione Facebook automatica.
+  publishedPlatformPostId: string | null;
+  publishedPermalinkUrl: string | null;
+  publishErrorCode: string | null;
+  publishErrorMessage: string | null;
+  publishedInTest: boolean;
 };

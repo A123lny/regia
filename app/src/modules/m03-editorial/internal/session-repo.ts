@@ -15,7 +15,9 @@ const SELECT_COLS =
   "id, organization_id, brand_id, channel, theme_input, generated_text, " +
   "prompt_version, model_used, tokens_in, tokens_out, cost_usd, latency_ms, " +
   "status, rejection_reason, created_by, created_at, approved_at, rejected_at, " +
-  "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label";
+  "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label, " +
+  "published_platform_post_id, published_permalink_url, publish_error_code, " +
+  "publish_error_message, published_in_test";
 
 /**
  * Ritorna tutte le bozze in stato 'draft' per l'organizzazione,
@@ -68,6 +70,11 @@ export async function listPendingDraftsForSession(
     planBatchId: row.plan_batch_id ?? null,
     mediaAssetId: row.media_asset_id ?? null,
     topicLabel: row.topic_label ?? null,
+    publishedPlatformPostId: row.published_platform_post_id ?? null,
+    publishedPermalinkUrl: row.published_permalink_url ?? null,
+    publishErrorCode: row.publish_error_code ?? null,
+    publishErrorMessage: row.publish_error_message ?? null,
+    publishedInTest: Boolean(row.published_in_test),
     brandSlug: row.brands.slug,
     brandDisplayName: row.brands.display_name,
     brandColor: row.brands.color,
