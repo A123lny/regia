@@ -29,6 +29,10 @@ export type Brand = {
   // false: oggi stiamo testando solo Facebook e la Pagina Lenny e' nascosta.
   // Se true E l'account IG e' connesso, la publish uscira' anche su IG.
   instagramPublishEnabled: boolean;
+  // Blocco AR: interruttore per il cron auto-publish (ogni 5 min via
+  // cron-job.org). OFF di default. Owner lo accende solo dopo aver
+  // verificato la lista "In uscita" in Impostazioni.
+  autoPublishFacebookEnabled: boolean;
   isArchived: boolean;
   createdAt: string;
 };
@@ -68,13 +72,14 @@ function rowToBrand(row: any): Brand {
     phone: row.phone ?? null,
     testModeEnabled: Boolean(row.test_mode_enabled),
     instagramPublishEnabled: Boolean(row.instagram_publish_enabled),
+    autoPublishFacebookEnabled: Boolean(row.auto_publish_facebook_enabled),
     isArchived: row.is_archived,
     createdAt: row.created_at,
   };
 }
 
 const SELECT_COLS =
-  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, test_mode_enabled, instagram_publish_enabled, is_archived, created_at";
+  "id, organization_id, slug, display_name, color, logo_url, font_family, email_from_address, email_from_display_name, email_reply_to, google_place_id, opening_hours, address, phone, test_mode_enabled, instagram_publish_enabled, auto_publish_facebook_enabled, is_archived, created_at";
 
 /**
  * Tenant-scoped list marchi. Filtri mutuamente esclusivi:
@@ -185,6 +190,7 @@ export type UpdateBrandPatch = {
   phone?: string | null;
   testModeEnabled?: boolean;
   instagramPublishEnabled?: boolean;
+  autoPublishFacebookEnabled?: boolean;
 };
 
 /**
@@ -211,6 +217,8 @@ export async function updateBrandRow(
     (dbPatch as Record<string, unknown>)["test_mode_enabled"] = patch.testModeEnabled;
   if (patch.instagramPublishEnabled !== undefined)
     (dbPatch as Record<string, unknown>)["instagram_publish_enabled"] = patch.instagramPublishEnabled;
+  if (patch.autoPublishFacebookEnabled !== undefined)
+    (dbPatch as Record<string, unknown>)["auto_publish_facebook_enabled"] = patch.autoPublishFacebookEnabled;
   if (patch.openingHours !== undefined) {
     // jsonb può essere null o un oggetto strutturato
     (dbPatch as Record<string, unknown>)["opening_hours"] = patch.openingHours;

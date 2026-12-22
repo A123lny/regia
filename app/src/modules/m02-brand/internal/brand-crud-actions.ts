@@ -142,6 +142,7 @@ export async function updateBrand(
     phone?: string | null;
     testModeEnabled?: boolean;
     instagramPublishEnabled?: boolean;
+    autoPublishFacebookEnabled?: boolean;
   },
 ): Promise<Brand> {
   const session = await requireBrandCrud();
@@ -164,6 +165,7 @@ export async function updateBrand(
     phone?: string | null;
     testModeEnabled?: boolean;
     instagramPublishEnabled?: boolean;
+    autoPublishFacebookEnabled?: boolean;
   } = {};
   if (patch.displayName !== undefined) {
     const dn = patch.displayName.trim();
@@ -233,6 +235,12 @@ export async function updateBrand(
   if (patch.instagramPublishEnabled !== undefined) {
     if (patch.instagramPublishEnabled !== current.instagramPublishEnabled) {
       dbPatch.instagramPublishEnabled = patch.instagramPublishEnabled;
+    }
+  }
+  // Blocco AR: toggle "Pubblicazione automatica Facebook" (cron 5 min).
+  if (patch.autoPublishFacebookEnabled !== undefined) {
+    if (patch.autoPublishFacebookEnabled !== current.autoPublishFacebookEnabled) {
+      dbPatch.autoPublishFacebookEnabled = patch.autoPublishFacebookEnabled;
     }
   }
   // RN-76 Orari apertura: validazione shape runtime oltre al constraint DB.

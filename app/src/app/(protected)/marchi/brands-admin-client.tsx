@@ -426,6 +426,9 @@ function BrandFormDialog({
   const [instagramPublishEnabled, setInstagramPublishEnabled] = useState(
     brand?.instagramPublishEnabled ?? false,
   );
+  const [autoPublishFacebookEnabled, setAutoPublishFacebookEnabled] = useState(
+    brand?.autoPublishFacebookEnabled ?? false,
+  );
   const [openingHours, setOpeningHours] = useState<
     import("@/modules/m02-brand/public").OpeningHours | null
   >(brand?.openingHours ?? null);
@@ -499,6 +502,7 @@ function BrandFormDialog({
           phone: phone.trim() || null,
           testModeEnabled,
           instagramPublishEnabled,
+          autoPublishFacebookEnabled,
           openingHours,
         });
       }

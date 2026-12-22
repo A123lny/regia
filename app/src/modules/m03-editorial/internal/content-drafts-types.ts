@@ -38,4 +38,6 @@ export type ContentDraft = {
   publishErrorCode: string | null;
   publishErrorMessage: string | null;
   publishedInTest: boolean;
+  // Blocco AR: dato seed/demo. Il cron NON pubblica mai bozze con isSeed=true.
+  isSeed: boolean;
 };

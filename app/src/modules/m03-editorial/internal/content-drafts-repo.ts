@@ -93,6 +93,7 @@ function rowToDraft(row: any): ContentDraft {
     publishErrorCode: row.publish_error_code ?? null,
     publishErrorMessage: row.publish_error_message ?? null,
     publishedInTest: Boolean(row.published_in_test),
+    isSeed: Boolean(row.is_seed),
   };
 }
 
@@ -102,7 +103,7 @@ const SELECT_COLS =
   "status, rejection_reason, created_by, created_at, approved_at, rejected_at, " +
   "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label, " +
   "published_platform_post_id, published_permalink_url, publish_error_code, " +
-  "publish_error_message, published_in_test";
+  "publish_error_message, published_in_test, is_seed";
 
 /**
  * Tenant-scoped: filtra su organization_id per prevenire IDOR cross-tenant (RN-87).
@@ -572,10 +573,20 @@ export async function markDraftFacebookOutcome(input: {
 }
 
 /**
- * Lista drafts scheduled scaduti (scheduled_at <= now) con page token
- * disponibile, da pubblicare dal cron. Include i campi brand per il
- * publisher. Tenant NON-scoped (il cron gira cross-org).
- * Filtra out quelli già pubblicati (published_platform_post_id presente).
+ * Blocco AR hardening CRITICAL — "due" significa SOLO:
+ *  - status='scheduled'
+ *  - scheduled_at nella finestra [now-30min, now] (INCLUSA lower bound)
+ *    → bozze scadute da piu' di 30 min NON vengono pubblicate: vanno a
+ *       mano, listScheduledOverdue le mostra separate per riprogrammazione.
+ *  - NON seed (content_drafts.is_seed = false)
+ *  - NON gia' pubblicate (published_platform_post_id IS NULL)
+ *  - approvazione esplicita (approved_at IS NOT NULL) — bozze promosse a
+ *    scheduled senza passare da approved sono sospette.
+ *  - brand del draft deve avere auto_publish_facebook_enabled = TRUE
+ *    (interruttore per-marchio, OFF di default).
+ *
+ * Incidente 22/12/2026 12:01: la query precedente aveva solo
+ * "scheduled_at <= now" e pubblicava bozze di MESI fa + dati seed.
  */
 export async function listScheduledDue(): Promise<
   Array<{
@@ -586,13 +597,20 @@ export async function listScheduledDue(): Promise<
 > {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
-  const nowIso = new Date().toISOString();
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const thirtyMinAgoIso = new Date(now - 30 * 60 * 1000).toISOString();
   const { data, error } = await admin
     .from("content_drafts")
-    .select(SELECT_COLS)
+    // join brands per filtrare auto_publish_facebook_enabled lato DB
+    .select(`${SELECT_COLS}, brand:brands!inner(id, auto_publish_facebook_enabled)`)
     .eq("status", "scheduled")
+    .gte("scheduled_at", thirtyMinAgoIso)
     .lte("scheduled_at", nowIso)
     .is("published_platform_post_id", null)
+    .eq("is_seed", false)
+    .not("approved_at", "is", null)
+    .eq("brand.auto_publish_facebook_enabled", true)
     .limit(50);
   if (error) throw new Error(`Errore lettura scheduled due: ${error.message}`);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -600,6 +618,62 @@ export async function listScheduledDue(): Promise<
     draft: rowToDraft(row),
     brandId: row.brand_id as string,
     organizationId: row.organization_id as string,
+  }));
+}
+
+/**
+ * Lista bozze "scadute": scheduled ma scheduled_at < now-30min. Tenant-scoped.
+ * Non pubblicabili automaticamente — vanno rimesse in "Da approvare" a mano.
+ */
+export async function listScheduledOverdue(
+  organizationId: string,
+  maxOlderThanDays: number = 90,
+): Promise<ContentDraft[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const now = Date.now();
+  const thirtyMinAgoIso = new Date(now - 30 * 60 * 1000).toISOString();
+  const maxOldIso = new Date(now - maxOlderThanDays * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await admin
+    .from("content_drafts")
+    .select(SELECT_COLS)
+    .eq("organization_id", organizationId)
+    .eq("status", "scheduled")
+    .lt("scheduled_at", thirtyMinAgoIso)
+    .gte("scheduled_at", maxOldIso)
+    .is("published_platform_post_id", null)
+    .eq("is_seed", false)
+    .order("scheduled_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`Errore lettura scheduled overdue: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map(rowToDraft);
+}
+
+/**
+ * Lista "In uscita": TUTTE le scheduled non pubblicate (passate e future),
+ * per permettere all'Owner di vedere cosa partirebbe prima di accendere
+ * l'interruttore auto-publish. Tenant-scoped.
+ */
+export async function listScheduledForPreview(
+  organizationId: string,
+): Promise<Array<ContentDraft & { brandAutoPublishEnabled: boolean; brandIsSeed: boolean }>> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const { data, error } = await admin
+    .from("content_drafts")
+    .select(`${SELECT_COLS}, brand:brands!inner(auto_publish_facebook_enabled)`)
+    .eq("organization_id", organizationId)
+    .eq("status", "scheduled")
+    .is("published_platform_post_id", null)
+    .order("scheduled_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`Errore lettura scheduled preview: ${error.message}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((row) => ({
+    ...rowToDraft(row),
+    brandAutoPublishEnabled: Boolean(row.brand?.auto_publish_facebook_enabled),
+    brandIsSeed: Boolean(row.is_seed),
   }));
 }
 

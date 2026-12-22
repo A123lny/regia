@@ -380,17 +380,27 @@ export default async function DraftDetailPage({
         <div className="space-y-3">
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
             <strong>Programmato</strong> per {formatDateTime(draft.scheduledAt)}.
-            {facebookConnected ? (
-              <>
-                {" "}Facebook pubblica da solo all&apos;orario (controllo giornaliero alle 03:00
-                sul piano Hobby di Vercel). Puoi anticipare con &quot;Pubblica ora&quot; nel
-                riquadro Facebook qui sotto.
-              </>
-            ) : (
+            {!facebookConnected ? (
               <>
                 {" "}Pagina Facebook non collegata: la pubblicazione automatica non partir&agrave;.
                 Collega la Pagina in Impostazioni &rarr; Account social, oppure segna la bozza
                 come pubblicata manualmente.
+              </>
+            ) : !brand?.autoPublishFacebookEnabled ? (
+              <>
+                {" "}Pubblicazione automatica <strong>SPENTA</strong> per questo marchio: il
+                cron esterno NON pubblicher&agrave; da solo. Accendila in{" "}
+                <a href="/impostazioni/pubblicazione-automatica" className="underline">
+                  Impostazioni &rarr; Pubblicazione automatica
+                </a>
+                , oppure usa &quot;Pubblica ora&quot; nel riquadro Facebook qui sotto.
+              </>
+            ) : (
+              <>
+                {" "}Pubblicazione automatica accesa: il cron esterno (ogni 5 minuti) pubblica
+                le bozze del marchio con orario entro gli ultimi 30 minuti. Se la data &egrave;
+                scaduta da pi&ugrave; di 30 minuti, la bozza <strong>non</strong> partir&agrave;
+                &mdash; riprogrammala a mano.
               </>
             )}
           </div>

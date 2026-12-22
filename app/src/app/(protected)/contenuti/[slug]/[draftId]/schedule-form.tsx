@@ -54,9 +54,11 @@ export function ScheduleDraftForm({ draftId }: { draftId: string }) {
           disabled={pending}
         />
         <p className="text-xs text-text-muted">
-          Se il marchio ha la Pagina Facebook collegata, il sistema pubblica da solo sul feed
-          all&apos;orario scelto. Oggi su piano Vercel Hobby il controllo &egrave; una volta al giorno
-          (ore 03:00). Puoi comunque pubblicare in anticipo con &quot;Pubblica ora&quot; dalla scheda bozza.
+          Il cron esterno controlla ogni 5 minuti e pubblica <strong>solo</strong> bozze del
+          marchio con l&apos;interruttore &quot;Pubblicazione automatica&quot; acceso
+          (Impostazioni &rarr; Pubblicazione automatica) e con orario entro gli ultimi 30
+          minuti. Bozze scadute da pi&ugrave; di 30 minuti vanno riprogrammate a mano.
+          Oppure usa &quot;Pubblica ora&quot; dalla scheda bozza.
         </p>
       </div>
 

@@ -54,6 +54,15 @@ const ACTION_LABELS: Record<string, string> = {
   "editorial.draft_unscheduled": "ha tolto una bozza dal calendario",
   "editorial.draft_rescheduled": "ha spostato una bozza nel calendario",
   "editorial.draft_published": "ha segnato come pubblicata una bozza",
+  // Blocco AO/AR: pubblicazione reale su Facebook (cron auto-publish o bottone).
+  "editorial.draft_published_on_facebook": "ha pubblicato una bozza su Facebook",
+  "editorial.draft_published_on_facebook_test": "ha pubblicato una bozza su Facebook (TEST)",
+  "editorial.draft_facebook_publish_failed": "pubblicazione Facebook fallita",
+  "editorial.draft_facebook_publish_save_failed":
+    "pubblicata su Facebook ma salvataggio esito fallito",
+  "editorial.draft_facebook_post_deleted": "ha eliminato un post da Facebook",
+  "editorial.draft_facebook_post_linked_manually":
+    "ha collegato manualmente una bozza a un post esistente",
   "editorial.draft_deleted": "ha eliminato una bozza",
   "editorial.draft_text_edited": "ha modificato il testo di una bozza",
   "editorial.plan_batch_generated": "ha generato un piano editoriale",

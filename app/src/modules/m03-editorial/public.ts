@@ -25,6 +25,9 @@ export {
   claimDraftForFacebookPublish,
   releaseDraftFacebookPublishLock,
   listScheduledDue,
+  // Blocco AR: anteprima "In uscita" + "Scaduti da riprogrammare".
+  listScheduledForPreview,
+  listScheduledOverdue,
 } from "./internal/content-drafts-repo";
 export type { ArchiveSearchInput } from "./internal/content-drafts-repo";
 
