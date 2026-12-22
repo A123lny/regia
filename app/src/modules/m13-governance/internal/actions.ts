@@ -711,12 +711,24 @@ export async function updateAdsOrgConfigAction(input: {
 /**
  * STOP globale sponsorizzate: Owner lo attiva/disattiva. Quando on, nessuna
  * nuova campagna parte; un batch separato (AP-5) mette in PAUSED quelle attive.
+ *
+ * Capability asimmetrica (difesa in profondita', sec review):
+ *  - ATTIVARE lo stop (enabled=true) e' un'azione di EMERGENZA: capability
+ *    piu' permissiva (advertising.toggle) — oggi owner-only ma pensata per
+ *    accettare in futuro un ruolo "ads manager" che possa premere il
+ *    bottone rosso senza pero' poter riaprire.
+ *  - DISATTIVARE (enabled=false) e' una decisione DELIBERATA di rimessa in
+ *    marcia: richiede advertising.budgets.manage (strategica).
+ * Oggi entrambe sono owner-only nella matrice CAPABILITIES → equivalenti in
+ * pratica, ma l'asimmetria blinda eventuali ampliamenti di ruoli.
  */
 export async function setAdsGlobalStopAction(input: {
   enabled: boolean;
   reason?: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const session = await requireAuth("advertising.toggle");
+  const session = await requireAuth(
+    input.enabled ? "advertising.toggle" : "advertising.budgets.manage",
+  );
   try {
     const reason = input.reason?.trim() ?? null;
     if (input.enabled && reason && reason.length < 5) {
