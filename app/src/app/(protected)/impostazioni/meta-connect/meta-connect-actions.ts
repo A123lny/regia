@@ -82,10 +82,15 @@ export async function completeMetaConnectionAction(input: {
   }
 
   // Upsert Facebook (campi conformi allo schema SOCIAL_PLATFORMS).
+  // Salviamo anche user_access_token (long-lived ~60gg): serve per il picker
+  // ad account Meta Ads (AP-2), che chiama /me/adaccounts fuori dal flow
+  // OAuth. Tempo scadenza ms-epoch per avvisare rinnovo prima della scadenza.
   await saveBrandSocialAccount(brand.id, "facebook", {
     page_id: page.id,
     page_access_token: page.accessToken,
     app_id: process.env["META_APP_ID"] ?? "",
+    user_access_token: ses.userAccessToken,
+    user_token_expires_at: String(ses.userTokenExpiresAt),
   });
 
   // Upsert Instagram se la Page ha un IG Business collegato.

@@ -52,6 +52,40 @@ export const SOCIAL_PLATFORMS: SocialPlatformSchema[] = [
         type: "text",
         required: false,
       },
+      // Blocco AP: campi auto-popolati dal flow OAuth / picker ad account.
+      // Non esposti nel form manuale (non vengono visualizzati finche' sono
+      // vuoti; l'utente non li compila mai a mano).
+      {
+        key: "user_access_token",
+        label: "User Access Token (auto)",
+        help: "Compilato al collegamento OAuth. Non toccare.",
+        type: "password",
+        required: false,
+      },
+      {
+        key: "user_token_expires_at",
+        label: "Scadenza user token (auto)",
+        type: "text",
+        required: false,
+      },
+      {
+        key: "ad_account_id",
+        label: "Ad Account Meta (act_...)",
+        help: "Scelto dal picker dopo il collegamento.",
+        type: "text",
+        required: false,
+      },
+      { key: "ad_account_name", label: "Ad Account nome", type: "text", required: false },
+      { key: "ad_account_currency", label: "Ad Account valuta", type: "text", required: false },
+      { key: "ad_account_status", label: "Ad Account status", type: "text", required: false },
+      {
+        key: "ad_account_has_payment_method",
+        label: "Ad Account ha metodo pagamento",
+        type: "text",
+        required: false,
+      },
+      { key: "ad_account_timezone", label: "Ad Account timezone", type: "text", required: false },
+      { key: "ad_account_linked_at", label: "Ad Account collegato il", type: "text", required: false },
     ],
   },
   {

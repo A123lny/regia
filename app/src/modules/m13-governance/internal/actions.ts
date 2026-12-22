@@ -9,6 +9,14 @@ import { requireCapability, type Capability } from "@/lib/auth/permissions";
 import { logAuditEvent } from "@/lib/audit/log";
 import { updateAutonomyLevel, setProductDiscountForbidden } from "./autonomy-repo";
 import type { AutonomyLevel } from "./governance-types";
+import {
+  updateAdsOrgConfig,
+  setAdsGlobalStop,
+  updateBrandAdsGeo,
+  setBrandAdAccount,
+  unsetBrandAdAccount,
+  type AdsGeoMode,
+} from "./meta-ads-repo";
 
 /**
  * Security helper: verifica che un entity (brands, delivery_zones, campaigns...)
@@ -655,6 +663,185 @@ export async function closeBlackoutAction(
       target: `blackout:${blackoutId}`,
     });
     revalidatePath("/governance/zone-consegna");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Blocco AP: Meta Ads config
+// ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Aggiorna tetto per singola sponsorizzata e/o durata massima a livello
+ * organizzazione. Owner-only (RF-13.6 §8.2: modifica advertising mai autonoma).
+ */
+export async function updateAdsOrgConfigAction(input: {
+  singleCampaignCapCents?: number;
+  maxDurationDays?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth("advertising.budgets.manage");
+  try {
+    const updated = await updateAdsOrgConfig({
+      organizationId: session.organizationId,
+      ...(input.singleCampaignCapCents !== undefined && {
+        singleCampaignCapCents: input.singleCampaignCapCents,
+      }),
+      ...(input.maxDurationDays !== undefined && { maxDurationDays: input.maxDurationDays }),
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: "advertising.meta_ads_config_updated",
+      target: `org:${session.organizationId}`,
+      details: {
+        singleCampaignCapCents: updated.singleCampaignCapCents,
+        maxDurationDays: updated.maxDurationDays,
+      },
+    });
+    revalidatePath("/impostazioni/meta-ads");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+/**
+ * STOP globale sponsorizzate: Owner lo attiva/disattiva. Quando on, nessuna
+ * nuova campagna parte; un batch separato (AP-5) mette in PAUSED quelle attive.
+ */
+export async function setAdsGlobalStopAction(input: {
+  enabled: boolean;
+  reason?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth("advertising.toggle");
+  try {
+    const reason = input.reason?.trim() ?? null;
+    if (input.enabled && reason && reason.length < 5) {
+      return { ok: false, error: "Motivazione dello stop troppo corta (min 5 caratteri)." };
+    }
+    await setAdsGlobalStop({
+      organizationId: session.organizationId,
+      enabled: input.enabled,
+      reason,
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: input.enabled
+        ? "advertising.meta_ads_global_stop_on"
+        : "advertising.meta_ads_global_stop_off",
+      target: `org:${session.organizationId}`,
+      details: { reason },
+    });
+    revalidatePath("/impostazioni/meta-ads");
+    revalidatePath("/sponsorizzazioni");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+export async function updateBrandAdsGeoAction(input: {
+  brandId: string;
+  mode?: AdsGeoMode;
+  radiusMaxKm?: number;
+  centerLat?: number | null;
+  centerLng?: number | null;
+  onlyResidents?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth("advertising.toggle");
+  try {
+    await assertEntityOwnedByOrg("brands", input.brandId, session.organizationId, "Marchio");
+    const updated = await updateBrandAdsGeo({
+      organizationId: session.organizationId,
+      brandId: input.brandId,
+      ...(input.mode !== undefined && { mode: input.mode }),
+      ...(input.radiusMaxKm !== undefined && { radiusMaxKm: input.radiusMaxKm }),
+      ...(input.centerLat !== undefined && { centerLat: input.centerLat }),
+      ...(input.centerLng !== undefined && { centerLng: input.centerLng }),
+      ...(input.onlyResidents !== undefined && { onlyResidents: input.onlyResidents }),
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: "advertising.brand_zone_updated",
+      target: `brand:${input.brandId}`,
+      details: updated ?? {},
+    });
+    revalidatePath("/marchi");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+export async function setBrandAdAccountAction(input: {
+  brandId: string;
+  adAccountId: string;
+  adAccountName: string | null;
+  currency: string;
+  accountStatus: number;
+  hasPaymentMethod: boolean;
+  timezoneName: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth("advertising.toggle");
+  try {
+    await assertEntityOwnedByOrg("brands", input.brandId, session.organizationId, "Marchio");
+    await setBrandAdAccount({
+      organizationId: session.organizationId,
+      brandId: input.brandId,
+      adAccountId: input.adAccountId,
+      adAccountName: input.adAccountName,
+      currency: input.currency,
+      accountStatus: input.accountStatus,
+      hasPaymentMethod: input.hasPaymentMethod,
+      timezoneName: input.timezoneName,
+      updatedBy: session.userId,
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: "advertising.ad_account_linked",
+      target: `brand:${input.brandId}`,
+      details: {
+        adAccountId: input.adAccountId,
+        currency: input.currency,
+        accountStatus: input.accountStatus,
+        hasPaymentMethod: input.hasPaymentMethod,
+      },
+    });
+    revalidatePath("/impostazioni/meta-connect");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+export async function unsetBrandAdAccountAction(input: {
+  brandId: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth("advertising.toggle");
+  try {
+    await assertEntityOwnedByOrg("brands", input.brandId, session.organizationId, "Marchio");
+    await unsetBrandAdAccount({
+      organizationId: session.organizationId,
+      brandId: input.brandId,
+      updatedBy: session.userId,
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: "advertising.ad_account_unlinked",
+      target: `brand:${input.brandId}`,
+    });
+    revalidatePath("/impostazioni/meta-connect");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err as Error).message };

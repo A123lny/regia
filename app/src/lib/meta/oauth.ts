@@ -29,6 +29,10 @@ export const META_DIALOG_BASE = `https://www.facebook.com/${META_GRAPH_VERSION}/
 // business_management (Blocco AN round 5): le Pagine Lenny e Stazione sono
 // sotto un portfolio business. Senza questo scope /me/accounts torna la
 // lista vuota per i Business Users e le Pagine non appaiono nel picker.
+// Blocco AP: ads_management + ads_read per sponsorizzazioni Meta Ads
+// (promote di post FB gia' pubblicati). Advanced access richiede App Review
+// Meta aggiuntiva — fino a quel momento funziona SOLO con ad account di cui
+// l'utente autenticato e' admin (test users / sviluppatori / tester app).
 export const META_SCOPES = [
   "public_profile",
   "email",
@@ -39,6 +43,8 @@ export const META_SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "business_management",
+  "ads_management",
+  "ads_read",
 ];
 
 export class MetaConfigError extends Error {
@@ -267,6 +273,77 @@ export async function listUserPages(userAccessToken: string): Promise<MetaPage[]
     category: p.category ?? null,
     instagramBusinessAccountId: p.instagram_business_account?.id ?? null,
     instagramUsername: p.instagram_business_account?.username ?? null,
+  }));
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Blocco AP: Ad Accounts discovery (richiede ads_management/ads_read scope)
+// ────────────────────────────────────────────────────────────────────────
+
+export type MetaAdAccount = {
+  // id formato "act_123456". Identifier che useremo per tutte le call ads.
+  id: string;
+  // accountId numerico senza "act_" prefix (serve solo in alcuni context).
+  accountId: string;
+  name: string;
+  // ISO 4217 (EUR, USD, etc). Usata per convertire budget e insights.
+  currency: string;
+  // 1=ACTIVE, 2=DISABLED, 3=UNSETTLED, 7=PENDING_RISK_REVIEW, 8=PENDING_SETTLEMENT,
+  // 9=IN_GRACE_PERIOD, 100=PENDING_CLOSURE, 101=CLOSED, 201=ANY_ACTIVE, 202=ANY_CLOSED.
+  // Noi accettiamo solo 1 (ACTIVE) per creare campagne; altri → avviso.
+  accountStatus: number;
+  // true se l'account ha almeno un metodo di pagamento configurato (carta/bonifico).
+  // Se false, Meta rifiuta la creazione di campagne reali → UI avvisa.
+  hasPaymentMethod: boolean;
+  // Timezone dell'account (serve per interpretare end_time della campagna).
+  timezoneName: string | null;
+};
+
+const AD_ACCOUNT_STATUS_LABELS: Record<number, string> = {
+  1: "attivo",
+  2: "disattivato",
+  3: "non pagato",
+  7: "in revisione rischio",
+  8: "in attesa di pagamento",
+  9: "periodo di tolleranza",
+  100: "in chiusura",
+  101: "chiuso",
+};
+
+export function adAccountStatusLabel(status: number): string {
+  return AD_ACCOUNT_STATUS_LABELS[status] ?? `stato ${status}`;
+}
+
+/**
+ * Lista ad account che l'utente autenticato puo' amministrare.
+ * Richiede scope ads_management o ads_read.
+ */
+export async function listUserAdAccounts(userAccessToken: string): Promise<MetaAdAccount[]> {
+  const r = await graphGet<{
+    data: Array<{
+      id: string;
+      account_id: string;
+      name?: string;
+      currency?: string;
+      account_status?: number;
+      funding_source?: string;
+      timezone_name?: string;
+    }>;
+  }>("/me/adaccounts", {
+    access_token: userAccessToken,
+    fields: "id,account_id,name,currency,account_status,funding_source,timezone_name",
+    limit: "100",
+  });
+  return r.data.map((a) => ({
+    id: a.id,
+    accountId: a.account_id,
+    name: a.name ?? a.id,
+    currency: a.currency ?? "EUR",
+    accountStatus: a.account_status ?? 0,
+    // funding_source e' un id numerico quando c'e' un metodo di pagamento.
+    // Null/undefined/"" → nessun metodo.
+    hasPaymentMethod: Boolean(a.funding_source && a.funding_source !== "0"),
+    timezoneName: a.timezone_name ?? null,
   }));
 }
 

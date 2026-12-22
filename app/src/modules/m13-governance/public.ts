@@ -72,6 +72,30 @@ export type {
   BlackoutCheck,
 } from "./internal/delivery-zones-repo";
 
+// Blocco AP: config Meta Ads (tetto singola, durata max, stop globale),
+// zona consentita per marchio, ad account per marchio.
+export {
+  getAdsOrgConfig,
+  getBrandAdsGeo,
+  getBrandAdAccount,
+  validateTargetingAgainstBrandZone,
+} from "./internal/meta-ads-repo";
+export type {
+  AdsOrgConfig,
+  AdsGeoMode,
+  BrandAdsGeo,
+  BrandAdAccount,
+  ProposedTargeting,
+  TargetingValidation,
+} from "./internal/meta-ads-repo";
+export {
+  updateAdsOrgConfigAction,
+  setAdsGlobalStopAction,
+  updateBrandAdsGeoAction,
+  setBrandAdAccountAction,
+  unsetBrandAdAccountAction,
+} from "./internal/actions";
+
 // RF-6.18 + RN-41..43 Capacita rider
 export {
   listRiderCapacityWindows,

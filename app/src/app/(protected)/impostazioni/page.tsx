@@ -309,6 +309,15 @@ export default async function ImpostazioniPage({
                   ToS/diritti fornitori AI immagini/video
                 </span>
               </Link>
+              <Link
+                href="/impostazioni/meta-ads"
+                className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-2 hover:border-primary/40"
+              >
+                <span className="text-text">Meta Ads &middot; Sponsorizzazioni</span>
+                <span className="text-xs text-text-muted">
+                  Tetto singola campagna, durata max, STOP globale
+                </span>
+              </Link>
             </>
           )}
         </CardContent>
