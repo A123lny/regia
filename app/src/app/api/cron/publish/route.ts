@@ -44,10 +44,31 @@ export async function GET(req: Request) {
   let fbFailed = 0;
   let fbErrors = 0;
   let due = 0;
+  let stopped = false;
+  // Budget di tempo totale per questo run. Vercel maxDuration = 60s, teniamo
+  // margine di 10s per restituire la response al cron esterno.
+  const DEADLINE_MS = Date.now() + 50_000;
+  // Per-draft publish puo' impiegare fino a 60s (video), quindi non ha senso
+  // iniziare una nuova pubblicazione se restano meno di questo budget.
+  const PER_DRAFT_BUDGET_MS = 40_000;
+
   try {
     const list = await listScheduledDue();
     due = list.length;
     for (const row of list.slice(0, 20)) {
+      // Guard: se non abbiamo abbastanza tempo residuo per una pubblicazione
+      // senza rischiare il timeout Vercel, fermiamoci qui. Il prossimo tick
+      // (fra 5 min) riprende dai draft rimasti. Meglio pubblicare tardi che
+      // avere un lock orfano con TTL 15 min.
+      const remainingMs = DEADLINE_MS - Date.now();
+      if (remainingMs < PER_DRAFT_BUDGET_MS) {
+        stopped = true;
+        console.warn("[cron/publish] time budget exhausted, deferring remaining", {
+          remainingMs,
+          deferred: list.length - (fbPublished + fbTestPublished + fbFailed + fbErrors),
+        });
+        break;
+      }
       try {
         const r = await publishDraftToFacebookCore({
           draftId: row.draft.id,
@@ -74,6 +95,7 @@ export async function GET(req: Request) {
       fbTestPublished,
       fbFailed,
       fbErrors,
+      stopped,
     });
   } catch (err) {
     console.error("[cron/publish] top-level error", {
@@ -88,5 +110,6 @@ export async function GET(req: Request) {
     testPublished: fbTestPublished,
     failed: fbFailed,
     errors: fbErrors,
+    stopped,
   });
 }

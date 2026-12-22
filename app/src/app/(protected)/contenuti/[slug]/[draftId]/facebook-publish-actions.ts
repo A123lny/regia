@@ -65,49 +65,96 @@ export async function publishDraftToFacebookNowAction(input: {
  * Blocco AQ: estrae il formato post_id "{page_id}_{status_id}" da un input
  * che puo' essere:
  *  - gia' quel formato (passthrough)
- *  - un URL FB con pfbid (opaque) — in quel caso ritorna null e serve resolve
- *  - un URL FB con story_fbid=... numerico
- *  - permalink intero (facebook.com/{page_slug}/posts/...) — si prova a estrarre
+ *  - un URL FB con pfbid (opaque) — in quel caso ritorna pfbid per lookup
+ *  - un URL FB con story_fbid=... numerico MATCHATO su page_id del brand
+ *  - URL /{page_vanity}/posts/{numeric}: compose con pageId del brand
+ *  - URL /{page_vanity}/posts/{non-numeric-non-pfbid}: rifiutato (ambiguo)
+ *
+ * Security hardening (sec review): se story.php?id=Y e Y != pageId del
+ * brand → RIFIUTATO (il post appartiene ad altra Pagina). Mai fallback
+ * su pathname-only match per /permalink.php o /story.php.
  */
-function extractPlatformPostId(raw: string, pageId: string): { id: string | null; pfbid: string | null; permalinkCandidate: string | null } {
+function extractPlatformPostId(
+  raw: string,
+  pageId: string,
+): {
+  id: string | null;
+  pfbid: string | null;
+  permalinkPath: string | null;
+  error?: string;
+} {
   const s = raw.trim();
   // Formato nativo
-  if (/^\d+_\d+$/.test(s)) return { id: s, pfbid: null, permalinkCandidate: null };
+  if (/^\d+_\d+$/.test(s)) return { id: s, pfbid: null, permalinkPath: null };
   // URL FB? prova a parsarlo
+  let u: URL;
   try {
-    const u = new URL(s);
-    if (!/facebook\.com$/i.test(u.hostname) && !/^(m|www|web)\.facebook\.com$/i.test(u.hostname)) {
-      return { id: null, pfbid: null, permalinkCandidate: null };
-    }
-    // Casi:
-    //  /{page_vanity}/posts/pfbid0...
-    //  /{page_id}/posts/{numeric}
-    //  /story.php?story_fbid=XXX&id=YYY
-    //  /permalink.php?story_fbid=XXX&id=YYY
-    const storyFbid = u.searchParams.get("story_fbid");
-    const idParam = u.searchParams.get("id");
-    if (storyFbid && idParam && /^\d+$/.test(storyFbid) && /^\d+$/.test(idParam)) {
-      // Nota: idParam qui e' spesso l'uid utente non il page_id → non assumiamo
-      // combacio. Se page_id matcha, OK; altrimenti usiamo come permalink candidate.
-      if (idParam === pageId) return { id: `${pageId}_${storyFbid}`, pfbid: null, permalinkCandidate: null };
-      return { id: null, pfbid: null, permalinkCandidate: s };
-    }
-    const m = u.pathname.match(/\/posts\/([^/]+)/);
-    if (m && m[1]) {
-      const tail = m[1];
-      if (/^\d+$/.test(tail)) {
-        // post numerico → compose con pageId
-        return { id: `${pageId}_${tail}`, pfbid: null, permalinkCandidate: s };
-      }
-      if (tail.startsWith("pfbid")) {
-        return { id: null, pfbid: tail, permalinkCandidate: s };
-      }
-    }
-    // Default: usa URL come candidato per match permalink
-    return { id: null, pfbid: null, permalinkCandidate: s };
+    u = new URL(s);
   } catch {
-    return { id: null, pfbid: null, permalinkCandidate: null };
+    return {
+      id: null,
+      pfbid: null,
+      permalinkPath: null,
+      error: "Input non riconosciuto: inserire URL del post Facebook o post_id nativo.",
+    };
   }
+  if (!/facebook\.com$/i.test(u.hostname) && !/^(m|www|web|business)\.facebook\.com$/i.test(u.hostname)) {
+    return {
+      id: null,
+      pfbid: null,
+      permalinkPath: null,
+      error: "L'URL non appartiene a facebook.com.",
+    };
+  }
+  // Casi story.php / permalink.php con query params numerici.
+  const storyFbid = u.searchParams.get("story_fbid");
+  const idParam = u.searchParams.get("id");
+  if (storyFbid && idParam) {
+    if (!/^\d+$/.test(storyFbid) || !/^\d+$/.test(idParam)) {
+      return {
+        id: null,
+        pfbid: null,
+        permalinkPath: null,
+        error: "URL FB con parametri non numerici: non supportato.",
+      };
+    }
+    // RIFIUTO esplicito: se id != pageId del brand corrente, e' un post di
+    // un'altra Pagina. Non lo accettiamo come candidato.
+    if (idParam !== pageId) {
+      return {
+        id: null,
+        pfbid: null,
+        permalinkPath: null,
+        error: `L'URL punta a un post della Pagina ${idParam}, diversa da quella del marchio (${pageId}).`,
+      };
+    }
+    return { id: `${pageId}_${storyFbid}`, pfbid: null, permalinkPath: null };
+  }
+  // /{page_vanity}/posts/{token}
+  const m = u.pathname.match(/\/posts\/([^/?#]+)/);
+  if (m && m[1]) {
+    const tail = m[1];
+    if (/^\d+$/.test(tail)) {
+      return { id: `${pageId}_${tail}`, pfbid: null, permalinkPath: null };
+    }
+    if (tail.startsWith("pfbid")) {
+      // pfbid richiede lookup via /me/accounts/posts; passiamo pathname non URL
+      // intero per il match (strippa query ambigui).
+      return { id: null, pfbid: tail, permalinkPath: u.pathname };
+    }
+    return {
+      id: null,
+      pfbid: null,
+      permalinkPath: null,
+      error: `Segmento posts/ non riconosciuto: "${tail}". Incolla l'ID nativo nel formato page_id_status_id.`,
+    };
+  }
+  return {
+    id: null,
+    pfbid: null,
+    permalinkPath: null,
+    error: "URL Facebook non riconosciuto: deve contenere /posts/ o ?story_fbid=&id=.",
+  };
 }
 
 /**
@@ -155,19 +202,30 @@ export async function linkDraftToExistingFacebookPostAction(input: {
   if (!pageToken || !pageId) {
     return { ok: false, error: "Pagina Facebook non collegata al marchio." };
   }
-  // Blocco AQ: parsing input (puo' essere post_id nativo OR URL FB con
-  // pfbid/numeric/story_fbid). Risolviamo in uno dei 3 modi:
+  // Blocco AQ + hardening: parsing input stretto. Modi di risoluzione:
   //   a) passthrough se gia' "num_num"
-  //   b) URL con id numerico → compose "pageId_<numeric>" diretto
-  //   c) URL con pfbid / story_fbid non-matching → lookup via GET /{page-id}/posts
-  //      e match per permalink_url contenente il pfbid o URL pathname.
+  //   b) URL con id numerico o story_fbid matchante pageId → compose diretto
+  //   c) URL con pfbid → lookup per pfbid in permalink_url (match esatto)
+  // RIFIUTATO (non esistono piu' fallback ambigui):
+  //   - URL di altre Pagine (checked in extractPlatformPostId)
+  //   - pathname-only match su /story.php /permalink.php
+  //   - text matching su message (produce false-positive)
   const parsed = extractPlatformPostId(input.platformPostIdOrUrl, pageId);
+  if (parsed.error) {
+    return { ok: false, error: parsed.error };
+  }
   let cleanPostId = parsed.id;
   let info: { permalinkUrl: string | null; message: string | null; createdTime: string | null } | null =
     null;
 
   if (!cleanPostId) {
-    // Risolvi cercando nei recenti 50 post della Pagina.
+    // Solo path: pfbid. Lookup nei 50 post recenti e match deve essere UNICO.
+    if (!parsed.pfbid) {
+      return {
+        ok: false,
+        error: "Input non risolvibile: incolla l'ID nativo nel formato page_id_status_id.",
+      };
+    }
     let recents;
     try {
       recents = await listRecentFacebookPosts({
@@ -181,42 +239,21 @@ export async function linkDraftToExistingFacebookPostAction(input: {
         error: `Impossibile leggere i post dalla Pagina: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
-    let match: (typeof recents)[number] | undefined;
-    if (parsed.pfbid) {
-      // match su permalink_url che contiene il pfbid
-      match = recents.find((p) => p.permalinkUrl?.includes(parsed.pfbid!));
-    }
-    if (!match && parsed.permalinkCandidate) {
-      try {
-        const candU = new URL(parsed.permalinkCandidate);
-        match = recents.find((p) => {
-          if (!p.permalinkUrl) return false;
-          try {
-            const pU = new URL(p.permalinkUrl);
-            return pU.pathname === candU.pathname;
-          } catch {
-            return false;
-          }
-        });
-      } catch {
-        // ignore invalid URL
-      }
-    }
-    if (!match) {
-      // Ultimo tentativo: match su primi 40 char del testo bozza.
-      const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-      const expected = normalize(draft.generatedText || draft.themeInput || "").slice(0, 40);
-      if (expected.length >= 10) {
-        match = recents.find((p) => p.message && normalize(p.message).includes(expected));
-      }
-    }
-    if (!match) {
+    const candidates = recents.filter((p) => p.permalinkUrl?.includes(parsed.pfbid!));
+    if (candidates.length === 0) {
       return {
         ok: false,
         error:
-          "Post non trovato tra gli ultimi 50 della Pagina. Prova a incollare l'ID nativo nel formato {page_id}_{status_id} (visibile in Strumenti di pubblicazione).",
+          "Post non trovato tra gli ultimi 50 della Pagina. Prova a incollare l'ID nativo nel formato page_id_status_id (visibile in Strumenti di pubblicazione).",
       };
     }
+    if (candidates.length > 1) {
+      return {
+        ok: false,
+        error: `Il pfbid matcha ${candidates.length} post: ambiguo, incolla l'ID nativo.`,
+      };
+    }
+    const match = candidates[0]!;
     cleanPostId = match.id;
     info = {
       permalinkUrl: match.permalinkUrl,

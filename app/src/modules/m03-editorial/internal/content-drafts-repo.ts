@@ -466,9 +466,11 @@ export async function claimDraftForFacebookPublish(input: {
 }): Promise<ContentDraft | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
-  // 5 min TTL: se un worker ha crashato dopo il lock ma prima del
-  // markOutcome, il lock scade e permette retry.
-  const fiveMinAgoIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  // Blocco AQ-a sec: TTL 15 min (3x l'intervallo del cron esterno a 5 min).
+  // Garantisce che due esecuzioni consecutive del cron non si pestino se
+  // la prima ha esaurito il timeout Vercel e ha lasciato un lock orfano:
+  // la seconda aspetta che il lock scada veramente.
+  const fifteenMinAgoIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data, error } = await admin
     .from("content_drafts")
     .update({ publish_locked_at: new Date().toISOString() })
@@ -476,7 +478,7 @@ export async function claimDraftForFacebookPublish(input: {
     .eq("organization_id", input.organizationId)
     .in("status", ["approved", "scheduled"])
     .is("published_platform_post_id", null)
-    .or(`publish_locked_at.is.null,publish_locked_at.lt.${fiveMinAgoIso}`)
+    .or(`publish_locked_at.is.null,publish_locked_at.lt.${fifteenMinAgoIso}`)
     .select(SELECT_COLS)
     .maybeSingle();
   if (error) throw new Error(`Errore claim publish lock: ${error.message}`);
