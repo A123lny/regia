@@ -999,25 +999,11 @@ export function spot15sPremiumSource(
     closingEnd: 15,
   };
 
-  // Round 5 fix: backdrop brand.color a tutta pagina su track 0 sotto i
-  // bg_i. Serve a evitare bordi neri su scene con immagini ad aspect
-  // ratio diverso (es. quadrata 1:1 su canvas 9:16): se fit:cover fallisce
-  // o l'immagine ha trasparenza, il brand color riempie invece del nero.
-  elements.push({
-    name: "spot_backdrop",
-    type: "shape",
-    track: 0,
-    time: 0,
-    duration: SCENE.closingEnd,
-    x_anchor: "0%",
-    y_anchor: "0%",
-    x: "0%",
-    y: "0%",
-    width: "100%",
-    height: "100%",
-    fill_color: brand.color,
-    path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
-  });
+  // Round 5 hotfix (track 0 invalido): invece di uno shape "backdrop"
+  // mettiamo il brand.color come fill_color del canvas root (sotto). Cosi'
+  // se un'immagine ad aspect 1:1 non copre full-frame 9:16 dopo fit:cover,
+  // i bordi non sono neri ma del colore del marchio. Vedi return in fondo
+  // alla funzione.
 
   // ─── Backround media stream (track 1): clip in sequenza con overlap ──
   // Usiamo i clip disponibili ruotandoli. L'ultima scena (closing) ha
@@ -1582,6 +1568,9 @@ export function spot15sPremiumSource(
     height: 1920,
     duration: 15,
     frame_rate: 25,
+    // Canvas backdrop brand color: evita bordi neri su scene con immagini
+    // ad aspect ratio diverso dal 9:16 quando fit:cover non riempie tutto.
+    fill_color: brand.color,
     elements,
   };
 }
