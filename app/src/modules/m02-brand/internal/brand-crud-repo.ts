@@ -271,6 +271,9 @@ export async function setBrandLogoUrl(
 
 /**
  * Tenant-scoped soft delete/restore via is_archived.
+ * Blocco AR sec: quando ARCHIVIAMO un brand, forziamo
+ * auto_publish_facebook_enabled=false come safety net. Al restore NON
+ * riaccendiamo automaticamente (l'Owner decide esplicitamente).
  */
 export async function setBrandArchived(
   organizationId: string,
@@ -279,9 +282,13 @@ export async function setBrandArchived(
 ): Promise<Brand | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
+  const patch: Record<string, unknown> = { is_archived: archived };
+  if (archived) {
+    patch["auto_publish_facebook_enabled"] = false;
+  }
   const { data, error } = await admin
     .from("brands")
-    .update({ is_archived: archived })
+    .update(patch)
     .eq("organization_id", organizationId)
     .eq("id", brandId)
     .select(SELECT_COLS)

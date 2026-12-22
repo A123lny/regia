@@ -426,9 +426,10 @@ function BrandFormDialog({
   const [instagramPublishEnabled, setInstagramPublishEnabled] = useState(
     brand?.instagramPublishEnabled ?? false,
   );
-  const [autoPublishFacebookEnabled, setAutoPublishFacebookEnabled] = useState(
-    brand?.autoPublishFacebookEnabled ?? false,
-  );
+  // AR sec: NON gestiamo autoPublishFacebookEnabled da questo form. E' una
+  // safety control: si modifica solo da /impostazioni/pubblicazione-automatica
+  // dove c'e' confirm esplicito. Qui l'inclusione nel payload rischiava di
+  // sovrascrivere un flip fatto in parallelo (stale overwrite).
   const [openingHours, setOpeningHours] = useState<
     import("@/modules/m02-brand/public").OpeningHours | null
   >(brand?.openingHours ?? null);
@@ -502,7 +503,8 @@ function BrandFormDialog({
           phone: phone.trim() || null,
           testModeEnabled,
           instagramPublishEnabled,
-          autoPublishFacebookEnabled,
+          // AR sec: autoPublishFacebookEnabled NON incluso qui. Si gestisce
+          // da /impostazioni/pubblicazione-automatica (safety-critical).
           openingHours,
         });
       }

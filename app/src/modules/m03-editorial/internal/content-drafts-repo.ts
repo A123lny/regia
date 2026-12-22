@@ -464,6 +464,15 @@ export async function markPublished(
 export async function claimDraftForFacebookPublish(input: {
   draftId: string;
   organizationId: string;
+  // Blocco AR sec hardening: quando triggeredBy='cron', il claim ripete le
+  // stesse condizioni di listScheduledDue (status, finestra 30min, is_seed,
+  // approved_at). Previene TOCTOU: fra listScheduledDue e il claim il draft
+  // potrebbe essere stato marcato seed, unapproved, o riprogrammato — senza
+  // questa guard, il claim passerebbe e il post uscirebbe.
+  // Per triggeredBy='user' (bottone Pubblica ora) manteniamo il contratto
+  // precedente (approved/scheduled, no filtro window/seed): la UX richiede
+  // pubblicare anche bozze scadute se l'Owner clicca esplicitamente.
+  triggeredBy?: "user" | "cron";
 }): Promise<ContentDraft | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
@@ -471,17 +480,28 @@ export async function claimDraftForFacebookPublish(input: {
   // Garantisce che due esecuzioni consecutive del cron non si pestino se
   // la prima ha esaurito il timeout Vercel e ha lasciato un lock orfano:
   // la seconda aspetta che il lock scada veramente.
-  const fifteenMinAgoIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-  const { data, error } = await admin
+  const now = Date.now();
+  const fifteenMinAgoIso = new Date(now - 15 * 60 * 1000).toISOString();
+  let q = admin
     .from("content_drafts")
     .update({ publish_locked_at: new Date().toISOString() })
     .eq("id", input.draftId)
     .eq("organization_id", input.organizationId)
     .in("status", ["approved", "scheduled"])
     .is("published_platform_post_id", null)
-    .or(`publish_locked_at.is.null,publish_locked_at.lt.${fifteenMinAgoIso}`)
-    .select(SELECT_COLS)
-    .maybeSingle();
+    .or(`publish_locked_at.is.null,publish_locked_at.lt.${fifteenMinAgoIso}`);
+  if (input.triggeredBy === "cron") {
+    // Ripete le precondizioni di listScheduledDue contro TOCTOU.
+    const nowIso = new Date(now).toISOString();
+    const thirtyMinAgoIso = new Date(now - 30 * 60 * 1000).toISOString();
+    q = q
+      .eq("status", "scheduled")
+      .gte("scheduled_at", thirtyMinAgoIso)
+      .lte("scheduled_at", nowIso)
+      .eq("is_seed", false)
+      .not("approved_at", "is", null);
+  }
+  const { data, error } = await q.select(SELECT_COLS).maybeSingle();
   if (error) throw new Error(`Errore claim publish lock: ${error.message}`);
   return data ? rowToDraft(data) : null;
 }
@@ -603,7 +623,10 @@ export async function listScheduledDue(): Promise<
   const { data, error } = await admin
     .from("content_drafts")
     // join brands per filtrare auto_publish_facebook_enabled lato DB
-    .select(`${SELECT_COLS}, brand:brands!inner(id, auto_publish_facebook_enabled)`)
+    // + is_archived=false: un brand archiviato non deve mai pubblicare.
+    .select(
+      `${SELECT_COLS}, brand:brands!inner(id, auto_publish_facebook_enabled, is_archived)`,
+    )
     .eq("status", "scheduled")
     .gte("scheduled_at", thirtyMinAgoIso)
     .lte("scheduled_at", nowIso)
@@ -611,6 +634,7 @@ export async function listScheduledDue(): Promise<
     .eq("is_seed", false)
     .not("approved_at", "is", null)
     .eq("brand.auto_publish_facebook_enabled", true)
+    .eq("brand.is_archived", false)
     .limit(50);
   if (error) throw new Error(`Errore lettura scheduled due: ${error.message}`);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -64,6 +64,10 @@ export async function publishDraftToFacebookCore(input: {
   const claimed = await claimDraftForFacebookPublish({
     draftId: input.draftId,
     organizationId: input.organizationId,
+    // AR sec: ripete le condizioni di listScheduledDue nel claim atomico
+    // solo quando la publish viene dal cron (TOCTOU protection). Il bottone
+    // "Pubblica ora" dell'Owner deve poter pubblicare anche bozze scadute.
+    triggeredBy: input.triggeredBy,
   });
   if (!claimed) {
     // Riprova a leggere il draft per diagnostica messaggio:
@@ -108,6 +112,35 @@ export async function publishDraftToFacebookCore(input: {
       organizationId: input.organizationId,
     });
     return { ok: false, errorCode: null, errorMessage: "Marchio non trovato." };
+  }
+
+  // AR sec hardening: re-check brand state DOPO il claim (TOCTOU). Il claim
+  // atomico su content_drafts non guarda la riga brands → tra listScheduledDue
+  // e ora il brand potrebbe essere stato archiviato o l'interruttore spento.
+  // Rifiutiamo solo per cron: per "Pubblica ora" dell'Owner su brand attivo
+  // lasciamo la publish (brand archiviato comunque non arriva qui — niente
+  // page token). isArchived blocca anche manual: non si pubblica da archivio.
+  if (brand.isArchived) {
+    await releaseDraftFacebookPublishLock({
+      draftId: input.draftId,
+      organizationId: input.organizationId,
+    });
+    return {
+      ok: false,
+      errorCode: null,
+      errorMessage: `Il marchio ${brand.displayName} e' archiviato: non pubblicabile.`,
+    };
+  }
+  if (input.triggeredBy === "cron" && !brand.autoPublishFacebookEnabled) {
+    await releaseDraftFacebookPublishLock({
+      draftId: input.draftId,
+      organizationId: input.organizationId,
+    });
+    return {
+      ok: false,
+      errorCode: null,
+      errorMessage: `Pubblicazione automatica spenta per ${brand.displayName}: il cron non pubblica.`,
+    };
   }
 
   const accounts = await listBrandSocialAccounts(input.organizationId, brand.id);
