@@ -75,14 +75,14 @@ export function FacebookPublishPanel(props: Props) {
   function linkExisting() {
     const cleaned = linkInput.trim();
     if (!cleaned) {
-      setLinkStatus("✗ Inserisci il post_id FB nel formato {page_id}_{status_id}.");
+      setLinkStatus("✗ Inserisci l'URL del post Facebook o l'ID nel formato {page_id}_{status_id}.");
       return;
     }
     setLinkStatus("⏳ verifica su Meta…");
     startTransition(async () => {
       const r = await linkDraftToExistingFacebookPostAction({
         draftId: props.draftId,
-        platformPostId: cleaned,
+        platformPostIdOrUrl: cleaned,
       });
       if (r.ok) {
         setLinkStatus("✓ collegato");
@@ -302,16 +302,17 @@ export function FacebookPublishPanel(props: Props) {
           ) : (
             <div className="space-y-2">
               <div className="text-amber-900 dark:text-amber-200">
-                Apri il post sulla Pagina Facebook, copia l&apos;URL (es.{" "}
-                <code>facebook.com/{"{page}"}/posts/{"{status}"}</code>) e incolla sotto
-                il post_id nel formato <code>{"{page_id}_{status_id}"}</code> (entrambi numerici).
+                Incolla <strong>l&apos;URL del post</strong> dalla Pagina Facebook (anche con{" "}
+                <code>pfbid...</code>) <strong>oppure</strong> l&apos;ID nativo nel formato{" "}
+                <code>{"{page_id}_{status_id}"}</code>. Il server cercher&agrave; il post
+                tra gli ultimi 50 della Pagina.
               </div>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={linkInput}
                   onChange={(e) => setLinkInput(e.target.value)}
-                  placeholder="es. 101234567890_112233445566"
+                  placeholder="URL del post oppure 101234_556677"
                   className="flex-1 rounded border border-amber-400/50 bg-white px-2 py-1 font-mono text-[11px] text-text dark:bg-surface"
                 />
                 <button

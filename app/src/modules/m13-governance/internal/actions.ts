@@ -154,6 +154,7 @@ export async function upsertAdvertisingBudgetAction(input: {
       details: { monthlyCapCents: input.monthlyCapCents },
     });
     revalidatePath("/governance/advertising");
+    revalidatePath("/impostazioni/meta-ads");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err as Error).message };
@@ -184,6 +185,7 @@ export async function toggleAdvertisingCategoryAction(input: {
       target: `brand:${input.brandId}:${input.category}`,
     });
     revalidatePath("/governance/advertising");
+    revalidatePath("/impostazioni/meta-ads");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err as Error).message };
@@ -316,6 +318,7 @@ export async function decideAdvertisingOverrunAction(input: {
       },
     });
     revalidatePath("/governance/advertising");
+    revalidatePath("/impostazioni/meta-ads");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err as Error).message };

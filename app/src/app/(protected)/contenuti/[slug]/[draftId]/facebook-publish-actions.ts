@@ -18,7 +18,11 @@ import {
   getContentDraft,
   markDraftFacebookOutcome,
 } from "@/modules/m03-editorial/public";
-import { deleteFacebookPost, verifyFacebookPostExists } from "@/lib/meta/publisher";
+import {
+  deleteFacebookPost,
+  verifyFacebookPostExists,
+  listRecentFacebookPosts,
+} from "@/lib/meta/publisher";
 import {
   publishDraftToFacebookCore,
   type FacebookPublishResult,
@@ -58,30 +62,72 @@ export async function publishDraftToFacebookNowAction(input: {
 }
 
 /**
- * Blocco AO hotfix: recupero bozza pubblicata su Facebook ma non salvata
- * localmente (es. constraint violation storica). L'utente incolla il
- * post_id dalla Pagina FB (formato {page_id}_{status_id}); il server
- * verifica che Meta lo restituisca e che il page token lo veda, poi
- * salva id+permalink nel content_drafts. Non pubblica nulla, solo link.
+ * Blocco AQ: estrae il formato post_id "{page_id}_{status_id}" da un input
+ * che puo' essere:
+ *  - gia' quel formato (passthrough)
+ *  - un URL FB con pfbid (opaque) — in quel caso ritorna null e serve resolve
+ *  - un URL FB con story_fbid=... numerico
+ *  - permalink intero (facebook.com/{page_slug}/posts/...) — si prova a estrarre
+ */
+function extractPlatformPostId(raw: string, pageId: string): { id: string | null; pfbid: string | null; permalinkCandidate: string | null } {
+  const s = raw.trim();
+  // Formato nativo
+  if (/^\d+_\d+$/.test(s)) return { id: s, pfbid: null, permalinkCandidate: null };
+  // URL FB? prova a parsarlo
+  try {
+    const u = new URL(s);
+    if (!/facebook\.com$/i.test(u.hostname) && !/^(m|www|web)\.facebook\.com$/i.test(u.hostname)) {
+      return { id: null, pfbid: null, permalinkCandidate: null };
+    }
+    // Casi:
+    //  /{page_vanity}/posts/pfbid0...
+    //  /{page_id}/posts/{numeric}
+    //  /story.php?story_fbid=XXX&id=YYY
+    //  /permalink.php?story_fbid=XXX&id=YYY
+    const storyFbid = u.searchParams.get("story_fbid");
+    const idParam = u.searchParams.get("id");
+    if (storyFbid && idParam && /^\d+$/.test(storyFbid) && /^\d+$/.test(idParam)) {
+      // Nota: idParam qui e' spesso l'uid utente non il page_id → non assumiamo
+      // combacio. Se page_id matcha, OK; altrimenti usiamo come permalink candidate.
+      if (idParam === pageId) return { id: `${pageId}_${storyFbid}`, pfbid: null, permalinkCandidate: null };
+      return { id: null, pfbid: null, permalinkCandidate: s };
+    }
+    const m = u.pathname.match(/\/posts\/([^/]+)/);
+    if (m && m[1]) {
+      const tail = m[1];
+      if (/^\d+$/.test(tail)) {
+        // post numerico → compose con pageId
+        return { id: `${pageId}_${tail}`, pfbid: null, permalinkCandidate: s };
+      }
+      if (tail.startsWith("pfbid")) {
+        return { id: null, pfbid: tail, permalinkCandidate: s };
+      }
+    }
+    // Default: usa URL come candidato per match permalink
+    return { id: null, pfbid: null, permalinkCandidate: s };
+  } catch {
+    return { id: null, pfbid: null, permalinkCandidate: null };
+  }
+}
+
+/**
+ * Blocco AO hotfix + AQ: recupero bozza pubblicata su Facebook ma non
+ * salvata localmente. L'utente puo' ora incollare:
+ *   - il formato nativo {page_id}_{status_id} (fastest path)
+ *   - un URL del post (con pfbid o numerico) → risolviamo via GET /{page-id}/posts
+ *     matchando permalink_url o testo.
+ * Salva post_id + permalink_url + published_at = created_time reale.
  */
 export async function linkDraftToExistingFacebookPostAction(input: {
   draftId: string;
-  platformPostId: string;
+  // Accetta sia post_id "num_num" sia un URL FB completo.
+  platformPostIdOrUrl: string;
 }): Promise<{ ok: boolean; error?: string; permalinkUrl?: string | null }> {
   const session = await getSessionOrRedirect();
   try {
     requireCapability(session, "content.publish");
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Non autorizzato." };
-  }
-
-  const cleanPostId = input.platformPostId.trim();
-  if (!cleanPostId || !/^\d+_\d+$/.test(cleanPostId)) {
-    return {
-      ok: false,
-      error:
-        "Formato post_id non valido. Atteso: {page_id}_{status_id} (solo cifre e underscore).",
-    };
   }
 
   const draft = await getContentDraft(input.draftId, session.organizationId);
@@ -109,8 +155,77 @@ export async function linkDraftToExistingFacebookPostAction(input: {
   if (!pageToken || !pageId) {
     return { ok: false, error: "Pagina Facebook non collegata al marchio." };
   }
-  // Safety check 1 (pagina): l'id deve iniziare con il page_id del brand.
-  // Previene errori cross-brand su Pagina altrui.
+  // Blocco AQ: parsing input (puo' essere post_id nativo OR URL FB con
+  // pfbid/numeric/story_fbid). Risolviamo in uno dei 3 modi:
+  //   a) passthrough se gia' "num_num"
+  //   b) URL con id numerico → compose "pageId_<numeric>" diretto
+  //   c) URL con pfbid / story_fbid non-matching → lookup via GET /{page-id}/posts
+  //      e match per permalink_url contenente il pfbid o URL pathname.
+  const parsed = extractPlatformPostId(input.platformPostIdOrUrl, pageId);
+  let cleanPostId = parsed.id;
+  let info: { permalinkUrl: string | null; message: string | null; createdTime: string | null } | null =
+    null;
+
+  if (!cleanPostId) {
+    // Risolvi cercando nei recenti 50 post della Pagina.
+    let recents;
+    try {
+      recents = await listRecentFacebookPosts({
+        pageId,
+        pageAccessToken: pageToken,
+        limit: 50,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: `Impossibile leggere i post dalla Pagina: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+    let match: (typeof recents)[number] | undefined;
+    if (parsed.pfbid) {
+      // match su permalink_url che contiene il pfbid
+      match = recents.find((p) => p.permalinkUrl?.includes(parsed.pfbid!));
+    }
+    if (!match && parsed.permalinkCandidate) {
+      try {
+        const candU = new URL(parsed.permalinkCandidate);
+        match = recents.find((p) => {
+          if (!p.permalinkUrl) return false;
+          try {
+            const pU = new URL(p.permalinkUrl);
+            return pU.pathname === candU.pathname;
+          } catch {
+            return false;
+          }
+        });
+      } catch {
+        // ignore invalid URL
+      }
+    }
+    if (!match) {
+      // Ultimo tentativo: match su primi 40 char del testo bozza.
+      const normalize = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+      const expected = normalize(draft.generatedText || draft.themeInput || "").slice(0, 40);
+      if (expected.length >= 10) {
+        match = recents.find((p) => p.message && normalize(p.message).includes(expected));
+      }
+    }
+    if (!match) {
+      return {
+        ok: false,
+        error:
+          "Post non trovato tra gli ultimi 50 della Pagina. Prova a incollare l'ID nativo nel formato {page_id}_{status_id} (visibile in Strumenti di pubblicazione).",
+      };
+    }
+    cleanPostId = match.id;
+    info = {
+      permalinkUrl: match.permalinkUrl,
+      message: match.message,
+      createdTime: match.createdTime,
+    };
+  }
+
+  // A questo punto cleanPostId e' valorizzato: safety check prefisso.
   if (!cleanPostId.startsWith(pageId + "_")) {
     return {
       ok: false,
@@ -118,17 +233,19 @@ export async function linkDraftToExistingFacebookPostAction(input: {
     };
   }
 
-  let info;
-  try {
-    info = await verifyFacebookPostExists({
-      platformPostId: cleanPostId,
-      pageAccessToken: pageToken,
-    });
-  } catch (err) {
-    return {
-      ok: false,
-      error: `Meta non riconosce questo post: ${err instanceof Error ? err.message : String(err)}`,
-    };
+  // Se non abbiamo gia' info dal lookup posts/, verifica l'id direttamente.
+  if (!info) {
+    try {
+      info = await verifyFacebookPostExists({
+        platformPostId: cleanPostId,
+        pageAccessToken: pageToken,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: `Meta non riconosce questo post: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
   }
 
   // Safety check 2 (contenuto): il post FB deve essere "lo stesso" della
@@ -175,6 +292,9 @@ export async function linkDraftToExistingFacebookPostAction(input: {
     platformPostId: cleanPostId,
     permalinkUrl: info.permalinkUrl,
     isTest: brand.testModeEnabled === true,
+    // Blocco AQ: usa created_time reale dal post FB come published_at,
+    // non l'ora del collegamento. Fallback a ora corrente se assente.
+    ...(info.createdTime ? { publishedAtIso: info.createdTime } : {}),
   });
   await logAuditEvent({
     organizationId: session.organizationId,

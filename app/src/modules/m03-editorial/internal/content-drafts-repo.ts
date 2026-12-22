@@ -518,6 +518,10 @@ export async function markDraftFacebookOutcome(input: {
   // quando il write "pulito" ha violato un invariant e serve almeno
   // registrare che Meta ha ricevuto il post, per evitare doppia pubblicazione.
   skipStatusChange?: boolean;
+  // Blocco AQ: timestamp di pubblicazione override. Usato dal "collegamento
+  // manuale a post esistente" con il created_time reale dal post FB,
+  // invece dell'ora del save locale.
+  publishedAtIso?: string;
 }): Promise<ContentDraft | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = getAdminClient() as any;
@@ -541,7 +545,7 @@ export async function markDraftFacebookOutcome(input: {
     // all'eventuale valore corrente per non violare invarianti.
     if (!input.isTest && !input.skipStatusChange) {
       patch["status"] = "published";
-      patch["published_at"] = new Date().toISOString();
+      patch["published_at"] = input.publishedAtIso ?? new Date().toISOString();
     }
   } else if (input.errorMessage) {
     patch["publish_error_code"] = input.errorCode ?? null;

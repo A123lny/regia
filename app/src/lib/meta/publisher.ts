@@ -237,6 +237,69 @@ export async function getFacebookPostPermalink(input: {
 }
 
 /**
+ * Blocco AQ: lista degli ultimi N post pubblicati della Page. Usata dal
+ * "Collegalo manualmente" quando l'utente incolla un URL FB con pfbid
+ * (opaque) invece dell'id numerico: cerchiamo il permalink che matcha.
+ */
+export type FacebookPagePost = {
+  id: string; // formato {page_id}_{status_id}
+  message: string | null;
+  permalinkUrl: string | null;
+  createdTime: string | null;
+};
+
+export async function listRecentFacebookPosts(input: {
+  pageId: string;
+  pageAccessToken: string;
+  limit?: number;
+}): Promise<FacebookPagePost[]> {
+  const limit = Math.min(input.limit ?? 20, 50);
+  const url = new URL(`${META_GRAPH_BASE}/${encodeURIComponent(input.pageId)}/posts`);
+  url.searchParams.set("access_token", input.pageAccessToken);
+  url.searchParams.set("fields", "id,message,permalink_url,created_time");
+  url.searchParams.set("limit", String(limit));
+  const res = await fetch(url.toString(), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = text.slice(0, 500);
+    try {
+      const j = JSON.parse(text) as { error?: { message?: string; code?: number } };
+      if (j.error?.message) {
+        const code = j.error.code !== undefined ? `[code ${j.error.code}] ` : "";
+        msg = `${code}${j.error.message}`;
+      }
+    } catch {
+      // ignore
+    }
+    throw new MetaOauthError(msg, res.status);
+  }
+  const data = JSON.parse(text) as {
+    data?: Array<{
+      id?: string;
+      message?: string;
+      permalink_url?: string;
+      created_time?: string;
+    }>;
+  };
+  return (data.data ?? [])
+    .filter((p): p is {
+      id: string;
+      message?: string;
+      permalink_url?: string;
+      created_time?: string;
+    } => typeof p.id === "string")
+    .map((p) => ({
+      id: p.id,
+      message: p.message ?? null,
+      permalinkUrl: p.permalink_url ?? null,
+      createdTime: p.created_time ?? null,
+    }));
+}
+
+/**
  * Blocco AO hotfix: verifica che un post FB esista e appartenga alla Page.
  * Usato dall'azione di "Collega a post esistente" per recuperare manualmente
  * una bozza quando la pubblicazione e' avvenuta su Meta ma non salvata localmente.
