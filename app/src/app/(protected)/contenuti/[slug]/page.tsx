@@ -36,7 +36,21 @@ function truncate(s: string, n: number): string {
   return s.length <= n ? s : s.slice(0, n - 1) + "…";
 }
 
-function StatusBadge({ status }: { status: ContentDraftStatus }) {
+function StatusBadge({
+  status,
+  publishErrorCode,
+}: {
+  status: ContentDraftStatus;
+  publishErrorCode?: string | null;
+}) {
+  // Blocco AS: MANUAL_REMOVED → badge "Rimosso da Facebook" al posto di "Pubblicato".
+  if (publishErrorCode === "MANUAL_REMOVED") {
+    return (
+      <Badge className="border border-text-muted/40 bg-surface-muted text-text-muted">
+        Rimosso da Facebook
+      </Badge>
+    );
+  }
   if (status === "approved") {
     return <Badge className="border border-success/30 bg-success/15 text-success">Approvato</Badge>;
   }
@@ -189,7 +203,7 @@ export default async function BrandContentPage({
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={d.status} />
+                    <StatusBadge status={d.status} publishErrorCode={d.publishErrorCode} />
                   </TableCell>
                   <TableCell className="text-xs text-text-muted">${d.costUsd.toFixed(4)}</TableCell>
                   <TableCell className="text-xs text-text-muted">

@@ -31,7 +31,7 @@ const TESTS: Array<{
   {
     key: "gemini",
     label: "Gemini (generazione testi)",
-    hint: "GET /v1beta/models con GEMINI_API_KEY. Zero costo.",
+    hint: "Chiamata reale minima (~10 token) con GEMINI_API_KEY, free tier.",
     action: testGeminiAction,
   },
   {

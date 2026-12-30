@@ -38,6 +38,11 @@ import { DraftMediaPicker } from "./media-picker";
 import { TestPublishPanel } from "./test-publish-panel";
 import { FacebookPublishPanel } from "./facebook-publish-panel";
 import { listBrandSocialAccounts } from "@/modules/m02-brand/public";
+import {
+  getBrandAdAccount,
+  getAdsOrgConfig,
+  listAdvertisingBudgets,
+} from "@/modules/m13-governance/public";
 // listMetaTestPostsForDraft resta nel public M02 (è un repo); le action
 // stanno in test-publish-actions co-locate alla pagina.
 import { listMetaTestPostsForDraft } from "@/modules/m02-brand/public";
@@ -58,7 +63,22 @@ function formatDateTime(iso: string): string {
   });
 }
 
-function StatusBadge({ status }: { status: ContentDraftStatus }) {
+function StatusBadge({
+  status,
+  publishErrorCode,
+}: {
+  status: ContentDraftStatus;
+  publishErrorCode?: string | null;
+}) {
+  // Blocco AS: MANUAL_REMOVED e' uno stato "pubblicato ma cancellato a mano
+  // da FB". Priorita' sopra lo status='published'.
+  if (publishErrorCode === "MANUAL_REMOVED") {
+    return (
+      <Badge className="border border-text-muted/40 bg-surface-muted text-text-muted">
+        Rimosso da Facebook
+      </Badge>
+    );
+  }
   if (status === "approved") {
     return <Badge className="border border-success/30 bg-success/15 text-success">Approvato</Badge>;
   }
@@ -115,6 +135,25 @@ export default async function DraftDetailPage({
   );
   const instagramConnected = socialAccounts.some(
     (a) => a.platform === "instagram" && a.isConnected,
+  );
+
+  // Blocco AS D: info per il bottone "Sponsorizza" (sempre visibile sui
+  // published non-TEST, disabilitato con motivo). Letto a livello org +
+  // per il brand specifico.
+  const [adAccount, adsOrgCfg, allBudgets] = draft.brandId
+    ? await Promise.all([
+        getBrandAdAccount(session.organizationId, draft.brandId).catch(() => null),
+        getAdsOrgConfig(session.organizationId).catch(() => null),
+        listAdvertisingBudgets(session.organizationId).catch(() => []),
+      ])
+    : [null, null, []];
+  const adAccountLinked = !!adAccount?.adAccountId;
+  const metaAppLiveMode = adsOrgCfg?.metaAppLiveMode ?? false;
+  const metaAdsGlobalStop = adsOrgCfg?.globalStopEnabled ?? false;
+  const metaAdsBrandEnabled = Boolean(
+    allBudgets.find(
+      (b) => b.brandId === draft.brandId && b.category === "social_sponsored" && b.enabled,
+    ),
   );
 
   // Immagine allegata + libreria disponibile per il picker.
@@ -199,7 +238,7 @@ export default async function DraftDetailPage({
           <ArrowLeft className="h-3.5 w-3.5" /> Contenuti
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={draft.status} />
+          <StatusBadge status={draft.status} publishErrorCode={draft.publishErrorCode} />
           {brand?.testModeEnabled && (
             <span
               className="inline-flex items-center rounded-full border-2 border-amber-500 bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-amber-950"
@@ -291,6 +330,10 @@ export default async function DraftDetailPage({
           facebookConnected={facebookConnected}
           instagramConnected={instagramConnected}
           instagramPublishEnabled={brand.instagramPublishEnabled}
+          adAccountLinked={adAccountLinked}
+          metaAdsBrandEnabled={metaAdsBrandEnabled}
+          metaAppLiveMode={metaAppLiveMode}
+          metaAdsGlobalStop={metaAdsGlobalStop}
           publishedPlatformPostId={draft.publishedPlatformPostId}
           publishedPermalinkUrl={draft.publishedPermalinkUrl}
           publishErrorCode={draft.publishErrorCode}

@@ -2,7 +2,7 @@
 
 // Lista marchi con tetto MENSILE Meta Ads + interruttore per-marchio.
 // Si innesta su M13 advertising_budgets(brand, 'social_sponsored').
-// Interruttore spento di default (RF-13.2): l'Owner lo accende esplicitamente.
+// Interruttore spento di default: l'Owner lo accende esplicitamente.
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -105,7 +105,7 @@ export function BrandMonthlyBudgetsClient({ brands }: { brands: BrandBudget[] })
         <h2 className="text-sm font-semibold text-text">Tetto mensile per marchio</h2>
         <p className="mt-1 text-[11px] text-text-muted">
           Limite di spesa mensile per Meta Ads, impostato <strong>per ogni marchio</strong>.
-          Default 250 &euro;. L&apos;interruttore &egrave; spento di default (RF-13.2): nessuna
+          Default 250 &euro;. L&apos;interruttore &egrave; spento di default: nessuna
           campagna parte fino a quando non l&apos;hai acceso tu esplicitamente.
         </p>
       </header>

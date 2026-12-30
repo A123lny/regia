@@ -6,10 +6,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Loader2, PowerOff, Shield } from "lucide-react";
+import { AlertTriangle, Check, Loader2, PowerOff, Shield, Zap } from "lucide-react";
 import {
   updateAdsOrgConfigAction,
   setAdsGlobalStopAction,
+  setMetaAppLiveModeAction,
 } from "@/modules/m13-governance/public";
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   globalStopEnabled: boolean;
   globalStopAt: string | null;
   globalStopReason: string | null;
+  metaAppLiveMode: boolean;
+  metaAppLiveModeUpdatedAt: string | null;
 };
 
 function centsToEur(cents: number): string {
@@ -67,6 +70,34 @@ export function MetaAdsConfigClient(props: Props) {
     });
   }
 
+  function toggleAppLive(next: boolean) {
+    setStatus(null);
+    if (!next) {
+      if (
+        !confirm(
+          "Riportare l'app Meta in Sviluppo? Da adesso Regia non potra' piu' pubblicare su Facebook (i post sarebbero invisibili al pubblico).",
+        )
+      )
+        return;
+    } else {
+      if (
+        !confirm(
+          "Confermi che l'app Meta Regia e' in LIVE mode? Se accendi questo flag ma l'app e' ancora in Sviluppo, i post usciranno invisibili al pubblico.",
+        )
+      )
+        return;
+    }
+    startTransition(async () => {
+      const r = await setMetaAppLiveModeAction({ enabled: next });
+      if (r.ok) {
+        setStatus({ ok: true, msg: next ? "App impostata come Live." : "App riportata in Sviluppo." });
+        router.refresh();
+      } else {
+        setStatus({ ok: false, msg: r.error ?? "Errore." });
+      }
+    });
+  }
+
   function toggleStop(next: boolean) {
     setStatus(null);
     if (next) {
@@ -93,6 +124,79 @@ export function MetaAdsConfigClient(props: Props) {
 
   return (
     <div className="space-y-6">
+      {/* APP MODE in testa — bloccante */}
+      <section
+        className={`rounded-lg border-2 p-4 ${
+          props.metaAppLiveMode
+            ? "border-success bg-success/5"
+            : "border-danger bg-danger/10"
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <Zap
+            className={`mt-0.5 h-5 w-5 ${props.metaAppLiveMode ? "text-success" : "text-danger"}`}
+          />
+          <div className="flex-1">
+            <h2 className="text-sm font-semibold text-text">
+              App Meta
+              {props.metaAppLiveMode ? (
+                <span className="ml-2 inline-flex items-center rounded-full bg-success px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+                  LIVE
+                </span>
+              ) : (
+                <span className="ml-2 inline-flex items-center rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+                  SVILUPPO
+                </span>
+              )}
+            </h2>
+            <p className="mt-1 text-xs text-text-muted">
+              {props.metaAppLiveMode ? (
+                <>
+                  L&apos;app Meta Regia e&apos; in Live mode: i post pubblicati sono
+                  visibili al pubblico come qualunque altro post della Pagina.
+                </>
+              ) : (
+                <>
+                  <strong>I post pubblicati da Regia sarebbero invisibili al pubblico</strong>
+                  {" "}(solo gli admin dell&apos;app li vedrebbero). Ogni tentativo di publish
+                  verra&apos; BLOCCATO fino a quando non confermerai qui che l&apos;app e&apos;
+                  passata in Live.
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-[11px] text-text-muted/80">
+              Procedura di passaggio a Live:{" "}
+              <code>docs/meta-app-live-switch.md</code> nel repo.
+            </p>
+            {props.metaAppLiveModeUpdatedAt && (
+              <div className="mt-2 text-[11px] text-text-muted">
+                Ultimo cambio stato:{" "}
+                {new Date(props.metaAppLiveModeUpdatedAt).toLocaleString("it-IT")}
+              </div>
+            )}
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => toggleAppLive(!props.metaAppLiveMode)}
+                disabled={pending}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold uppercase tracking-widest disabled:opacity-50 ${
+                  props.metaAppLiveMode
+                    ? "border border-border bg-surface text-text hover:border-danger/40 hover:text-danger"
+                    : "bg-success text-white hover:bg-success/90"
+                }`}
+              >
+                {pending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Zap className="h-3.5 w-3.5" />
+                )}
+                {props.metaAppLiveMode ? "Riporta in Sviluppo" : "Conferma: app in Live"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* STOP GLOBALE (in testa: azione piu' importante) */}
       <section
         className={`rounded-lg border-2 p-4 ${

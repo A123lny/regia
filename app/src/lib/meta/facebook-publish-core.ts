@@ -27,6 +27,7 @@ import {
   claimDraftForFacebookPublish,
   releaseDraftFacebookPublishLock,
 } from "@/modules/m03-editorial/public";
+import { getAdsOrgConfig } from "@/modules/m13-governance/public";
 import { getMediaAssetById } from "@/modules/m04-media/public";
 import {
   publishFacebookPost,
@@ -58,7 +59,21 @@ export async function publishDraftToFacebookCore(input: {
   triggeredBy: "user" | "cron";
   actorUserId?: string | null;
 }): Promise<FacebookPublishResult> {
-  // Claim ATOMICO (lock ottimistico TTL 5 min). Se la bozza è già stata
+  // Blocco AS: PRE-CHECK app mode. Se l'app Meta e' in Development, il
+  // post sarebbe invisibile al pubblico (solo admin dell'app lo vedono).
+  // Blocca prima del claim atomico per non sprecare lock e per dare
+  // messaggio preciso all'UI.
+  const adsConfig = await getAdsOrgConfig(input.organizationId);
+  if (!adsConfig.metaAppLiveMode) {
+    return {
+      ok: false,
+      errorCode: "APP_IN_DEVELOPMENT",
+      errorMessage:
+        "L'app Meta e' in modalita' sviluppo: il post lo vedrebbero solo gli amministratori. Passa l'app in Live prima di pubblicare (Impostazioni → Meta Ads → App Meta in Live mode).",
+    };
+  }
+
+  // Claim ATOMICO (lock ottimistico TTL 15 min). Se la bozza è già stata
   // presa in carico da un'altra run (cron parallelo, o cron+bottone
   // simultanei) → abort, evita double-publish su Facebook.
   const claimed = await claimDraftForFacebookPublish({

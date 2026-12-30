@@ -65,8 +65,8 @@ export default async function MetaAdsSettingsPage() {
         </h1>
         <p className="mt-1 text-sm text-text-muted">
           Tetti di spesa (singola e mensile per marchio), durata massima, interruttore di
-          arresto. Qualsiasi sponsorizzata &egrave; sempre sotto questi limiti, ne
-          l&apos;AI ne il cron possono superarli.
+          arresto. Qualsiasi sponsorizzata &egrave; sempre sotto questi limiti, n&eacute;
+          l&apos;AI n&eacute; il cron possono superarli.
         </p>
       </header>
 
@@ -76,6 +76,8 @@ export default async function MetaAdsSettingsPage() {
         globalStopEnabled={config.globalStopEnabled}
         globalStopAt={config.globalStopAt}
         globalStopReason={config.globalStopReason}
+        metaAppLiveMode={config.metaAppLiveMode}
+        metaAppLiveModeUpdatedAt={config.metaAppLiveModeUpdatedAt}
       />
 
       <BrandMonthlyBudgetsClient brands={brandBudgets} />

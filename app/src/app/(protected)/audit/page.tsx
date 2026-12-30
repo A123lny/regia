@@ -63,6 +63,8 @@ const ACTION_LABELS: Record<string, string> = {
   "editorial.draft_facebook_post_deleted": "ha eliminato un post da Facebook",
   "editorial.draft_facebook_post_linked_manually":
     "ha collegato manualmente una bozza a un post esistente",
+  "advertising.meta_app_live_mode_on": "ha confermato app Meta in Live mode",
+  "advertising.meta_app_live_mode_off": "ha riportato app Meta in Sviluppo",
   "editorial.draft_deleted": "ha eliminato una bozza",
   "editorial.draft_text_edited": "ha modificato il testo di una bozza",
   "editorial.plan_batch_generated": "ha generato un piano editoriale",

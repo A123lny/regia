@@ -134,7 +134,12 @@ export default async function ImpostazioniPage({
 
   const supabaseUrl = process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "";
   const appVersion = process.env["npm_package_version"] ?? "0.1.0";
-  const gitSha = process.env["GIT_SHA"] ?? "n/d";
+  // AS fix typo: Vercel espone VERCEL_GIT_COMMIT_SHA automaticamente in build.
+  // GIT_SHA era una variabile mai popolata → stampava "n/d" nonostante il
+  // footer avesse il commit corretto.
+  const gitSha =
+    (process.env["VERCEL_GIT_COMMIT_SHA"] ?? process.env["GIT_SHA"] ?? "").slice(0, 7) ||
+    "dev";
 
   const anthropic = maskApiKey(process.env["ANTHROPIC_API_KEY"]);
   const voyage = maskApiKey(process.env["VOYAGE_API_KEY"]);

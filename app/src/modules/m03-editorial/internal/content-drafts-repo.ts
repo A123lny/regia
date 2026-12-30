@@ -658,6 +658,10 @@ export async function listScheduledOverdue(
   const now = Date.now();
   const thirtyMinAgoIso = new Date(now - 30 * 60 * 1000).toISOString();
   const maxOldIso = new Date(now - maxOlderThanDays * 24 * 60 * 60 * 1000).toISOString();
+  // Blocco AS: includiamo ANCHE le seed in "Scaduti" (badge SEED in UI).
+  // Prima le escludevamo → una seed scaduta rimaneva per sempre in "In uscita"
+  // senza mostrarsi come "da riprogrammare" (incoerenza osservata il 22/12
+  // su bozze 0a8c8a85 Eni Cafè e 159ab114 Officina).
   const { data, error } = await admin
     .from("content_drafts")
     .select(SELECT_COLS)
@@ -666,7 +670,6 @@ export async function listScheduledOverdue(
     .lt("scheduled_at", thirtyMinAgoIso)
     .gte("scheduled_at", maxOldIso)
     .is("published_platform_post_id", null)
-    .eq("is_seed", false)
     .order("scheduled_at", { ascending: true })
     .limit(200);
   if (error) throw new Error(`Errore lettura scheduled overdue: ${error.message}`);
@@ -947,7 +950,10 @@ export async function getContentDraftsDashboardCounts(organizationId: string): P
       .select("*", { count: "exact", head: true })
       .eq("organization_id", organizationId)
       .eq("status", "published")
-      .gte("published_at", from7dIso),
+      .gte("published_at", from7dIso)
+      // Blocco AS: escludi bozze MANUAL_REMOVED dal conteggio "Pubblicate":
+      // sono state cancellate manualmente da FB, non sono piu' visibili.
+      .or("publish_error_code.is.null,publish_error_code.neq.MANUAL_REMOVED"),
   ]);
 
   if (draftsRes.error) throw new Error(`Errore conteggio bozze: ${draftsRes.error.message}`);

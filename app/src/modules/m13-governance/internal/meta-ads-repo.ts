@@ -24,6 +24,11 @@ export type AdsOrgConfig = {
   globalStopEnabled: boolean;
   globalStopAt: string | null;
   globalStopReason: string | null;
+  // Blocco AS: flag "app Meta in Live mode". Finche' e' false, il core
+  // publisher blocca ogni pubblicazione (il post sarebbe invisibile al
+  // pubblico perche' l'app Meta e' in Development mode).
+  metaAppLiveMode: boolean;
+  metaAppLiveModeUpdatedAt: string | null;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,6 +40,8 @@ function rowToAdsOrgConfig(row: any): AdsOrgConfig {
     globalStopEnabled: Boolean(row.ads_global_stop_enabled),
     globalStopAt: row.ads_global_stop_at ?? null,
     globalStopReason: row.ads_global_stop_reason ?? null,
+    metaAppLiveMode: Boolean(row.meta_app_live_mode),
+    metaAppLiveModeUpdatedAt: row.meta_app_live_mode_updated_at ?? null,
   };
 }
 
@@ -44,7 +51,7 @@ export async function getAdsOrgConfig(organizationId: string): Promise<AdsOrgCon
   const { data, error } = await admin
     .from("organizations")
     .select(
-      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason",
+      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason, meta_app_live_mode, meta_app_live_mode_updated_at",
     )
     .eq("id", organizationId)
     .maybeSingle();
@@ -94,7 +101,7 @@ export async function updateAdsOrgConfig(
     .update(patch)
     .eq("id", input.organizationId)
     .select(
-      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason",
+      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason, meta_app_live_mode, meta_app_live_mode_updated_at",
     )
     .single();
   if (error) throw new Error(`updateAdsOrgConfig: ${error.message}`);
@@ -124,10 +131,36 @@ export async function setAdsGlobalStop(input: {
     .update(patch)
     .eq("id", input.organizationId)
     .select(
-      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason",
+      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason, meta_app_live_mode, meta_app_live_mode_updated_at",
     )
     .single();
   if (error) throw new Error(`setAdsGlobalStop: ${error.message}`);
+  return rowToAdsOrgConfig(data);
+}
+
+/**
+ * Blocco AS: setta il flag "app Meta in Live mode". Finche' false, il core
+ * publisher blocca ogni pubblicazione (post invisibile al pubblico perche'
+ * l'app e' in Development). L'Owner lo accende dopo App Review completata.
+ */
+export async function setMetaAppLiveMode(input: {
+  organizationId: string;
+  enabled: boolean;
+}): Promise<AdsOrgConfig> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = getAdminClient() as any;
+  const { data, error } = await admin
+    .from("organizations")
+    .update({
+      meta_app_live_mode: input.enabled,
+      meta_app_live_mode_updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.organizationId)
+    .select(
+      "id, ads_single_campaign_cap_cents, ads_max_duration_days, ads_global_stop_enabled, ads_global_stop_at, ads_global_stop_reason, meta_app_live_mode, meta_app_live_mode_updated_at",
+    )
+    .single();
+  if (error) throw new Error(`setMetaAppLiveMode: ${error.message}`);
   return rowToAdsOrgConfig(data);
 }
 

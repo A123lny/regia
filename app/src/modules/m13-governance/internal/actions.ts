@@ -12,6 +12,7 @@ import type { AutonomyLevel } from "./governance-types";
 import {
   updateAdsOrgConfig,
   setAdsGlobalStop,
+  setMetaAppLiveMode,
   updateBrandAdsGeo,
   setBrandAdAccount,
   unsetBrandAdAccount,
@@ -754,6 +755,41 @@ export async function setAdsGlobalStopAction(input: {
     });
     revalidatePath("/impostazioni/meta-ads");
     revalidatePath("/sponsorizzazioni");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+/**
+ * Blocco AS: toggle "App Meta in Live mode". Capability asimmetrica:
+ *  - ATTIVARE (enabled=true) = passo in Live, abilita publish → budgets.manage
+ *    (decisione strategica dopo App Review completata).
+ *  - DISATTIVARE (enabled=false) = back to Development, blocca publish →
+ *    advertising.toggle (emergenza).
+ */
+export async function setMetaAppLiveModeAction(input: {
+  enabled: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireAuth(
+    input.enabled ? "advertising.budgets.manage" : "advertising.toggle",
+  );
+  try {
+    await setMetaAppLiveMode({
+      organizationId: session.organizationId,
+      enabled: input.enabled,
+    });
+    await logAuditEvent({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      actorKind: "user",
+      action: input.enabled
+        ? "advertising.meta_app_live_mode_on"
+        : "advertising.meta_app_live_mode_off",
+      target: `org:${session.organizationId}`,
+    });
+    revalidatePath("/impostazioni/meta-ads");
+    revalidatePath("/impostazioni");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err as Error).message };

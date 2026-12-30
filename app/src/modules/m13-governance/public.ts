@@ -91,6 +91,7 @@ export type {
 export {
   updateAdsOrgConfigAction,
   setAdsGlobalStopAction,
+  setMetaAppLiveModeAction,
   updateBrandAdsGeoAction,
   setBrandAdAccountAction,
   unsetBrandAdAccountAction,

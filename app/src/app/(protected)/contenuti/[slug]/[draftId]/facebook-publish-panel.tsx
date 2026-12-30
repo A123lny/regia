@@ -27,6 +27,11 @@ type Props = {
   publishErrorCode: string | null;
   publishErrorMessage: string | null;
   publishedInTest: boolean;
+  // Blocco AS D: info per bottone "Sponsorizza" sempre visibile sui published.
+  adAccountLinked: boolean;
+  metaAdsBrandEnabled: boolean;
+  metaAppLiveMode: boolean;
+  metaAdsGlobalStop: boolean;
 };
 
 export function FacebookPublishPanel(props: Props) {
@@ -275,17 +280,33 @@ export function FacebookPublishPanel(props: Props) {
         </div>
       )}
 
-      {/* Errore persistente */}
-      {props.publishErrorMessage && !lastResult && !hasPublished && (
-        <div className="mb-3 flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+      {/* Blocco AS: post rimosso MANUALMENTE da Facebook (distinto da
+          "pubblicazione fallita"). La bozza ha publish_error_code=MANUAL_REMOVED
+          + published_platform_post_id=NULL (gia' azzerato in migrazione). */}
+      {props.publishErrorCode === "MANUAL_REMOVED" && !lastResult && !hasPublished && (
+        <div className="mb-3 flex items-start gap-2 rounded-md border border-text-muted/30 bg-surface-muted/60 px-3 py-2 text-xs text-text-muted">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <div>
-            <strong>Ultima pubblicazione fallita.</strong>{" "}
-            {props.publishErrorCode && <code>[{props.publishErrorCode}] </code>}
+            <strong className="text-text">Rimosso da Facebook.</strong>{" "}
             {props.publishErrorMessage}
           </div>
         </div>
       )}
+
+      {/* Errore persistente (non MANUAL_REMOVED) */}
+      {props.publishErrorMessage &&
+        props.publishErrorCode !== "MANUAL_REMOVED" &&
+        !lastResult &&
+        !hasPublished && (
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <div>
+              <strong>Ultima pubblicazione fallita.</strong>{" "}
+              {props.publishErrorCode && <code>[{props.publishErrorCode}] </code>}
+              {props.publishErrorMessage}
+            </div>
+          </div>
+        )}
 
       {/* Recovery: Meta forse OK ma save fallito, collega a post esistente */}
       {canRecover && !lastResult && (
@@ -357,6 +378,60 @@ export function FacebookPublishPanel(props: Props) {
           {deleteStatus && <span className="text-[11px]">{deleteStatus}</span>}
         </div>
       )}
+
+      {/* Blocco AS D: bottone "Sponsorizza" sempre visibile sui post
+          pubblicati non in TEST. Disabilitato con motivo quando qualcosa
+          manca. NON crea campagne — il flusso vero arriva in AQ-b. */}
+      {hasPublished && !props.publishedInTest && (
+        <SponsorizzaButton
+          adAccountLinked={props.adAccountLinked}
+          metaAdsBrandEnabled={props.metaAdsBrandEnabled}
+          metaAppLiveMode={props.metaAppLiveMode}
+          metaAdsGlobalStop={props.metaAdsGlobalStop}
+        />
+      )}
+    </div>
+  );
+}
+
+function SponsorizzaButton(props: {
+  adAccountLinked: boolean;
+  metaAdsBrandEnabled: boolean;
+  metaAppLiveMode: boolean;
+  metaAdsGlobalStop: boolean;
+}) {
+  // Elenca tutti i motivi di blocco in ordine di priorita'.
+  const reasons: string[] = [];
+  if (!props.metaAppLiveMode) reasons.push("app Meta in Sviluppo — passala in Live");
+  if (props.metaAdsGlobalStop) reasons.push("STOP globale sponsorizzazioni attivo");
+  if (!props.adAccountLinked) reasons.push("account pubblicitario non collegato al marchio");
+  if (!props.metaAdsBrandEnabled)
+    reasons.push("interruttore Meta Ads del marchio spento (Impostazioni → Meta Ads)");
+  const disabled = reasons.length > 0;
+  const title = disabled ? `Non disponibile: ${reasons[0]}` : "Crea sponsorizzata su questo post";
+
+  return (
+    <div className="mt-2 flex items-start gap-2">
+      <button
+        type="button"
+        disabled={disabled}
+        title={title}
+        className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
+          disabled
+            ? "cursor-not-allowed border border-border bg-surface-muted text-text-muted"
+            : "bg-primary text-white hover:bg-primary-hover"
+        }`}
+        onClick={() => {
+          if (!disabled) {
+            alert(
+              "La creazione campagne Meta Ads arriva nel prossimo giro (AQ-b). Da qui potrai scegliere budget, durata, obiettivo, zona.",
+            );
+          }
+        }}
+      >
+        Sponsorizza
+      </button>
+      {disabled && <div className="text-[11px] text-text-muted">{reasons.join(" · ")}</div>}
     </div>
   );
 }
