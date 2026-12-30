@@ -12,8 +12,9 @@ import { requireCapability } from "@/lib/auth/permissions";
 import {
   getAdsOrgConfig,
   listAdvertisingBudgets,
+  getBrandAdAccount,
 } from "@/modules/m13-governance/public";
-import { listBrands } from "@/modules/m02-brand/public";
+import { listBrands, listBrandSocialAccounts } from "@/modules/m02-brand/public";
 import { MetaAdsConfigClient } from "./meta-ads-config-client";
 import { BrandMonthlyBudgetsClient } from "./brand-monthly-budgets-client";
 
@@ -33,20 +34,42 @@ export default async function MetaAdsSettingsPage() {
   const socialBudgets = allBudgets.filter((b) => b.category === "social_sponsored");
 
   // Per ogni brand: budget trovato o placeholder.
-  const brandBudgets = brands.map((brand) => {
-    const b = socialBudgets.find((x) => x.brandId === brand.id);
-    return {
-      brandId: brand.id,
-      brandSlug: brand.slug,
-      brandDisplayName: brand.displayName,
-      brandColor: brand.color,
-      monthlyCapCents: b?.monthlyCapCents ?? 0,
-      enabled: b?.enabled ?? false,
-      monthSpentCents: b?.monthSpentCents ?? 0,
-      monthEstimatedCents: b?.monthEstimatedCents ?? 0,
-      remainingCents: b?.remainingCents ?? 0,
-    };
-  });
+  // Blocco AT: aggiungiamo info sull'ad account Meta collegato (stato +
+  // spend_cap) letto dalle credentials di brand_social_accounts. Il
+  // spend_cap REALE va letto da Graph API /{act-id}?fields=spend_cap al
+  // momento del picker/sync: qui mostriamo il valore cached (o null se
+  // non ancora sincronizzato).
+  const brandBudgets = await Promise.all(
+    brands.map(async (brand) => {
+      const b = socialBudgets.find((x) => x.brandId === brand.id);
+      const [adAccount, socialAccounts] = await Promise.all([
+        getBrandAdAccount(session.organizationId, brand.id).catch(() => null),
+        listBrandSocialAccounts(session.organizationId, brand.id).catch(() => []),
+      ]);
+      const fb = socialAccounts.find((a) => a.platform === "facebook" && a.isConnected);
+      const spendCapRaw = fb?.credentials?.["ad_account_spend_cap_cents"];
+      const metaSpendCapCents =
+        typeof spendCapRaw === "string" && /^\d+$/.test(spendCapRaw)
+          ? parseInt(spendCapRaw, 10)
+          : null;
+      return {
+        brandId: brand.id,
+        brandSlug: brand.slug,
+        brandDisplayName: brand.displayName,
+        brandColor: brand.color,
+        monthlyCapCents: b?.monthlyCapCents ?? 0,
+        enabled: b?.enabled ?? false,
+        monthSpentCents: b?.monthSpentCents ?? 0,
+        monthEstimatedCents: b?.monthEstimatedCents ?? 0,
+        remainingCents: b?.remainingCents ?? 0,
+        adAccountId: adAccount?.adAccountId ?? null,
+        adAccountName: adAccount?.adAccountName ?? null,
+        adAccountStatus: adAccount?.accountStatus ?? null,
+        adAccountHasPayment: adAccount?.hasPaymentMethod ?? null,
+        metaSpendCapCents,
+      };
+    }),
+  );
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-6">

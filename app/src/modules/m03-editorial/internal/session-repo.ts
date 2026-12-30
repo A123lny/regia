@@ -17,7 +17,7 @@ const SELECT_COLS =
   "status, rejection_reason, created_by, created_at, approved_at, rejected_at, " +
   "scheduled_at, published_at, plan_batch_id, media_asset_id, topic_label, " +
   "published_platform_post_id, published_permalink_url, publish_error_code, " +
-  "publish_error_message, published_in_test, is_seed";
+  "publish_error_message, published_in_test, is_seed, manually_removed_at";
 
 /**
  * Ritorna tutte le bozze in stato 'draft' per l'organizzazione,
@@ -76,6 +76,7 @@ export async function listPendingDraftsForSession(
     publishErrorMessage: row.publish_error_message ?? null,
     publishedInTest: Boolean(row.published_in_test),
     isSeed: Boolean(row.is_seed),
+    manuallyRemovedAt: row.manually_removed_at ?? null,
     brandSlug: row.brands.slug,
     brandDisplayName: row.brands.display_name,
     brandColor: row.brands.color,

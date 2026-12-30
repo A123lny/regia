@@ -75,14 +75,14 @@ export function MetaAdsConfigClient(props: Props) {
     if (!next) {
       if (
         !confirm(
-          "Riportare l'app Meta in Sviluppo? Da adesso Regia non potra' piu' pubblicare su Facebook (i post sarebbero invisibili al pubblico).",
+          "Riportare l'app Meta in Sviluppo? Da adesso Regìa non potrà più pubblicare su Facebook (i post sarebbero invisibili al pubblico).",
         )
       )
         return;
     } else {
       if (
         !confirm(
-          "Confermi che l'app Meta Regia e' in LIVE mode? Se accendi questo flag ma l'app e' ancora in Sviluppo, i post usciranno invisibili al pubblico.",
+          "Confermi che l'app Meta Regìa è in LIVE mode? Se accendi questo flag ma l'app è ancora in Sviluppo, i post usciranno invisibili al pubblico.",
         )
       )
         return;

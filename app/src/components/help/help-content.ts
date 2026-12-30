@@ -261,7 +261,7 @@ export const HELP_TEXTS: Record<string, HelpEntry> = {
       "• **Tipo**: immagini / video / entrambi.\n" +
       "• **Diritti sull'output** (chi detiene cosa): user (noi, chi paga), provider (dobbiamo chiedere permesso ad ogni uso commerciale), shared (co-ownership — il provider può usare l'output), public domain.\n" +
       "• **Usi ammessi**: spunta SOLO ciò che il provider dichiara nei suoi T&C (commerciale, editoriale, personale). Se nessun uso è spuntato il provider non può generare nulla.\n" +
-      "• **Settori vietati**: cosa il provider esclude esplicitamente (tabacco, alcool, armi, politica, religione, ecc.). Il codice li usera' per bloccare richieste.\n\n" +
+      "• **Settori vietati**: cosa il provider esclude esplicitamente (tabacco, alcool, armi, politica, religione, ecc.). Il codice li userà per bloccare richieste.\n\n" +
       "**usa solo template interni** — questa infrastruttura dorme finche non si collega un provider reale. Nessuna generazione AI esterna accade senza un provider attivo registrato.\n\n" +
       "Il modello non decide a run-time quali usi sono ammessi: legge solo &laquo;c'è un provider attivo per questo uso?&raquo; e si ferma se no.",
   },

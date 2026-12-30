@@ -86,6 +86,15 @@ export const SOCIAL_PLATFORMS: SocialPlatformSchema[] = [
       },
       { key: "ad_account_timezone", label: "Ad Account timezone", type: "text", required: false },
       { key: "ad_account_linked_at", label: "Ad Account collegato il", type: "text", required: false },
+      // Blocco AT: spend_cap in cents letto da Graph API al momento del
+      // picker/sync. Null finche' non sincronizzato. Il tetto effettivo
+      // Regia usa sempre il piu' basso tra questo e il monthlyCapCents.
+      {
+        key: "ad_account_spend_cap_cents",
+        label: "Ad Account spend_cap (cents, auto)",
+        type: "text",
+        required: false,
+      },
     ],
   },
   {

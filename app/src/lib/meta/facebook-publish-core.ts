@@ -143,7 +143,7 @@ export async function publishDraftToFacebookCore(input: {
     return {
       ok: false,
       errorCode: null,
-      errorMessage: `Il marchio ${brand.displayName} e' archiviato: non pubblicabile.`,
+      errorMessage: `Il marchio ${brand.displayName} è archiviato: non pubblicabile.`,
     };
   }
   if (input.triggeredBy === "cron" && !brand.autoPublishFacebookEnabled) {

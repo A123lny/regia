@@ -471,8 +471,16 @@ export default async function DraftDetailPage({
 
       {draft.status === "published" && draft.publishedAt && (
         <div className="rounded-lg border border-text-muted/30 bg-text-muted/10 p-4 text-sm">
-          <strong>Pubblicato</strong> il {formatDateTime(draft.publishedAt)}. Nessuna altra azione
-          disponibile su questo contenuto.
+          <strong>Pubblicato</strong> il {formatDateTime(draft.publishedAt)}
+          {draft.publishErrorCode === "MANUAL_REMOVED" ? (
+            <>
+              {" "}
+              &middot; <strong>rimosso manualmente da Facebook</strong>
+              {draft.manuallyRemovedAt && <> il {formatDateTime(draft.manuallyRemovedAt)}</>}.
+            </>
+          ) : (
+            <>. Nessuna altra azione disponibile su questo contenuto.</>
+          )}
         </div>
       )}
 

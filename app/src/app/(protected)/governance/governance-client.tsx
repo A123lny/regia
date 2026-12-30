@@ -59,7 +59,7 @@ export function GovernanceClient({ rules, products, canCrud }: Props) {
         </button>
       </div>
 
-      {tab === "rules" && <RulesTab rules={rules} canCrud={canCrud} />}
+      {tab === "rules" && <RulesTab rules={rules} canCrud={canCrud} products={products} />}
       {tab === "products" && <ProductsTab products={products} canCrud={canCrud} />}
     </div>
   );
@@ -69,12 +69,35 @@ export function GovernanceClient({ rules, products, canCrud }: Props) {
 // RULES TAB
 // ============================================================================
 
-function RulesTab({ rules, canCrud }: { rules: AutonomyRule[]; canCrud: boolean }) {
+// Blocco AT: regole enforced_in_code che richiedono prodotti marcati come
+// discount_forbidden. Se un rule e' enforced ma 0 prodotti sono marcati,
+// l'enforcement e' solo "dichiarato" ma non copre nulla → mostriamo avviso.
+// Mappa kind → stringhe/categorie che ci aspettiamo di trovare nei prodotti.
+const ENFORCED_RULES_EXPECTED_PRODUCTS: Record<string, string> = {
+  sconti_carburante: "prodotti del carburante",
+  sconti_tariffa_officina: "tariffa oraria officina",
+  prezzi: "listino prodotti",
+};
+
+function RulesTab({
+  rules,
+  canCrud,
+  products,
+}: {
+  rules: AutonomyRule[];
+  canCrud: boolean;
+  products: DiscountForbiddenProduct[];
+}) {
   const [pending, startTransition] = useTransition();
+  const forbiddenCount = products.filter((p) => p.discountForbidden).length;
 
   return (
     <div className="space-y-2">
-      {rules.map((r) => (
+      {rules.map((r) => {
+        const expectsProducts = ENFORCED_RULES_EXPECTED_PRODUCTS[r.kind];
+        const enforcedButUncovered =
+          r.enforcedInCode && expectsProducts && forbiddenCount === 0;
+        return (
         <div key={r.id} className="rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex-1">
@@ -88,6 +111,17 @@ function RulesTab({ rules, canCrud }: { rules: AutonomyRule[]; canCrud: boolean 
                 )}
               </div>
               <p className="mt-1 text-sm text-text-muted">{r.description}</p>
+              {enforcedButUncovered && (
+                <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-400/50 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                  <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>
+                    <strong>Questa regola non copre ancora nessun prodotto.</strong>{" "}
+                    L&apos;enforcement scatta quando un prodotto ha il flag{" "}
+                    <code>discount_forbidden</code>. Marca i {expectsProducts} nella scheda
+                    &quot;Prodotti a sconto vietato&quot; per attivare davvero l&apos;enforcement.
+                  </span>
+                </div>
+              )}
               {/* I referenceIds sono codici tecnici di capitolato: utili in
                audit, non per l'utente finale. Li mettiamo nel title
                (tooltip al hover) invece di visualizzarli come chip. */}
@@ -125,7 +159,8 @@ function RulesTab({ rules, canCrud }: { rules: AutonomyRule[]; canCrud: boolean 
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

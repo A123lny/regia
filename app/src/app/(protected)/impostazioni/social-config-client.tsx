@@ -98,6 +98,26 @@ export function SocialConfigClient({ brands, accounts, schemas }: Props) {
         ))}
       </div>
 
+      {/* Blocco AT: avviso "scegli account" se FB e' connesso ma manca
+          ancora l'ad_account_id. Guida l'Owner al prossimo step. */}
+      {(() => {
+        const fb = brandAccounts.find((a) => a.platform === "facebook") ?? null;
+        const connected = fb?.isConnected ?? false;
+        const hasAdAccount = Boolean(fb?.credentials?.["ad_account_id"]);
+        if (!connected || hasAdAccount) return null;
+        return (
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-400/50 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+            <span>
+              <strong>Pagina collegata ma account pubblicitario ancora da scegliere.</strong>{" "}
+              Clicca <strong>Ricollega</strong> su Facebook Pages qui sotto: Meta ti porter&agrave;
+              al picker della Pagina e, dopo quella, ti chieder&agrave; di scegliere l&apos;account
+              pubblicitario (serve per sponsorizzare). I campi Ad Account resteranno vuoti finch&eacute;
+              non completi questo passaggio.
+            </span>
+          </div>
+        );
+      })()}
+
       {/* Card per piattaforma */}
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {schemas.map((schema) => {
@@ -156,7 +176,7 @@ export function SocialConfigClient({ brands, accounts, schemas }: Props) {
                   <a
                     href={`/api/auth/meta/start?brandId=${encodeURIComponent(selectedBrand.id)}`}
                     className="rounded-md border border-primary/50 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
-                    title="Collega l'account con un clic via Meta OAuth (Facebook Login)"
+                    title="Collega l'account con un clic via Meta OAuth (Facebook Login). Richiede scope: pages_manage_posts, pages_read_engagement, instagram_basic, instagram_content_publish, ads_management, ads_read, pages_manage_ads. Dopo il collegamento dovrai scegliere la Pagina e l'account pubblicitario."
                   >
                     {isConnected ? "Ricollega" : "Collega con Meta"}
                   </a>

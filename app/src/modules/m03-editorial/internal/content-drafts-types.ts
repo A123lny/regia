@@ -40,4 +40,8 @@ export type ContentDraft = {
   publishedInTest: boolean;
   // Blocco AR: dato seed/demo. Il cron NON pubblica mai bozze con isSeed=true.
   isSeed: boolean;
+  // Blocco AT: data di rimozione manuale da Facebook. Valorizzata quando
+  // publishErrorCode='MANUAL_REMOVED'. Null se MANUAL_REMOVED e' stato
+  // marcato prima dell'introduzione della colonna.
+  manuallyRemovedAt: string | null;
 };

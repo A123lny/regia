@@ -22,6 +22,12 @@ type BrandBudget = {
   monthSpentCents: number;
   monthEstimatedCents: number;
   remainingCents: number;
+  // Blocco AT: info ad account Meta + spend_cap reale (null se ancora da sync).
+  adAccountId: string | null;
+  adAccountName: string | null;
+  adAccountStatus: number | null;
+  adAccountHasPayment: boolean | null;
+  metaSpendCapCents: number | null;
 };
 
 function centsToEurInput(cents: number): string {
@@ -202,6 +208,62 @@ export function BrandMonthlyBudgetsClient({ brands }: { brands: BrandBudget[] })
                     )}
                     &nbsp;&middot; residuo {centsToEurInput(b.remainingCents)}&euro;
                   </div>
+                </div>
+              )}
+
+              {/* Blocco AT: info ad account Meta (se collegato) + spend_cap
+                  reale confrontato con il tetto Regia. Il PIU' BASSO vince. */}
+              {b.adAccountId ? (
+                (() => {
+                  const regiaCapEur = b.monthlyCapCents / 100;
+                  const metaCapEur =
+                    b.metaSpendCapCents !== null ? b.metaSpendCapCents / 100 : null;
+                  const effectiveCapEur =
+                    metaCapEur !== null ? Math.min(regiaCapEur, metaCapEur) : regiaCapEur;
+                  const effectiveSource =
+                    metaCapEur === null
+                      ? "Regia"
+                      : metaCapEur < regiaCapEur
+                        ? "Meta spend_cap"
+                        : "Regia";
+                  return (
+                    <div className="mt-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[10px] text-text-muted">
+                      <div>
+                        Account Meta: <code>{b.adAccountId}</code>
+                        {b.adAccountName && <> &middot; {b.adAccountName}</>}
+                        {b.adAccountStatus !== null && b.adAccountStatus !== 1 && (
+                          <span className="ml-1 rounded-full border border-danger/40 bg-danger/10 px-1 py-0 text-[9px] font-bold uppercase tracking-widest text-danger">
+                            stato {b.adAccountStatus} (non attivo)
+                          </span>
+                        )}
+                        {b.adAccountHasPayment === false && (
+                          <span className="ml-1 rounded-full border border-amber-400/50 bg-amber-100/60 px-1 py-0 text-[9px] font-bold uppercase tracking-widest text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                            no pagamento
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5">
+                        Tetto Regia: {regiaCapEur.toLocaleString("it-IT")}&euro;/mese &middot;{" "}
+                        Meta spend_cap:{" "}
+                        {metaCapEur !== null ? (
+                          <>{metaCapEur.toLocaleString("it-IT")}&euro;/mese</>
+                        ) : (
+                          <em>da sincronizzare al prossimo Ricollega</em>
+                        )}
+                      </div>
+                      <div className="mt-0.5 font-medium text-text">
+                        Tetto effettivo: {effectiveCapEur.toLocaleString("it-IT")}&euro;/mese{" "}
+                        <span className="opacity-70">(dal {effectiveSource})</span>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="mt-2 rounded-md border border-amber-400/50 bg-amber-50/60 px-2 py-1.5 text-[10px] text-amber-900 dark:bg-amber-500/5 dark:text-amber-200">
+                  Account pubblicitario Meta <strong>non collegato</strong>. Vai in
+                  Impostazioni &rarr; Account social &rarr; Facebook &rarr; Ricollega e
+                  scegli l&apos;account al secondo step. Senza, le sponsorizzate non
+                  partono.
                 </div>
               )}
             </div>

@@ -27,6 +27,11 @@ const TESTS: Array<{
   label: string;
   hint: string;
   action: () => Promise<{ ok: boolean; message: string }>;
+  // Blocco AT: se true, questo test fa una chiamata a pagamento. Viene
+  // ESCLUSO da "Testa tutto" e il bottone singolo chiede conferma esplicita
+  // con il costo stimato.
+  paid?: boolean;
+  paidConfirmMessage?: string;
 }> = [
   {
     key: "gemini",
@@ -57,6 +62,9 @@ const TESTS: Array<{
     label: "fal.ai · Imagen submit REALE (~$0.12)",
     hint: "Submit vero a imagen4/preview/ultra + imagen-4-ultra. Attesa fino 60s per completamento. Costa ~$0.06 per endpoint che gira.",
     action: testImagenRealSubmitAction,
+    paid: true,
+    paidConfirmMessage:
+      "Questo test lancia un submit REALE a fal.ai Imagen 4 Ultra. Costo stimato: ~$0.12 (fino a $0.06 per endpoint che gira). Procedere?",
   },
   {
     key: "creatomate",
@@ -132,7 +140,19 @@ export function DiagnosticaClient() {
   }
 
   function runAll() {
-    TESTS.forEach((t) => runOne(t.key));
+    // Blocco AT: "Testa tutto" esclude i test a pagamento. Devono essere
+    // lanciati uno alla volta dall'Owner con conferma esplicita.
+    TESTS.filter((t) => !t.paid).forEach((t) => runOne(t.key));
+  }
+
+  function runOneWithConfirm(key: TestKey) {
+    const def = TESTS.find((t) => t.key === key);
+    if (!def) return;
+    if (def.paid) {
+      const msg = def.paidConfirmMessage ?? `${def.label} fa una chiamata a pagamento. Procedere?`;
+      if (!confirm(msg)) return;
+    }
+    runOne(key);
   }
 
   return (
@@ -158,17 +178,33 @@ export function DiagnosticaClient() {
           const r = results[t.key];
           const isRunning = running.has(t.key);
           return (
-            <div key={t.key} className="rounded-md border border-border bg-surface p-3">
+            <div
+              key={t.key}
+              className={`rounded-md border p-3 ${
+                t.paid ? "border-amber-400/50 bg-amber-50/40 dark:bg-amber-500/5" : "border-border bg-surface"
+              }`}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-text">{t.label}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-text">{t.label}</span>
+                    {t.paid && (
+                      <span className="inline-flex items-center rounded-full border border-amber-400/50 bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                        A PAGAMENTO
+                      </span>
+                    )}
+                  </div>
                   <div className="text-[11px] text-text-muted">{t.hint}</div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => runOne(t.key)}
+                  onClick={() => runOneWithConfirm(t.key)}
                   disabled={isRunning}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary/40 disabled:opacity-50"
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
+                    t.paid
+                      ? "border-amber-400/60 bg-amber-100/60 text-amber-900 hover:border-amber-500 dark:bg-amber-500/10 dark:text-amber-200"
+                      : "border-border bg-bg hover:border-primary/40"
+                  }`}
                 >
                   {isRunning ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
