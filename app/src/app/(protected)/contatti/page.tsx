@@ -119,8 +119,8 @@ export default async function ContattiPage({
           </div>
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          Anagrafica canonica cross-marchio con consensi separati per canale e veicoli agganciati.
-          Il consenso è la condizione bloccante di ogni invio.
+          Clienti di tutti i marchi, con i consensi separati per email, SMS e WhatsApp e i
+          veicoli collegati. Senza consenso non parte nessun invio.
         </p>
       </header>
 

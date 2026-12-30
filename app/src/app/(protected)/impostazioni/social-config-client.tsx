@@ -92,7 +92,13 @@ export function SocialConfigClient({ brands, accounts, schemas }: Props) {
                 : "text-text-muted hover:bg-surface-muted"
             }`}
           >
-            <BrandLogo logoUrl={b.logoUrl} name={b.displayName} size="xs" rounded="full" />
+            <BrandLogo
+              logoUrl={b.logoUrl}
+              name={b.displayName}
+              brandColor={b.color}
+              size="xs"
+              rounded="full"
+            />
             {b.displayName}
           </button>
         ))}

@@ -188,7 +188,7 @@ export const HELP_TEXTS: Record<string, HelpEntry> = {
   ristoranti: {
     title: "Ristoranti Lenny",
     body:
-      "I ~50 ristoranti come rete di micro-partner. Non è una lista destinatari: sono relazioni una a una.\n\n" +
+      "I ristoranti come rete di micro-partner. Non è una lista destinatari: sono relazioni una a una.\n\n" +
       "• KPI in alto: attivi · in da risentire · da contattare (>30gg) · mai partiti.\n" +
       "• Cooling flag: quando un ristorante 'si sta raffreddando' — ordini in calo, incidenti, cliente insoddisfatto. Motivo obbligatorio.\n" +
       "• Timeline attività: log cronologico dei contatti (chiamate, incontri, follow-up) con esito. Ogni voce aggiorna last_contact_at.\n" +

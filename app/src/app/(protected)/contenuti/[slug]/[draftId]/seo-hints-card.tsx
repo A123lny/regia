@@ -37,7 +37,7 @@ export function SeoHintsCard({ text }: { text: string }) {
             className="text-sm font-medium text-text"
             style={{ fontFamily: "var(--font-bricolage)" }}
           >
-            Suggerimenti SEO
+            Controllo qualità del post
           </h3>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-text-muted">

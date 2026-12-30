@@ -109,7 +109,7 @@ export default async function RistorantiPage({
           </div>
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          I ~50 ristoranti come rete di micro-partner. Chi contattare, chi si sta raffreddando, come
+          I ristoranti come rete di micro-partner. Chi contattare, chi si sta raffreddando, come
           sta andando la relazione. Perdere un ristorante costa più di una promozione.
         </p>
       </header>

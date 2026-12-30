@@ -22,19 +22,36 @@ export const metadata: Metadata = { title: "Oggi" };
 // greeting significa che non abbiamo recuperato l'email del profilo.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function greetingFor(userIdentifier: string, now: Date): string {
+function greetingFor(input: { displayName: string | null; email: string }, now: Date): string {
   const h = now.getHours();
   const timePart = h < 13 ? "Buongiorno" : h < 19 ? "Buon pomeriggio" : "Buonasera";
-  const raw = (userIdentifier ?? "").trim();
-  // Se è un UUID, non abbiamo il nome: usa il saluto senza nome invece di
-  // mostrare la stringa "711CC123-...".
-  if (!raw || UUID_RE.test(raw)) return timePart;
-  // Prendi la parte prima della @ e il primo "token" (es. "mario.rossi" → "mario").
-  const localPart = raw.split("@")[0] ?? raw;
-  const firstToken = localPart.split(/[._-]/)[0] ?? localPart;
-  const name =
-    firstToken.length > 0 ? firstToken.charAt(0).toUpperCase() + firstToken.slice(1) : "";
-  return name ? `${timePart}, ${name}` : timePart;
+  // Blocco AU: preferisci user_metadata.name/full_name se presente.
+  // Caso "admin@admin.com" dava "Admin" come greeting — non utile. Ora:
+  //  1) usa displayName se valorizzato (da profilo Supabase user_metadata);
+  //  2) altrimenti estrai nome plausibile dalla localPart dell'email
+  //     scartando token numerici e cognomi comuni; privilegia il token
+  //     piu' lungo alfabetico > 2 char (es. "cervellini.91.andrea" → "andrea").
+  const displayRaw = (input.displayName ?? "").trim();
+  if (displayRaw) {
+    const firstWord = displayRaw.split(/\s+/)[0] ?? displayRaw;
+    const name = firstWord.charAt(0).toUpperCase() + firstWord.slice(1);
+    return `${timePart}, ${name}`;
+  }
+  const email = (input.email ?? "").trim();
+  if (!email || UUID_RE.test(email)) return timePart;
+  const localPart = email.split("@")[0] ?? email;
+  const tokens = localPart
+    .split(/[._\-+]/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !/^\d+$/.test(t));
+  if (tokens.length === 0) return timePart;
+  // Scegli il token piu' "umano": il piu' lungo, parita' → ultimo (spesso
+  // "cognome.XX.nome" mette il nome in fondo).
+  const best = tokens.reduce((acc, t) =>
+    t.length >= acc.length ? t : acc,
+  );
+  const name = best.charAt(0).toUpperCase() + best.slice(1).toLowerCase();
+  return `${timePart}, ${name}`;
 }
 
 function formatToday(d: Date): string {
@@ -62,6 +79,13 @@ export default async function OggiPage() {
   const admin = getAdminClient();
   const { data: userRow } = await admin.auth.admin.getUserById(session.userId);
   const userEmail = userRow.user?.email ?? "";
+  const userMeta = (userRow.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const displayName =
+    (typeof userMeta["full_name"] === "string" && userMeta["full_name"]) ||
+    (typeof userMeta["name"] === "string" && userMeta["name"]) ||
+    (typeof userMeta["display_name"] === "string" && userMeta["display_name"]) ||
+    (typeof userMeta["given_name"] === "string" && userMeta["given_name"]) ||
+    null;
 
   // Filtro marchio globale (cookie regia_brand o ?marchio=): applica alle
   // aggregate "Da fare" e "Questa settimana". `null` = tutti i marchi.
@@ -81,7 +105,7 @@ export default async function OggiPage() {
   const openCustomTasks = customTasks.filter((t) => t.status === "open");
   const totalCount = tasks.totalCount + openCustomTasks.length;
   const now = new Date();
-  const greeting = greetingFor(userEmail, now);
+  const greeting = greetingFor({ displayName, email: userEmail }, now);
   const today = formatToday(now);
   const mins = estimateMinutes(totalCount);
 

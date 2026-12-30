@@ -247,7 +247,13 @@ export function BrandsAdminClient({ brands, showArchived }: Props) {
                   }`}
                 >
                   <td className="p-3">
-                    <BrandLogo logoUrl={b.logoUrl} name={b.displayName} size="md" rounded="md" />
+                    <BrandLogo
+                      logoUrl={b.logoUrl}
+                      name={b.displayName}
+                      brandColor={b.color}
+                      size="md"
+                      rounded="md"
+                    />
                   </td>
                   <td className="p-3">
                     <div className="flex items-center gap-2">

@@ -42,6 +42,10 @@ export function CustomTaskRow({
           <div className="mt-0.5 line-clamp-1 text-xs text-text-muted">{description}</div>
         )}
       </div>
+      {/* Blocco AU: testo + stile piu' espliciti. "Segna fatto" (verb azione
+          completa) + "Apri scheda" (link al dettaglio). Era "Fatto" + "Apri":
+          sembravano un badge di stato e un bottone, ora sono due azioni
+          distinte. */}
       <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
@@ -49,15 +53,17 @@ export function CustomTaskRow({
           disabled={pending}
           className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-success/40 bg-success/5 px-2.5 py-1.5 text-xs font-medium text-success hover:bg-success/15 disabled:opacity-50"
           aria-label="Segna come fatto"
+          title="Marca il task come completato"
         >
           {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-          Fatto
+          Segna fatto
         </button>
         <Link
           href={href}
           className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-text hover:border-primary hover:text-primary"
+          title="Apri la scheda relativa al task"
         >
-          Apri
+          Apri scheda
           <ArrowRight className="h-3 w-3" />
         </Link>
       </div>

@@ -15,7 +15,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listContentDraftsByStatus } from "@/modules/m03-editorial/public";
+import {
+  listContentDraftsByStatus,
+  listContentDraftsByBrand,
+} from "@/modules/m03-editorial/public";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import type { ContentDraftStatus } from "@/modules/m03-editorial/public";
 import { HelpButton } from "@/components/help/help-button";
 import { getBrandFilterId } from "@/lib/ui/brand-filter";
@@ -176,8 +180,32 @@ export default async function ContenutiIndexPage({
     );
   }
 
-  // Modo B: nessun filtro → tabella marchi attivi.
+  // Modo B: nessun filtro → tabella marchi attivi con numeri utili.
+  // Blocco AU: prima avevamo 2 colonne duplicate (chip Marchio + Nome testuale
+  // con lo stesso display_name). Ora 1 sola colonna marchio (logo + chip +
+  // nome) + 3 colonne di numeri: da approvare, programmate, ultima pubblicata.
   const brands = await listBrands(session.organizationId, "active");
+
+  const brandStats = await Promise.all(
+    brands.map(async (b) => {
+      // Fetch all brand drafts once; aggregate per status + ultima published_at.
+      // Volumi bassi (centinaia al massimo per brand), nessun problema perf.
+      const drafts = await listContentDraftsByBrand(b.id, session.organizationId, 500).catch(
+        () => [] as Awaited<ReturnType<typeof listContentDraftsByBrand>>,
+      );
+      const toApprove = drafts.filter((d) => d.status === "draft").length;
+      const scheduled = drafts.filter((d) => d.status === "scheduled").length;
+      const lastPublished = drafts
+        .filter((d) => d.status === "published" && d.publishedAt)
+        .sort((a, bb) => (a.publishedAt! > bb.publishedAt! ? -1 : 1))[0];
+      return {
+        brand: b,
+        toApprove,
+        scheduled,
+        lastPublishedAt: lastPublished?.publishedAt ?? null,
+      };
+    }),
+  );
 
   return (
     <div className="space-y-6">
@@ -194,22 +222,50 @@ export default async function ContenutiIndexPage({
           <TableHeader>
             <TableRow>
               <TableHead>Marchio</TableHead>
-              <TableHead>Nome</TableHead>
+              <TableHead className="w-28 text-right">Da approvare</TableHead>
+              <TableHead className="w-28 text-right">Programmate</TableHead>
+              <TableHead className="w-44">Ultima pubblicazione</TableHead>
               <TableHead className="w-10"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {brands.map((b) => (
+            {brandStats.map(({ brand: b, toApprove, scheduled, lastPublishedAt }) => (
               <TableRow key={b.id} className="cursor-pointer hover:bg-surface-muted">
                 <TableCell>
-                  <Link href={`/contenuti/${b.slug}`}>
-                    <BrandChip slug={b.slug} name={b.displayName} color={b.color} />
+                  <Link
+                    href={`/contenuti/${b.slug}`}
+                    className="inline-flex items-center gap-2 hover:text-primary"
+                  >
+                    <BrandLogo
+                      logoUrl={b.logoUrl}
+                      name={b.displayName}
+                      brandColor={b.color}
+                      size="sm"
+                      rounded="full"
+                    />
+                    <span className="font-medium">{b.displayName}</span>
                   </Link>
                 </TableCell>
-                <TableCell>
-                  <Link href={`/contenuti/${b.slug}`} className="font-medium hover:text-primary">
-                    {b.displayName}
-                  </Link>
+                <TableCell className="text-right text-sm">
+                  {toApprove > 0 ? (
+                    <Badge className="border border-amber-400/40 bg-amber-100/60 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                      {toApprove}
+                    </Badge>
+                  ) : (
+                    <span className="text-text-muted">0</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right text-sm">
+                  {scheduled > 0 ? (
+                    <Badge className="border border-primary/30 bg-primary/10 text-primary">
+                      {scheduled}
+                    </Badge>
+                  ) : (
+                    <span className="text-text-muted">0</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-xs text-text-muted">
+                  {lastPublishedAt ? formatDateTime(lastPublishedAt) : "—"}
                 </TableCell>
                 <TableCell>
                   <Link

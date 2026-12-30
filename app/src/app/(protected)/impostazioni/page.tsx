@@ -193,14 +193,7 @@ export default async function ImpostazioniPage({
             </div>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
-              Organization ID
-            </span>
-            <code className="rounded bg-surface-muted px-2 py-1 text-xs text-text">
-              {session.organizationId}
-            </code>
-          </div>
+          {/* Blocco AU: Organization ID spostato in "Avanzate (tecnico)" a fondo pagina. */}
 
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium uppercase tracking-wide text-text-muted">MFA</span>
@@ -337,12 +330,21 @@ export default async function ImpostazioniPage({
         </CardContent>
       </Card>
 
-      {/* Sezione ambiente */}
-      <Card className="border-border bg-surface">
-        <CardHeader>
-          <CardTitle className="font-serif text-xl">Ambiente</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      {/* Blocco AU: sezione "Avanzate (tecnico)" collassata di default.
+          Raccoglie Organization ID + Ambiente + (sotto, Owner-only) Chiavi AI. */}
+      <details className="rounded-xl border border-border bg-surface open:bg-surface">
+        <summary className="cursor-pointer px-6 py-4 font-serif text-xl text-text">
+          Avanzate (tecnico)
+        </summary>
+        <div className="space-y-4 px-6 pb-6 pt-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
+              Organization ID
+            </span>
+            <code className="rounded bg-surface-muted px-2 py-1 text-xs text-text">
+              {session.organizationId}
+            </code>
+          </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
               URL Supabase
@@ -367,16 +369,17 @@ export default async function ImpostazioniPage({
             </span>
             <code className="rounded bg-surface-muted px-2 py-1 text-xs text-text">{gitSha}</code>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </details>
 
       {/* Sezione chiavi AI (read-only, RNF-1) — solo Owner */}
+      {/* Blocco AU: wrappata in details "Chiavi AI" collassata di default */}
       {session.role === "owner" && (
-        <Card className="border-border bg-surface">
-          <CardHeader>
-            <CardTitle className="font-serif text-xl">Chiavi AI</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <details className="rounded-xl border border-border bg-surface">
+          <summary className="cursor-pointer px-6 py-4 font-serif text-xl text-text">
+            Chiavi AI (tecnico)
+          </summary>
+          <div className="space-y-4 px-6 pb-6 pt-2">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
                 Google Gemini (generazione testi, robottino)
@@ -478,8 +481,8 @@ export default async function ImpostazioniPage({
             <p className="border-t border-border pt-3 text-xs text-text-muted">
               Le chiavi sono configurate come variabili d&apos;ambiente del deploy.
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </details>
       )}
 
       {/* Link diagnostica — visibile solo all'Owner */}

@@ -16,9 +16,9 @@ type Tab = {
   label: string;
   /** URL della scheda. Può avere query string (es. /contenuti?status=draft). */
   href: string;
-  /** Capability eventuale (stringa libera, filtrata dal server component che
-   *  passa le tabs). Il componente stesso è client-side e non ha access a Role,
-   *  quindi la filtraggio sulle capability va fatto a monte. */
+  /** Blocco AU: true → tab finisce nel dropdown "Altro ▾" invece che inline.
+   *  Evita overflow orizzontale su viewport ~1000px. */
+  secondary?: boolean;
 };
 
 type AreaDef = {
@@ -46,10 +46,11 @@ const CONTENUTI: AreaDef = {
     { label: "Approvate", href: "/contenuti?status=approved" },
     { label: "In calendario", href: "/contenuti/calendario" },
     { label: "Pubblicate", href: "/contenuti?status=published" },
-    { label: "Rifiutate", href: "/contenuti?status=rejected" },
-    { label: "Archivio", href: "/contenuti/archivio" },
-    { label: "Campagne", href: "/campagne" },
     { label: "Per marchio", href: "/contenuti" },
+    // Blocco AU: raccolte in "Altro ▾" per non superare la viewport ~1000px.
+    { label: "Rifiutate", href: "/contenuti?status=rejected", secondary: true },
+    { label: "Archivio", href: "/contenuti/archivio", secondary: true },
+    { label: "Campagne", href: "/campagne", secondary: true },
   ],
   activeTab: (path, status) => {
     if (path.startsWith("/campagne")) return "/campagne";
@@ -87,10 +88,11 @@ const CLIENTI: AreaDef = {
     { label: "Promemoria", href: "/promemoria" },
     { label: "Da recuperare", href: "/anti-abbandono" },
     { label: "Fedeltà e voucher", href: "/fedelta" },
-    { label: "Iscrizioni", href: "/iscrizioni" },
-    { label: "Gruppi", href: "/segmenti" },
     { label: "Recensioni", href: "/recensioni" },
-    { label: "Andamento", href: "/analytics" },
+    // Blocco AU: raccolte in "Altro ▾".
+    { label: "Iscrizioni", href: "/iscrizioni", secondary: true },
+    { label: "Gruppi", href: "/segmenti", secondary: true },
+    { label: "Andamento", href: "/analytics", secondary: true },
   ],
   activeTab: (path) => {
     if (path.startsWith("/contatti")) return "/contatti";
@@ -174,14 +176,16 @@ export function AreaTabBar() {
 
   const active = area.activeTab(pathname, status);
 
+  const primaryTabs = area.tabs.filter((t) => !t.secondary);
+  const secondaryTabs = area.tabs.filter((t) => t.secondary);
+  const secondaryActive = secondaryTabs.some((t) => t.href === active);
+
   return (
     <div className="mb-6 border-b border-border">
-      {/* Non stampiamo più il titolo dell'area qui: ogni pagina ha il proprio
-          h1 (es. "Archivio contenuti"). Prima apparivano DUE titoli
-          sovrapposti (Area + Pagina). L'area resta implicita: sidebar attiva
-          + tab evidenziata. */}
-      <nav className="flex gap-1 overflow-x-auto pb-px" aria-label={area.title}>
-        {area.tabs.map((tab) => {
+      {/* Blocco AU: nav NON ha piu' overflow-x-auto. Primary tabs inline,
+          secondary dentro "Altro ▾" dropdown nativo (details/summary). */}
+      <nav className="flex flex-wrap items-center gap-1 pb-px" aria-label={area.title}>
+        {primaryTabs.map((tab) => {
           const isActive = tab.href === active;
           return (
             <Link
@@ -197,6 +201,42 @@ export function AreaTabBar() {
             </Link>
           );
         })}
+        {secondaryTabs.length > 0 && (
+          <details className="relative">
+            <summary
+              className={`inline-flex cursor-pointer list-none items-center gap-1 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors marker:hidden [&::-webkit-details-marker]:hidden ${
+                secondaryActive
+                  ? "border-primary text-primary"
+                  : "border-transparent text-text-muted hover:border-border hover:text-text"
+              }`}
+            >
+              Altro
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div
+              className="absolute left-0 top-full z-10 mt-1 min-w-[180px] overflow-hidden rounded-md border border-border bg-surface shadow-lg"
+              role="menu"
+            >
+              {secondaryTabs.map((tab) => {
+                const isActive = tab.href === active;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    role="menuitem"
+                    className={`block whitespace-nowrap px-3 py-2 text-sm transition-colors ${
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "text-text hover:bg-surface-muted"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </details>
+        )}
       </nav>
     </div>
   );

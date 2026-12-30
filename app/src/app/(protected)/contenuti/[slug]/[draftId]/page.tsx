@@ -31,6 +31,7 @@ import {
   completeFalVideoJob,
 } from "@/modules/m04-media/server";
 import { getBrandBySlug } from "@/modules/m02-brand/public";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { listBrandTemplates } from "@/modules/m15-creatomate/public";
 import { ScheduleDraftForm } from "./schedule-form";
 import { MaterialRequestForm } from "./material-request-form";
@@ -237,7 +238,7 @@ export default async function DraftDetailPage({
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Contenuti
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={draft.status} publishErrorCode={draft.publishErrorCode} />
           {brand?.testModeEnabled && (
             <span
@@ -247,28 +248,59 @@ export default async function DraftDetailPage({
               TEST
             </span>
           )}
-          <h1 className="font-serif text-2xl font-semibold text-text">{draft.themeInput}</h1>
         </div>
       </header>
 
+      {/* ANTEPRIMA del post (in alto, prominente) — simula la card social */}
+      {brand && (
+        <section className="overflow-hidden rounded-xl border-2 border-border bg-white shadow-sm dark:bg-surface">
+          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+            <BrandLogo logoUrl={brand.logoUrl} name={brand.displayName} size="md" rounded="full" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-semibold text-text">{brand.displayName}</div>
+              <div className="text-[11px] text-text-muted">
+                {draft.publishedAt ? (
+                  <>Pubblicato il {formatDateTime(draft.publishedAt)}</>
+                ) : draft.scheduledAt ? (
+                  <>Programmato per il {formatDateTime(draft.scheduledAt)}</>
+                ) : (
+                  <>Anteprima &middot; non ancora pubblicato</>
+                )}
+              </div>
+            </div>
+          </div>
+          {currentAsset && currentAsset.contentType.startsWith("image/") && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentAsset.signedUrl}
+              alt="Anteprima immagine allegata"
+              className="h-auto w-full max-h-[480px] object-contain bg-surface-muted"
+            />
+          )}
+          {currentAsset && currentAsset.contentType.startsWith("video/") && (
+            <video
+              src={currentAsset.signedUrl}
+              controls
+              className="h-auto w-full max-h-[480px] bg-black"
+            />
+          )}
+          <div className="whitespace-pre-wrap px-4 py-3 text-sm font-sans text-text">
+            {draft.generatedText}
+          </div>
+        </section>
+      )}
+
+      {/* Modifica testo / topic label (quando sbloccato) */}
       <Card>
         <CardHeader>
-          <CardTitle className="font-serif">Post generato</CardTitle>
+          <CardTitle className="font-serif text-lg">Modifica testo e argomento</CardTitle>
         </CardHeader>
         <CardContent>
-          <pre className="whitespace-pre-wrap rounded-md border border-border bg-surface-muted p-4 text-sm font-sans">
-            {draft.generatedText}
-          </pre>
-          <div className="mt-4 flex flex-wrap gap-2 text-xs text-text-muted">
-            <Badge variant="outline">Modello: {draft.modelUsed}</Badge>
-            <Badge variant="outline">
-              Tokens: {draft.tokensIn}→{draft.tokensOut}
-            </Badge>
-            <Badge variant="outline">Costo: ${draft.costUsd.toFixed(4)}</Badge>
-            <Badge variant="outline">Latenza: {draft.latencyMs}ms</Badge>
-            <Badge variant="outline">Prompt: {draft.promptVersion}</Badge>
-            <Badge variant="outline">Data: {formatDateTime(draft.createdAt)}</Badge>
-          </div>
+          <DraftTextEditor
+            draftId={draft.id}
+            currentText={draft.generatedText}
+            disabled={draft.status !== "draft"}
+          />
           <div className="mt-4">
             <TopicLabelEditor
               draftId={draft.id}
@@ -277,15 +309,33 @@ export default async function DraftDetailPage({
               brandSlug={slug}
             />
           </div>
-          <div className="mt-4">
-            <DraftTextEditor
-              draftId={draft.id}
-              currentText={draft.generatedText}
-              disabled={draft.status !== "draft"}
-            />
-          </div>
         </CardContent>
       </Card>
+
+      {/* Richiesta all'AI (prompt originale) — piccolo, collassabile */}
+      <details className="rounded-lg border border-border bg-surface-muted/40 p-3 text-sm">
+        <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-text-muted">
+          Richiesta all&apos;AI
+        </summary>
+        <div className="mt-2 whitespace-pre-wrap text-text">{draft.themeInput}</div>
+      </details>
+
+      {/* Dettagli tecnici — collassabile, chiuso di default */}
+      <details className="rounded-lg border border-border bg-surface-muted/40 p-3 text-sm">
+        <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-text-muted">
+          Dettagli tecnici
+        </summary>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs text-text-muted">
+          <Badge variant="outline">Modello: {draft.modelUsed}</Badge>
+          <Badge variant="outline">
+            Tokens: {draft.tokensIn}&rarr;{draft.tokensOut}
+          </Badge>
+          <Badge variant="outline">Costo: ${draft.costUsd.toFixed(4)}</Badge>
+          <Badge variant="outline">Latenza: {draft.latencyMs}ms</Badge>
+          <Badge variant="outline">Prompt: {draft.promptVersion}</Badge>
+          <Badge variant="outline">Generato il: {formatDateTime(draft.createdAt)}</Badge>
+        </div>
+      </details>
 
       {/* Suggerimenti SEO organica (analizer euristico, zero AI) */}
       <SeoHintsCard text={draft.generatedText} />
