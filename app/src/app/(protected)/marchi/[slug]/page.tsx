@@ -141,7 +141,12 @@ export default async function BrandKitPage({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <BrandChip slug={brandSlug} name={displayName} color={brandColor} />
-            <h1 className="font-serif text-3xl font-semibold text-text">{displayName}</h1>
+            <h1
+              className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+              style={{ fontFamily: "var(--font-bricolage)" }}
+            >
+              {displayName}
+            </h1>
           </div>
           <div className="flex items-center gap-2">
             <Button asChild variant="outline">

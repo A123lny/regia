@@ -43,7 +43,7 @@ export default async function GovernancePage() {
               className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
               style={{ fontFamily: "var(--font-bricolage)" }}
             >
-              Governance
+              Regole
             </h1>
           </div>
           <HelpButton pageKey="governance" />

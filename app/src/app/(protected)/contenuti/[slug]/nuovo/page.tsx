@@ -68,7 +68,12 @@ export default async function NewContentPage({
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Contenuti {displayName}
         </Link>
-        <h1 className="font-serif text-3xl font-semibold text-text">Nuovo contenuto</h1>
+        <h1
+          className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+          style={{ fontFamily: "var(--font-bricolage)" }}
+        >
+          Nuovo contenuto
+        </h1>
         <p className="text-sm text-text-muted">
           Descrivi cosa vuoi comunicare. L&apos;AI userà il brand kit del marchio come contesto
           (tono, contesto strategico, rubriche, parole bandite). Riceverai un post pronto da

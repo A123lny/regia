@@ -95,7 +95,12 @@ export default async function CalendarioPage({
           <ArrowLeft className="h-3.5 w-3.5" /> Contenuti {displayName}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-serif text-3xl font-semibold text-text">Calendario editoriale</h1>
+          <h1
+            className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+            style={{ fontFamily: "var(--font-bricolage)" }}
+          >
+            Calendario editoriale
+          </h1>
           <div className="flex items-center gap-2 text-sm">
             <Button asChild variant="outline" size="sm">
               <Link href={`/contenuti/${slug}/calendario?start=${prevStart}`}>

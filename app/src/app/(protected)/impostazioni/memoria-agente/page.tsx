@@ -81,7 +81,12 @@ export default async function AgentMemoryPage() {
         <div className="mt-1 flex items-start gap-3">
           <Brain className="mt-1 h-7 w-7 text-primary" />
           <div>
-            <h1 className="font-serif text-2xl font-bold">Memoria dell&apos;agente</h1>
+            <h1
+              className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+              style={{ fontFamily: "var(--font-bricolage)" }}
+            >
+              Memoria dell&apos;agente
+            </h1>
             <p className="mt-1 text-sm text-text-muted">
               {" "}
               · Cosa l&apos;agente ha imparato dall&apos;uso. Aggregato dai dati di lavoro (bozze,

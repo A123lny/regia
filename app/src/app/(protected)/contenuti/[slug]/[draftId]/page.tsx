@@ -290,6 +290,30 @@ export default async function DraftDetailPage({
         </section>
       )}
 
+      {/* Blocco AV: pannello Facebook subito sotto l'anteprima (azioni vicine
+          al contenuto a cui si riferiscono: Pubblica ora, Vedi su FB, Elimina,
+          Sponsorizza). Prima stava 1800px piu' in basso. */}
+      {brand && (
+        <FacebookPublishPanel
+          draftId={draft.id}
+          status={draft.status}
+          brandDisplayName={brand.displayName}
+          brandTestMode={brand.testModeEnabled}
+          facebookConnected={facebookConnected}
+          instagramConnected={instagramConnected}
+          instagramPublishEnabled={brand.instagramPublishEnabled}
+          adAccountLinked={adAccountLinked}
+          metaAdsBrandEnabled={metaAdsBrandEnabled}
+          metaAppLiveMode={metaAppLiveMode}
+          metaAdsGlobalStop={metaAdsGlobalStop}
+          publishedPlatformPostId={draft.publishedPlatformPostId}
+          publishedPermalinkUrl={draft.publishedPermalinkUrl}
+          publishErrorCode={draft.publishErrorCode}
+          publishErrorMessage={draft.publishErrorMessage}
+          publishedInTest={draft.publishedInTest}
+        />
+      )}
+
       {/* Modifica testo / topic label (quando sbloccato) */}
       <Card>
         <CardHeader>
@@ -370,27 +394,7 @@ export default async function DraftDetailPage({
         />
       )}
 
-      {/* Blocco AO: pannello Facebook publish ora + stato post. */}
-      {brand && (
-        <FacebookPublishPanel
-          draftId={draft.id}
-          status={draft.status}
-          brandDisplayName={brand.displayName}
-          brandTestMode={brand.testModeEnabled}
-          facebookConnected={facebookConnected}
-          instagramConnected={instagramConnected}
-          instagramPublishEnabled={brand.instagramPublishEnabled}
-          adAccountLinked={adAccountLinked}
-          metaAdsBrandEnabled={metaAdsBrandEnabled}
-          metaAppLiveMode={metaAppLiveMode}
-          metaAdsGlobalStop={metaAdsGlobalStop}
-          publishedPlatformPostId={draft.publishedPlatformPostId}
-          publishedPermalinkUrl={draft.publishedPermalinkUrl}
-          publishErrorCode={draft.publishErrorCode}
-          publishErrorMessage={draft.publishErrorMessage}
-          publishedInTest={draft.publishedInTest}
-        />
-      )}
+      {/* FacebookPublishPanel spostato sotto l'anteprima (vedi Blocco AV) */}
 
       {/* +: media picker (non su rejected/published) */}
       {draft.status !== "rejected" && draft.status !== "published" && (
@@ -526,7 +530,20 @@ export default async function DraftDetailPage({
             <>
               {" "}
               &middot; <strong>rimosso manualmente da Facebook</strong>
-              {draft.manuallyRemovedAt && <> il {formatDateTime(draft.manuallyRemovedAt)}</>}.
+              {draft.manuallyRemovedAt && (
+                // Blocco AV: mostriamo solo la DATA perche' l'ora di rimozione
+                // non e' affidabile (popolata retroattivamente con 00:00 UTC).
+                <>
+                  {" "}
+                  il{" "}
+                  {new Date(draft.manuallyRemovedAt).toLocaleDateString("it-IT", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </>
+              )}
+              .
             </>
           ) : (
             <>. Nessuna altra azione disponibile su questo contenuto.</>

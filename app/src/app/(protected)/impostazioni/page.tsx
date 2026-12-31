@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { logout } from "@/app/(protected)/logout-action";
 import { SocialConfigClient } from "./social-config-client";
+import { ProfileNameClient } from "./profile-name-client";
 import { AiKillSwitchCard } from "@/components/admin/ai-kill-switch-card";
 import { AiBudgetsCard } from "@/components/admin/ai-budgets-card";
 import { ConnectionsHealthCard } from "@/components/admin/connections-health-card";
@@ -104,6 +105,11 @@ export default async function ImpostazioniPage({
 
   const { data: userRow } = await admin.auth.admin.getUserById(session.userId);
   const email = userRow.user?.email ?? "—";
+  const userMeta = (userRow.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const currentDisplayName =
+    (typeof userMeta["full_name"] === "string" && userMeta["full_name"]) ||
+    (typeof userMeta["name"] === "string" && userMeta["name"]) ||
+    "";
 
   // AI kill switch + budget: solo Owner (team.manage)
   const canManageAiSafety = hasCapability(session.role, "team.manage");
@@ -154,7 +160,7 @@ export default async function ImpostazioniPage({
     <div className="space-y-8">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-text-muted">
-          Profilo, chiavi API, kill switch AI, tetti spesa e integrazioni.
+          Profilo, chiavi API, interruttore di arresto AI, tetti di spesa e integrazioni.
         </p>
         <HelpButton pageKey="impostazioni" />
       </div>
@@ -175,6 +181,8 @@ export default async function ImpostazioniPage({
           <CardTitle className="font-serif text-xl">Il tuo profilo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <ProfileNameClient initialName={currentDisplayName} />
+
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
               Email
@@ -418,7 +426,7 @@ export default async function ImpostazioniPage({
 
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                Voyage AI (embeddings, retrieval anti-pattern)
+                Voyage AI (confronto semantico post, usato per anti-ripetizioni)
               </span>
               {voyage.present ? (
                 <div className="flex items-center gap-2">

@@ -26,7 +26,12 @@ export default async function RiderCapacityPage() {
   return (
     <main className="space-y-6 p-6">
       <header>
-        <h1 className="font-serif text-2xl font-bold">Capacita rider</h1>
+        <h1
+          className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+          style={{ fontFamily: "var(--font-bricolage)" }}
+        >
+          Capacità rider
+        </h1>
         <p className="mt-1 text-sm text-text-muted">
           {" "}
           · · Configurazione finestre settimanali e richieste quantificate. Nessuna promo food deve

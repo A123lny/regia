@@ -109,8 +109,8 @@ export default async function RistorantiPage({
           </div>
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          I ristoranti come rete di micro-partner. Chi contattare, chi si sta raffreddando, come
-          sta andando la relazione. Perdere un ristorante costa più di una promozione.
+          I ristoranti partner della rete. Chi contattare, chi si sta raffreddando, come sta
+          andando la relazione. Perdere un ristorante costa più di una promozione.
         </p>
       </header>
 
@@ -156,7 +156,7 @@ export default async function RistorantiPage({
           >
             {stats.daContattare}
           </div>
-          <div className="text-xs text-text-muted">&gt;30gg senza contatto</div>
+          <div className="text-xs text-text-muted">più di 30 giorni senza contatto</div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-text-muted">
@@ -168,7 +168,7 @@ export default async function RistorantiPage({
           >
             {stats.maiPartiti}
           </div>
-          <div className="text-xs text-text-muted">onboarding pendente</div>
+          <div className="text-xs text-text-muted">avvio in sospeso</div>
         </div>
       </div>
 

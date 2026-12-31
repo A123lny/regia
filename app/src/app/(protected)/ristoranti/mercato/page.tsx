@@ -78,7 +78,12 @@ export default async function MercatoPage() {
         <div className="mt-1 flex items-start gap-3">
           <BarChart3 className="mt-1 h-7 w-7 text-primary" />
           <div>
-            <h1 className="font-serif text-2xl font-bold">Analisi di mercato della rete</h1>
+            <h1
+              className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+              style={{ fontFamily: "var(--font-bricolage)" }}
+            >
+              Analisi di mercato della rete
+            </h1>
             <p className="mt-1 text-sm text-text-muted">
               {" "}
               · Il problema non è chi va male, è <strong>quanti fanno la stessa cosa</strong>.

@@ -82,7 +82,7 @@ const CLIENTI: AreaDef = {
     p.startsWith("/recensioni") ||
     p.startsWith("/analytics"),
   title: "Clienti",
-  subtitle: "Anagrafica, consensi, promemoria, voucher, segnali di abbandono e campagne.",
+  subtitle: "Clienti, consensi, promemoria, voucher, clienti da recuperare e campagne.",
   tabs: [
     { label: "Contatti", href: "/contatti" },
     { label: "Promemoria", href: "/promemoria" },

@@ -103,8 +103,8 @@ export default async function OrdiniPage({
           <HelpButton pageKey="ordini" />
         </div>
         <p className="mt-1 text-sm text-text-muted">
-          Vendite cross-marchio. Testata + righe con snapshot prezzo/nome. sola lettura: la
-          scrittura arriva con la sincronizzazione dei gestionali.
+          Vendite di tutti i marchi. Testata + righe con prezzo/nome al momento dell&apos;ordine.
+          Solo lettura: la scrittura arriva con la sincronizzazione dei gestionali.
         </p>
       </header>
 

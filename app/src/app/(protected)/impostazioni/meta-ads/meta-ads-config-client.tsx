@@ -157,9 +157,9 @@ export function MetaAdsConfigClient(props: Props) {
                 </>
               ) : (
                 <>
-                  <strong>I post pubblicati da Regia sarebbero invisibili al pubblico</strong>
-                  {" "}(solo gli admin dell&apos;app li vedrebbero). Ogni tentativo di publish
-                  verra&apos; BLOCCATO fino a quando non confermerai qui che l&apos;app e&apos;
+                  <strong>I post pubblicati da Regìa sarebbero invisibili al pubblico</strong>
+                  {" "}(solo gli amministratori dell&apos;app li vedrebbero). Ogni tentativo di
+                  pubblicazione verrà BLOCCATO fino a quando non confermerai qui che l&apos;app è
                   passata in Live.
                 </>
               )}

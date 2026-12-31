@@ -300,7 +300,12 @@ export default async function AuditPage({
     <div className="space-y-6 overflow-x-hidden">
       <header>
         <div className="flex items-start justify-between gap-3">
-          <h1 className="font-serif text-3xl font-semibold text-text">Registro attività</h1>
+          <h1
+            className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+            style={{ fontFamily: "var(--font-bricolage)" }}
+          >
+            Registro attività
+          </h1>
           <HelpButton pageKey="audit" />
         </div>
         <p className="mt-1 text-sm text-text-muted">

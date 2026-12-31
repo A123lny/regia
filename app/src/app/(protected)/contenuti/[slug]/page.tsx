@@ -119,7 +119,12 @@ export default async function BrandContentPage({
         <div className="flex flex-wrap items-center justify-between gap-y-2">
           <div className="flex items-center gap-3">
             <BrandChip slug={brandSlug} name={displayName} color={brandColor} />
-            <h1 className="font-serif text-3xl font-semibold text-text">{displayName}</h1>
+            <h1
+              className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+              style={{ fontFamily: "var(--font-bricolage)" }}
+            >
+              {displayName}
+            </h1>
             {brand.testModeEnabled && (
               <span
                 className="inline-flex items-center rounded-full border-2 border-amber-500 bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-amber-950"

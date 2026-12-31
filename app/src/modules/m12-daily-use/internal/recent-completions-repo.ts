@@ -32,7 +32,7 @@ const ACTION_LABELS: Record<string, string> = {
   "editorial.draft_deleted": "Eliminata bozza",
   "editorial.recurrence_activated": "Attivata ricorrenza",
   // M09 Reminders — chiusura segnali + ciclo promemoria
-  "abandonment.resolved": "Risolto segnale abbandono",
+  "abandonment.resolved": "Cliente da recuperare risolto",
   "reminders.sent_via_publish": "Inviato promemoria",
   "reminders.marked_sent": "Segnato come inviato",
   "reminders.dismissed": "Ignorato promemoria",

@@ -47,7 +47,12 @@ export default async function ProviderMediaPage() {
         <div className="mt-1 flex items-start gap-3">
           <Shield className="mt-1 h-7 w-7 text-primary" />
           <div>
-            <h1 className="font-serif text-2xl font-bold">Provider di generazione media</h1>
+            <h1
+              className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+              style={{ fontFamily: "var(--font-bricolage)" }}
+            >
+              Fornitori di generazione media
+            </h1>
             <p className="mt-1 text-sm text-text-muted">
               {" "}
               · Fornitori AI per immagini/video (es. fal.ai FLUX, Replicate, DALL-E). ToS, detentore

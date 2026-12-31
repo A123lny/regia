@@ -74,7 +74,7 @@ export function PublicationAutomationClient(props: {
     if (next) {
       if (
         !confirm(
-          "Accendere la pubblicazione automatica: tra 5 minuti al massimo il cron potrebbe pubblicare bozze già programmate per questo marchio. Verifica la lista 'In uscita' prima di continuare.",
+          "Accendere la pubblicazione automatica: tra 5 minuti al massimo potrebbero partire bozze già programmate per questo marchio. Verifica la lista 'In uscita' prima di continuare.",
         )
       )
         return;
@@ -179,7 +179,7 @@ export function PublicationAutomationClient(props: {
         <p className="mb-3 text-[11px] text-text-muted">
           Tutte le bozze <strong>programmate</strong> non ancora pubblicate. Accanto a
           ciascuna: indicatore se partir&agrave; davvero (marchio con interruttore acceso +
-          non seed + nella finestra) oppure perch&eacute; verr&agrave; ignorata.
+          non marcate come dati di prova + nella finestra) oppure perch&eacute; verr&agrave; ignorata.
         </p>
         {props.inUscita.length === 0 ? (
           <div className="text-xs text-text-muted">Nessuna bozza programmata.</div>
@@ -206,7 +206,7 @@ export function PublicationAutomationClient(props: {
                       </span>
                       {d.isSeed && (
                         <span className="rounded-full border border-amber-400/50 bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                          SEED
+                          DATO DI PROVA
                         </span>
                       )}
                       {!d.brandAutoPublishEnabled && (
@@ -243,7 +243,7 @@ export function PublicationAutomationClient(props: {
           </h2>
         </div>
         <p className="mb-3 text-[11px] text-amber-900/80 dark:text-amber-200/70">
-          Bozze con <code>scheduled_at</code> scaduto di pi&ugrave; di 30 minuti. Il cron
+          Bozze con orario di pubblicazione scaduto da pi&ugrave; di 30 minuti. Il sistema
           NON le pubblicher&agrave;. Rimandale manualmente in &quot;Da approvare&quot; e
           decidi se riprogrammare o archiviare.
         </p>

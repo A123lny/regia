@@ -51,11 +51,11 @@ export default async function PublicationAutomationPage() {
           Pubblicazione automatica
         </h1>
         <p className="mt-1 text-sm text-text-muted">
-          Un cron esterno (cron-job.org) chiama <code>/api/cron/publish</code> ogni 5
-          minuti. Pubblica <strong>solo</strong> bozze del marchio con interruttore
-          acceso, approvate, con <code>scheduled_at</code> compreso tra <em>adesso − 30
-          minuti</em> e <em>adesso</em>, non marcate come seed. Bozze fuori finestra vanno
-          riprogrammate a mano dalla sezione &quot;Scaduti&quot; qui sotto.
+          Un servizio esterno controlla ogni 5 minuti se ci sono bozze da pubblicare.
+          Pubblica <strong>solo</strong> bozze del marchio con interruttore acceso,
+          approvate, con orario di pubblicazione negli ultimi 30 minuti, non marcate come
+          dati di prova. Bozze con orario scaduto da più di 30 minuti vanno riprogrammate
+          a mano dalla sezione &quot;Scaduti&quot; qui sotto.
         </p>
       </header>
 

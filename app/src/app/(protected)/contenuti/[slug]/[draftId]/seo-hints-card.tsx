@@ -62,9 +62,8 @@ export function SeoHintsCard({ text }: { text: string }) {
         </div>
       </div>
       <p className="mb-3 text-[11px] text-text-muted">
-        {" "}
-        · analisi euristica (zero costo, zero AI). Checklist di qualità, non verdetto
-        automatico — l&apos;Owner decide.
+        Checklist di qualità (lunghezza, emoji, hashtag, chiamata all&apos;azione). È un
+        suggerimento, non un giudizio automatico — decidi tu.
       </p>
       <ul className="space-y-2">
         {hints.map((h) => {

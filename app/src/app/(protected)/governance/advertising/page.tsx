@@ -33,11 +33,15 @@ export default async function AdvertisingPage() {
   return (
     <main className="space-y-6 p-6">
       <header>
-        <h1 className="font-serif text-2xl font-bold">Advertising e tetti di spesa</h1>
+        <h1
+          className="text-3xl font-extrabold uppercase tracking-[0.04em] text-text"
+          style={{ fontFamily: "var(--font-bricolage)" }}
+        >
+          Pubblicità e tetti di spesa
+        </h1>
         <p className="mt-1 text-sm text-text-muted">
-          {" "}
-          · Configurazione budget e interruttori per marchio e categoria. Nessuna categoria parte
-          accesa: ogni attivazione e&apos; una decisione esplicita del titolare.
+          Configurazione budget e interruttori per marchio e categoria. Nessuna categoria parte
+          accesa: ogni attivazione è una decisione esplicita del titolare.
         </p>
       </header>
       <AdvertisingClient

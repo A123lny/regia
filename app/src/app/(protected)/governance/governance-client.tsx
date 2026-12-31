@@ -116,9 +116,9 @@ function RulesTab({
                   <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>
                     <strong>Questa regola non copre ancora nessun prodotto.</strong>{" "}
-                    L&apos;enforcement scatta quando un prodotto ha il flag{" "}
-                    <code>discount_forbidden</code>. Marca i {expectsProducts} nella scheda
-                    &quot;Prodotti a sconto vietato&quot; per attivare davvero l&apos;enforcement.
+                    Il blocco in codice scatta quando un prodotto è marcato come
+                    &quot;a sconto vietato&quot;. Marca i {expectsProducts} nella scheda
+                    &quot;Prodotti a sconto vietato&quot; per attivare davvero la regola.
                   </span>
                 </div>
               )}
