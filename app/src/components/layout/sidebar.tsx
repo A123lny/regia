@@ -209,9 +209,11 @@ export function MobileSidebar({
       <SheetContent side="left" className="w-60 p-0">
         <SheetHeader className="border-b border-border p-4">
           <SheetTitle
-            className="text-lg font-extrabold uppercase tracking-[0.1em]"
+            className="flex items-center gap-2 text-lg font-extrabold"
             style={{ fontFamily: "var(--font-bricolage)" }}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/regia-simbolo.svg" alt="" aria-hidden="true" className="h-7 w-7" />
             Regìa
           </SheetTitle>
         </SheetHeader>

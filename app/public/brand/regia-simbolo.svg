@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Regìa">
+  <!-- Blocco AW: ciak (clapperboard) — simbolo di Regìa. Terracotta corpo,
+       asta scura con strisce crema, R bianca al centro.
+       TODO release: convertire la R (text) in path con Inkscape/Figma per
+       indipendenza dal font Bricolage Grotesque. -->
+  <rect x="4" y="22" width="92" height="74" rx="16" fill="#A84A2D"/>
+  <path d="M8 6 L92 0 L94 18 L10 24 Z" fill="#2C1810"/>
+  <path d="M24 4.9 L36 4 L30 22.8 L18 23.7 Z M48 3.1 L60 2.2 L54 21 L42 21.9 Z M72 1.4 L84 0.6 L78 19.3 L66 20.1 Z" fill="#FAF7F2"/>
+  <text x="50" y="82" text-anchor="middle" font-family="Bricolage Grotesque, system-ui, sans-serif" font-weight="800" font-size="58" fill="#FAF7F2">R</text>
+</svg>

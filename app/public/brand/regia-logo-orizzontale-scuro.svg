@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" role="img" aria-label="Regìa">
+  <!-- Blocco AW: variante per sfondo scuro. Wordmark crema, asta crema piena
+       (niente strisce), simbolo immutato. -->
+  <g transform="translate(0,0)">
+    <rect x="4" y="22" width="92" height="74" rx="16" fill="#A84A2D"/>
+    <path d="M8 6 L92 0 L94 18 L10 24 Z" fill="#FAF7F2"/>
+    <text x="50" y="82" text-anchor="middle" font-family="Bricolage Grotesque, system-ui, sans-serif" font-weight="800" font-size="58" fill="#FAF7F2">R</text>
+  </g>
+  <text x="120" y="72" font-family="Bricolage Grotesque, system-ui, sans-serif" font-weight="800" font-size="56" fill="#FAF7F2">Regìa</text>
+</svg>

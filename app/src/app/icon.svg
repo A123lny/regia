@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Blocco AW: icona app Next.js (auto-servita come favicon). Versione
+       app-icon semplificata del logo Regìa — l'asta piena senza strisce
+       resta leggibile a 16px nella tab del browser. -->
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="#A84A2D"/>
+  <rect x="0" y="0" width="100" height="22" fill="#2C1810"/>
+  <text x="50" y="76" text-anchor="middle" font-family="Bricolage Grotesque, system-ui, sans-serif" font-weight="800" font-size="62" fill="#FAF7F2">R</text>
+</svg>

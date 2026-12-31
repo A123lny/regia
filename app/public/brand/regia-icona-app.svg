@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Regìa">
+  <!-- Blocco AW: icona app (PWA, apple-touch-icon). Quadrato terracotta
+       rounded 22%, asta #2C1810 piena (senza strisce — illeggibili a 16px),
+       R bianca al centro. Niente corpo-ciak interno (solo l'asta sopra
+       l'intero fondo). -->
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="#A84A2D"/>
+  <rect x="0" y="0" width="100" height="22" fill="#2C1810"/>
+  <text x="50" y="76" text-anchor="middle" font-family="Bricolage Grotesque, system-ui, sans-serif" font-weight="800" font-size="62" fill="#FAF7F2">R</text>
+</svg>

@@ -28,20 +28,42 @@ export async function Header({
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-4">
       <div className="flex items-center gap-3">
         <MobileSidebar role={role} brands={brands} currentBrand={currentBrand} />
-        <Link
-          href="/oggi"
-          className="flex items-center gap-2 text-lg font-extrabold uppercase tracking-[0.1em] text-text"
-          style={{ fontFamily: "var(--font-bricolage)" }}
-        >
-          {platformLogoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={platformLogoUrl}
-              alt={`Logo ${platformName}`}
-              className="h-7 w-auto object-contain"
-            />
+        {/* Blocco AW: nuovo logo Ciak + scritta. Se c'e' un logo custom
+            caricato dall'Owner in "Aspetto piattaforma" (white label), ha
+            la precedenza. */}
+        <Link href="/oggi" className="flex items-center gap-2 text-text">
+          {platformLogoUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={platformLogoUrl}
+                alt={`Logo ${platformName}`}
+                className="h-7 w-auto object-contain"
+              />
+              <span
+                className="text-lg font-extrabold uppercase tracking-[0.1em]"
+                style={{ fontFamily: "var(--font-bricolage)" }}
+              >
+                {platformName}
+              </span>
+            </>
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/regia-simbolo.svg"
+                alt=""
+                aria-hidden="true"
+                className="h-7 w-7"
+              />
+              <span
+                className="text-lg font-extrabold"
+                style={{ fontFamily: "var(--font-bricolage)", color: "#2C1810" }}
+              >
+                Regìa
+              </span>
+            </>
           )}
-          {platformName}
         </Link>
       </div>
 
