@@ -1,131 +1,119 @@
-// Blocco AV: resilienza di getSessionOrRedirect contro errori transienti
-// (429 rate limit Supabase, race di refresh token tra richieste concorrenti).
+// Blocco AV + sec-review hotfix: resilienza di getSessionOrRedirect.
 //
-// Scenario reale: 30/12/2026 pomeriggio, 8-10 navigazioni in pochi secondi
-// facevano redirect a /login nonostante la sessione fosse valida. Causa: la
-// vecchia implementazione trattava qualsiasi { user:null } come "non loggato"
-// e redirectava. Non distingueva user:null+error (transiente) da user:null
-// senza error (davvero non autenticato).
+// V1 (AV) usava getSession() come fallback senza verifica JWT →
+// auth bypass (sec review CRITICAL). V2 rimuove quel fallback e lo
+// sostituisce con retry UNA volta su errori transienti (429, 5xx, net).
+// Errori "non transienti" (401/403/bad_jwt) → redirect legittimo.
 //
-// Questo test NON chiama Supabase: mocka il client e verifica la logica del
-// fallback. Per il test E2E "20 richieste reali di fila" serve un setup
-// Playwright con Supabase vero, che oggi non abbiamo nel repo.
+// Questo test NON tocca Supabase: mocka il client e verifica la logica.
 
 import { describe, it, expect } from "vitest";
 
-// Riproduciamo la stessa forma di return di supabase.auth.getUser / getSession
-// per testare il fallback senza importare il modulo reale (che trascinerebbe
-// in react/next e romperebbe vitest).
 type UserResp = {
   data: { user: { id: string } | null };
-  error: { message: string; status?: number } | null;
-};
-type SessionResp = {
-  data: { session: { user: { id: string } } | null };
+  error: { message?: string; status?: number; name?: string } | null;
 };
 
-async function getAuthUserWithFallback(supabase: {
-  auth: {
-    getUser: () => Promise<UserResp>;
-    getSession: () => Promise<SessionResp>;
-  };
-}): Promise<{ userId: string | null; usedFallback: boolean }> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
-  if (userData.user) return { userId: userData.user.id, usedFallback: false };
-  if (!userErr) return { userId: null, usedFallback: false };
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (sessionData.session?.user?.id) {
-    return { userId: sessionData.session.user.id, usedFallback: true };
-  }
-  return { userId: null, usedFallback: false };
+function isTransientAuthError(err: { status?: number }): boolean {
+  const s = err.status;
+  if (s === undefined) return false;
+  return s === 429 || s === 0 || s >= 500;
 }
 
-describe("auth session resilience (Blocco AV)", () => {
-  it("getUser OK → ritorna userId, niente fallback", async () => {
-    const supabase = {
-      auth: {
-        getUser: async () => ({ data: { user: { id: "u1" } }, error: null }),
-        getSession: async () => ({ data: { session: null } }),
-      },
-    };
-    const r = await getAuthUserWithFallback(supabase);
-    expect(r).toEqual({ userId: "u1", usedFallback: false });
+async function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function getAuthUserOrNull(supabase: {
+  auth: { getUser: () => Promise<UserResp> };
+}): Promise<string | null> {
+  const r1 = await supabase.auth.getUser();
+  if (r1.data.user) return r1.data.user.id;
+  if (!r1.error) return null;
+  if (!isTransientAuthError(r1.error)) return null;
+  await sleep(10); // test: 10ms invece di 150ms per velocita'
+  const r2 = await supabase.auth.getUser();
+  if (r2.data.user) return r2.data.user.id;
+  return null;
+}
+
+function supa(responses: UserResp[]): { auth: { getUser: () => Promise<UserResp> } } {
+  let i = 0;
+  return {
+    auth: {
+      getUser: async () => responses[Math.min(i++, responses.length - 1)]!,
+    },
+  };
+}
+
+describe("auth session resilience V2 (sec-review hardened)", () => {
+  it("getUser OK → userId", async () => {
+    const s = supa([{ data: { user: { id: "u1" } }, error: null }]);
+    expect(await getAuthUserOrNull(s)).toBe("u1");
   });
 
-  it("getUser 429 transiente ma getSession valida → fallback, NO redirect", async () => {
-    const supabase = {
-      auth: {
-        getUser: async () => ({
-          data: { user: null },
-          error: { message: "Too Many Requests", status: 429 },
-        }),
-        getSession: async () => ({ data: { session: { user: { id: "u1" } } } }),
-      },
-    };
-    const r = await getAuthUserWithFallback(supabase);
-    expect(r).toEqual({ userId: "u1", usedFallback: true });
+  it("getUser 429 poi OK → userId (retry riesce)", async () => {
+    const s = supa([
+      { data: { user: null }, error: { message: "Too Many", status: 429 } },
+      { data: { user: { id: "u1" } }, error: null },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe("u1");
   });
 
-  it("getUser refresh-token race ma getSession valida → fallback", async () => {
-    const supabase = {
-      auth: {
-        getUser: async () => ({
-          data: { user: null },
-          error: { message: "Invalid Refresh Token: Already Used", status: 400 },
-        }),
-        getSession: async () => ({ data: { session: { user: { id: "u1" } } } }),
-      },
-    };
-    const r = await getAuthUserWithFallback(supabase);
-    expect(r.userId).toBe("u1");
-    expect(r.usedFallback).toBe(true);
+  it("getUser 429 due volte → null (redirect)", async () => {
+    const s = supa([
+      { data: { user: null }, error: { message: "Too Many", status: 429 } },
+      { data: { user: null }, error: { message: "Too Many", status: 429 } },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe(null);
   });
 
-  it("davvero non autenticato (user:null, error:null) → userId=null", async () => {
-    const supabase = {
-      auth: {
-        getUser: async () => ({ data: { user: null }, error: null }),
-        getSession: async () => ({ data: { session: null } }),
-      },
-    };
-    const r = await getAuthUserWithFallback(supabase);
-    expect(r.userId).toBe(null);
+  it("getUser 503 poi OK → userId (5xx è transiente)", async () => {
+    const s = supa([
+      { data: { user: null }, error: { message: "Service Unavailable", status: 503 } },
+      { data: { user: { id: "u1" } }, error: null },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe("u1");
   });
 
-  it("getUser errore + getSession vuoto → userId=null (redirect legittimo)", async () => {
-    const supabase = {
-      auth: {
-        getUser: async () => ({
-          data: { user: null },
-          error: { message: "Network error" },
-        }),
-        getSession: async () => ({ data: { session: null } }),
-      },
-    };
-    const r = await getAuthUserWithFallback(supabase);
-    expect(r.userId).toBe(null);
+  it("SECURITY: getUser 401 bad_jwt → null SUBITO, niente retry, niente fallback", async () => {
+    // Prima era: fallback getSession → se cookie popolato → autenticato.
+    // Ora: 401/403/400 = token revocato → redirect legittimo. Mai bypass.
+    const s = supa([
+      { data: { user: null }, error: { message: "bad_jwt", status: 401 } },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe(null);
   });
 
-  it("20 richieste consecutive con metà transienti + metà OK → tutte autenticate", async () => {
-    // Simula la concorrenza tipo navigazione rapida: ogni richiesta
-    // alternativamente ha un errore 429 o OK. Nessuna deve "perdere" la sessione.
-    const results: Array<{ userId: string | null; usedFallback: boolean }> = [];
+  it("SECURITY: getUser 403 → null (forbidden = non autenticato)", async () => {
+    const s = supa([
+      { data: { user: null }, error: { message: "Forbidden", status: 403 } },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe(null);
+  });
+
+  it("getUser network timeout (status 0) poi OK → userId", async () => {
+    const s = supa([
+      { data: { user: null }, error: { message: "Network error", status: 0 } },
+      { data: { user: { id: "u1" } }, error: null },
+    ]);
+    expect(await getAuthUserOrNull(s)).toBe("u1");
+  });
+
+  it("20 richieste consecutive con metà 429 transienti ma secondo tentativo OK → tutte auth", async () => {
+    const results: Array<string | null> = [];
     for (let i = 0; i < 20; i++) {
       const transient = i % 2 === 0;
-      const supabase = {
-        auth: {
-          getUser: async () => ({
-            data: transient ? { user: null } : { user: { id: "u1" } },
-            error: transient ? { message: "Too Many Requests", status: 429 } : null,
-          }),
-          getSession: async () => ({ data: { session: { user: { id: "u1" } } } }),
-        },
-      };
-      results.push(await getAuthUserWithFallback(supabase));
+      const s = supa(
+        transient
+          ? [
+              { data: { user: null }, error: { message: "429", status: 429 } },
+              { data: { user: { id: "u1" } }, error: null },
+            ]
+          : [{ data: { user: { id: "u1" } }, error: null }],
+      );
+      results.push(await getAuthUserOrNull(s));
     }
-    // TUTTE devono essere autenticate
-    expect(results.every((r) => r.userId === "u1")).toBe(true);
-    // Metà via fallback, metà direct
-    expect(results.filter((r) => r.usedFallback).length).toBe(10);
+    expect(results.every((r) => r === "u1")).toBe(true);
   });
 });
